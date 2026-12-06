@@ -33,5 +33,5 @@ export type ContentSize = {
 	clientHeight: number;
 };
 
-/** Sizes of the content keyed by the css width value they were measured with */
+/** Sizes of the content keyed by the css width value and the inline custom properties they were measured with */
 export type ContentMeasurements = Map<string, ContentSize>;

@@ -224,4 +224,53 @@ describe("flyout/applyPosition", () => {
 		expect(measurements.size).toBe(2);
 		expect(content.style.width).toBe("80px");
 	});
+
+	test("measures the content with its inline custom properties", () => {
+		const container = document.createElement("div");
+		container.style.position = "absolute";
+		container.style.left = "0px";
+		container.style.top = "0px";
+		container.style.width = "390px";
+		container.style.height = "600px";
+		document.body.appendChild(container);
+
+		// Content max width is passed with a css variable, like in FlyoutContent
+		content.style.cssText = "position: absolute";
+		content.style.setProperty("--test-max-w", "200px");
+		const inner = document.createElement("div");
+		inner.style.maxWidth = "var(--test-max-w, 100%)";
+		inner.textContent = "Tooltip text ".repeat(40);
+		content.appendChild(inner);
+
+		trigger.style.left = "300px";
+		trigger.style.top = "100px";
+
+		const measurements = new Map();
+		const result = applyPosition({
+			content,
+			trigger,
+			container,
+			triggerCoordinates: null,
+			position: "bottom-end",
+			lastUsedPosition: null,
+			onDeactivate: vi.fn(),
+			measurements,
+		});
+
+		container.remove();
+
+		// Capped content fits next to the trigger instead of using the full width fallback
+		expect(result.position).toBe("bottom-end");
+		expect(content.style.width).toBe("");
+
+		const contentBounds = content.getBoundingClientRect();
+		const triggerBounds = trigger.getBoundingClientRect();
+
+		expect(contentBounds.width).toBe(200);
+		expect(contentBounds.right).toBe(triggerBounds.right);
+		// Custom properties are kept on the content
+		expect(content.style.getPropertyValue("--test-max-w")).toBe("200px");
+		// Measurements are keyed by the custom properties too
+		expect([...measurements.keys()]).toEqual(["|--test-max-w:200px"]);
+	});
 });
