@@ -1,7 +1,21 @@
 import { findClosestScrollableContainer } from "@/dom";
 import { rafThrottle } from "@/helpers";
+import { POSITION_STYLES } from "./constants";
 import type { ContentMeasurements, Options, Position } from "./types";
 import applyPosition from "./utilities/applyPosition";
+
+/**
+ * Get the inline styles that can affect the content size,
+ * without the position styles applied to the content by the flyout itself
+ */
+const getSizeStyles = (cssText: string | null) => {
+	const { style } = document.createElement("div");
+
+	style.cssText = cssText ?? "";
+	POSITION_STYLES.forEach((key) => style.removeProperty(key));
+
+	return style.cssText;
+};
 
 class Flyout {
 	#active = false;
@@ -125,8 +139,11 @@ class Flyout {
 		const { content } = this.#options;
 		const observer = new MutationObserver((records) => {
 			const changed = records.some((record) => {
-				// Position is applied with the inline styles of the content
-				return record.target !== content || record.attributeName !== "style";
+				if (record.target !== content || record.attributeName !== "style") return true;
+
+				// Position is applied with the inline styles of the content,
+				// but other inline styles, like the css variables for its max size, can change its size
+				return getSizeStyles(record.oldValue) !== getSizeStyles(content.style.cssText);
 			});
 
 			if (changed) this.#measurements.clear();
@@ -134,6 +151,7 @@ class Flyout {
 
 		observer.observe(content, {
 			attributes: true,
+			attributeOldValue: true,
 			characterData: true,
 			childList: true,
 			subtree: true,

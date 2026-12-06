@@ -37,31 +37,11 @@ const getContainingBlockRect = (
 	return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
 };
 
-/**
- * Get the inline styles of the content without the position styles applied by applyPosition.
- * Content is measured with these styles, so the clone renders the same way as the content,
- * including the css variables its size depends on, e.g. its max width and height
- */
-const getMeasuredStyles = (el: HTMLElement): string => {
-	const result: string[] = [];
-
-	for (let i = 0; i < el.style.length; i++) {
-		const name = el.style[i];
-		if ((POSITION_STYLES as readonly string[]).includes(name)) continue;
-
-		const value = el.style.getPropertyValue(name);
-		const priority = el.style.getPropertyPriority(name);
-		result.push(`${name}: ${value}${priority ? ` !${priority}` : ""}`);
-	}
-
-	return result.join("; ");
-};
-
 const applyPosition = (
 	args: Options & {
 		lastUsedPosition: Position | null;
 		/**
-		 * Content sizes measured during the previous calls, keyed by the width and inline styles they were measured with.
+		 * Content sizes measured during the previous calls, keyed by the width they were measured with.
 		 * Passing the same map again skips measuring the content for the widths it already has
 		 */
 		measurements?: ContentMeasurements;
@@ -95,7 +75,6 @@ const applyPosition = (
 
 	const resolvedTriggerBounds = getRectFromCoordinates(triggerBounds);
 	let contentClone: HTMLElement | null = null;
-	const measuredStyles = getMeasuredStyles(content);
 
 	/**
 	 * Content is measured with a clone, so its size is not affected by the currently applied position.
@@ -103,15 +82,14 @@ const applyPosition = (
 	 * so the clone is only created when the requested size is not available in the passed measurements
 	 */
 	const measureContent = (styleWidth: string): ContentSize => {
-		// Measured size depends on the inline styles, so they are part of the measurements key
-		const measurementsKey = measuredStyles ? `${styleWidth}|${measuredStyles}` : styleWidth;
-		const measured = measurements?.get(measurementsKey);
+		const measured = measurements?.get(styleWidth);
 		if (measured) return measured;
 
 		if (!contentClone) {
 			contentClone = content.cloneNode(true) as HTMLElement;
-			// Keep the styles the content is rendered with, without the currently applied position
-			contentClone.style.cssText = measuredStyles;
+			// Keep the inline styles the content is rendered with, like the css variables for its max size,
+			// but not the currently applied position
+			POSITION_STYLES.forEach((key) => contentClone!.style.removeProperty(key));
 
 			Object.keys(RESET_STYLES).forEach((_key) => {
 				const key = _key as keyof typeof RESET_STYLES;
@@ -136,7 +114,7 @@ const applyPosition = (
 			clientHeight: contentClone.clientHeight,
 		};
 
-		measurements?.set(measurementsKey, size);
+		measurements?.set(styleWidth, size);
 		return size;
 	};
 

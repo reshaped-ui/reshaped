@@ -226,35 +226,25 @@ describe("flyout/applyPosition", () => {
 	});
 
 	test("measures the content with its inline styles", () => {
-		const container = document.createElement("div");
-		container.style.position = "absolute";
-		container.style.left = "0px";
-		container.style.top = "0px";
-		container.style.width = "390px";
-		container.style.height = "600px";
-		document.body.appendChild(container);
-
 		// Content max width is passed with a css variable, like in FlyoutContent
 		content.style.cssText = "position: absolute";
 		content.style.setProperty("--test-max-w", "200px");
 		const inner = document.createElement("div");
 		inner.style.maxWidth = "var(--test-max-w, 100%)";
-		inner.textContent = "Tooltip text ".repeat(10);
+		// Wider than the viewport without the max width
+		inner.textContent = "Tooltip text ".repeat(40);
 		content.appendChild(inner);
 
 		trigger.style.left = "300px";
 		trigger.style.top = "100px";
 
-		const measurements = new Map();
 		const result = applyPosition({
 			content,
 			trigger,
-			container,
 			triggerCoordinates: null,
 			position: "bottom-end",
 			lastUsedPosition: null,
 			onDeactivate: vi.fn(),
-			measurements,
 		});
 
 		// Capped content fits next to the trigger instead of using the full width fallback
@@ -266,26 +256,5 @@ describe("flyout/applyPosition", () => {
 
 		expect(contentBounds.width).toBe(200);
 		expect(contentBounds.right).toBe(triggerBounds.right);
-		expect(content.style.getPropertyValue("--test-max-w")).toBe("200px");
-		expect(measurements.size).toBe(1);
-
-		// Size depends on the inline styles, so it's measured again when they change
-		content.style.setProperty("--test-max-w", "100px");
-		applyPosition({
-			content,
-			trigger,
-			container,
-			triggerCoordinates: null,
-			position: "bottom-end",
-			lastUsedPosition: null,
-			onDeactivate: vi.fn(),
-			measurements,
-		});
-
-		expect(measurements.size).toBe(2);
-		expect(content.getBoundingClientRect().width).toBe(100);
-		expect(content.getBoundingClientRect().right).toBe(triggerBounds.right);
-
-		container.remove();
 	});
 });
