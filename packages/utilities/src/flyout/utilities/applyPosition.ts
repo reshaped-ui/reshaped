@@ -1,6 +1,6 @@
 import { getShadowRoot } from "@/dom";
 import isRTL from "@/i18n/isRTL";
-import { RESET_STYLES, VIEWPORT_OFFSET } from "../constants";
+import { POSITION_STYLES, RESET_STYLES, VIEWPORT_OFFSET } from "../constants";
 import type { ContentMeasurements, ContentSize, Options, Position, Width } from "../types";
 import calculateLayoutAdjustment from "./calculateLayoutAdjustment";
 import calculatePosition from "./calculatePosition";
@@ -38,25 +38,30 @@ const getContainingBlockRect = (
 };
 
 /**
- * Get the custom properties set in the inline styles of the element.
- * Content size can depend on them, e.g. its max width and height are passed as css variables
+ * Get the inline styles of the content without the position styles applied by applyPosition.
+ * Content is measured with these styles, so the clone renders the same way as the content,
+ * including the css variables its size depends on, e.g. its max width and height
  */
-const getInlineCustomProperties = (el: HTMLElement): [name: string, value: string][] => {
-	const result: [string, string][] = [];
+const getMeasuredStyles = (el: HTMLElement): string => {
+	const result: string[] = [];
 
 	for (let i = 0; i < el.style.length; i++) {
 		const name = el.style[i];
-		if (name.startsWith("--")) result.push([name, el.style.getPropertyValue(name)]);
+		if ((POSITION_STYLES as readonly string[]).includes(name)) continue;
+
+		const value = el.style.getPropertyValue(name);
+		const priority = el.style.getPropertyPriority(name);
+		result.push(`${name}: ${value}${priority ? ` !${priority}` : ""}`);
 	}
 
-	return result;
+	return result.join("; ");
 };
 
 const applyPosition = (
 	args: Options & {
 		lastUsedPosition: Position | null;
 		/**
-		 * Content sizes measured during the previous calls, keyed by the width and custom properties they were measured with.
+		 * Content sizes measured during the previous calls, keyed by the width and inline styles they were measured with.
 		 * Passing the same map again skips measuring the content for the widths it already has
 		 */
 		measurements?: ContentMeasurements;
@@ -90,9 +95,7 @@ const applyPosition = (
 
 	const resolvedTriggerBounds = getRectFromCoordinates(triggerBounds);
 	let contentClone: HTMLElement | null = null;
-	const customProperties = getInlineCustomProperties(content);
-	// Measured size depends on the custom properties, so they are part of the measurements key
-	const customPropertiesKey = customProperties.map(([name, value]) => `${name}:${value}`).join(";");
+	const measuredStyles = getMeasuredStyles(content);
 
 	/**
 	 * Content is measured with a clone, so its size is not affected by the currently applied position.
@@ -100,17 +103,15 @@ const applyPosition = (
 	 * so the clone is only created when the requested size is not available in the passed measurements
 	 */
 	const measureContent = (styleWidth: string): ContentSize => {
-		const measurementsKey = customPropertiesKey
-			? `${styleWidth}|${customPropertiesKey}`
-			: styleWidth;
+		// Measured size depends on the inline styles, so they are part of the measurements key
+		const measurementsKey = measuredStyles ? `${styleWidth}|${measuredStyles}` : styleWidth;
 		const measured = measurements?.get(measurementsKey);
 		if (measured) return measured;
 
 		if (!contentClone) {
 			contentClone = content.cloneNode(true) as HTMLElement;
-			// Clear the applied position styles but keep the custom properties the content is rendered with
-			contentClone.style.cssText = "";
-			customProperties.forEach(([name, value]) => contentClone!.style.setProperty(name, value));
+			// Keep the styles the content is rendered with, without the currently applied position
+			contentClone.style.cssText = measuredStyles;
 
 			Object.keys(RESET_STYLES).forEach((_key) => {
 				const key = _key as keyof typeof RESET_STYLES;
@@ -253,7 +254,7 @@ const applyPosition = (
 		styles.bottom !== null
 			? window.innerHeight - styles.bottom - containingBlockRect.bottom
 			: styles.top - containingBlockRect.top;
-	const resolvedStyles = {
+	const resolvedStyles: Record<(typeof POSITION_STYLES)[number], string | undefined> = {
 		left: styles.right === null ? "0px" : undefined,
 		right: styles.right === null ? undefined : "0px",
 		top: styles.bottom === null ? "0px" : undefined,

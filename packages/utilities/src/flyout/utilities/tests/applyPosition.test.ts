@@ -225,7 +225,7 @@ describe("flyout/applyPosition", () => {
 		expect(content.style.width).toBe("80px");
 	});
 
-	test("measures the content with its inline custom properties", () => {
+	test("measures the content with its inline styles", () => {
 		const container = document.createElement("div");
 		container.style.position = "absolute";
 		container.style.left = "0px";
@@ -239,7 +239,7 @@ describe("flyout/applyPosition", () => {
 		content.style.setProperty("--test-max-w", "200px");
 		const inner = document.createElement("div");
 		inner.style.maxWidth = "var(--test-max-w, 100%)";
-		inner.textContent = "Tooltip text ".repeat(40);
+		inner.textContent = "Tooltip text ".repeat(10);
 		content.appendChild(inner);
 
 		trigger.style.left = "300px";
@@ -257,8 +257,6 @@ describe("flyout/applyPosition", () => {
 			measurements,
 		});
 
-		container.remove();
-
 		// Capped content fits next to the trigger instead of using the full width fallback
 		expect(result.position).toBe("bottom-end");
 		expect(content.style.width).toBe("");
@@ -268,9 +266,26 @@ describe("flyout/applyPosition", () => {
 
 		expect(contentBounds.width).toBe(200);
 		expect(contentBounds.right).toBe(triggerBounds.right);
-		// Custom properties are kept on the content
 		expect(content.style.getPropertyValue("--test-max-w")).toBe("200px");
-		// Measurements are keyed by the custom properties too
-		expect([...measurements.keys()]).toEqual(["|--test-max-w:200px"]);
+		expect(measurements.size).toBe(1);
+
+		// Size depends on the inline styles, so it's measured again when they change
+		content.style.setProperty("--test-max-w", "100px");
+		applyPosition({
+			content,
+			trigger,
+			container,
+			triggerCoordinates: null,
+			position: "bottom-end",
+			lastUsedPosition: null,
+			onDeactivate: vi.fn(),
+			measurements,
+		});
+
+		expect(measurements.size).toBe(2);
+		expect(content.getBoundingClientRect().width).toBe(100);
+		expect(content.getBoundingClientRect().right).toBe(triggerBounds.right);
+
+		container.remove();
 	});
 });

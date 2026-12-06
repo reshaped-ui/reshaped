@@ -8,3 +8,14 @@ export const RESET_STYLES = {
 	animation: "none",
 	transition: "none",
 } as const;
+
+/** Inline styles applied to the content to position it */
+export const POSITION_STYLES = [
+	"left",
+	"right",
+	"top",
+	"bottom",
+	"width",
+	"height",
+	"transform",
+] as const;
