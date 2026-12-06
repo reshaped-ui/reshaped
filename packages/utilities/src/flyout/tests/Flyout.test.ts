@@ -300,6 +300,28 @@ describe("flyout/Flyout", () => {
 			document.body.removeChild(container);
 		});
 
+		test("measures the content again on scroll after its inline styles change", async () => {
+			const { container, cloneNode, flyout } = setup();
+
+			flyout.activate();
+			await waitFrames();
+
+			// Doesn't resize the content, so it's not reported by the resize observer
+			content.style.setProperty("--test-max-w", "50px");
+			await waitFrames();
+
+			expect(cloneNode).toHaveBeenCalledTimes(1);
+
+			container.scrollTop = 50;
+			container.dispatchEvent(new Event("scroll"));
+			await waitFrames();
+
+			expect(cloneNode).toHaveBeenCalledTimes(2);
+
+			flyout.deactivate();
+			document.body.removeChild(container);
+		});
+
 		test("measures the content again when the position is updated manually", async () => {
 			const { container, cloneNode, flyout } = setup();
 

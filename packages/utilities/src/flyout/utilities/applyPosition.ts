@@ -1,6 +1,6 @@
 import { getShadowRoot } from "@/dom";
 import isRTL from "@/i18n/isRTL";
-import { RESET_STYLES, VIEWPORT_OFFSET } from "../constants";
+import { POSITION_STYLES, RESET_STYLES, VIEWPORT_OFFSET } from "../constants";
 import type { ContentMeasurements, ContentSize, Options, Position, Width } from "../types";
 import calculateLayoutAdjustment from "./calculateLayoutAdjustment";
 import calculatePosition from "./calculatePosition";
@@ -87,7 +87,9 @@ const applyPosition = (
 
 		if (!contentClone) {
 			contentClone = content.cloneNode(true) as HTMLElement;
-			contentClone.style.cssText = "";
+			// Keep the inline styles the content is rendered with, like the css variables for its max size,
+			// but not the currently applied position
+			POSITION_STYLES.forEach((key) => contentClone!.style.removeProperty(key));
 
 			Object.keys(RESET_STYLES).forEach((_key) => {
 				const key = _key as keyof typeof RESET_STYLES;
@@ -230,7 +232,7 @@ const applyPosition = (
 		styles.bottom !== null
 			? window.innerHeight - styles.bottom - containingBlockRect.bottom
 			: styles.top - containingBlockRect.top;
-	const resolvedStyles = {
+	const resolvedStyles: Record<(typeof POSITION_STYLES)[number], string | undefined> = {
 		left: styles.right === null ? "0px" : undefined,
 		right: styles.right === null ? undefined : "0px",
 		top: styles.bottom === null ? "0px" : undefined,

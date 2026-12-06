@@ -224,4 +224,37 @@ describe("flyout/applyPosition", () => {
 		expect(measurements.size).toBe(2);
 		expect(content.style.width).toBe("80px");
 	});
+
+	test("measures the content with its inline styles", () => {
+		// Content max width is passed with a css variable, like in FlyoutContent
+		content.style.cssText = "position: absolute";
+		content.style.setProperty("--test-max-w", "200px");
+		const inner = document.createElement("div");
+		inner.style.maxWidth = "var(--test-max-w, 100%)";
+		// Wider than the viewport without the max width
+		inner.textContent = "Tooltip text ".repeat(40);
+		content.appendChild(inner);
+
+		trigger.style.left = "300px";
+		trigger.style.top = "100px";
+
+		const result = applyPosition({
+			content,
+			trigger,
+			triggerCoordinates: null,
+			position: "bottom-end",
+			lastUsedPosition: null,
+			onDeactivate: vi.fn(),
+		});
+
+		// Capped content fits next to the trigger instead of using the full width fallback
+		expect(result.position).toBe("bottom-end");
+		expect(content.style.width).toBe("");
+
+		const contentBounds = content.getBoundingClientRect();
+		const triggerBounds = trigger.getBoundingClientRect();
+
+		expect(contentBounds.width).toBe(200);
+		expect(contentBounds.right).toBe(triggerBounds.right);
+	});
 });
