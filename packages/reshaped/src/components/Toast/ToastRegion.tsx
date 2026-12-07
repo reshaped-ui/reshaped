@@ -4,6 +4,7 @@ import React from "react";
 import { classNames } from "@reshaped/utilities";
 import { focusableSelector } from "@reshaped/utilities/internal";
 
+import { resolveWidth } from "./Toast.constants";
 import ToastContext from "./Toast.context";
 import * as T from "./Toast.types";
 import ToastContainer from "./ToastContainer";
@@ -13,6 +14,7 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 	const { position, nested } = props;
 	const { queues } = React.useContext(ToastContext);
 	const [inspecting, setInspecting] = React.useState(false);
+	const [heights, setHeights] = React.useState<Record<string, number>>({});
 	const ignoreHoverRef = React.useRef(false);
 	const rootRef = React.useRef<HTMLUListElement>(null);
 	const queue = queues[position];
@@ -28,10 +30,35 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 	const regionClassNames = classNames(
 		s.region,
 		s[`region--position-${position}`],
-		nested && s["region--nested"]
+		nested && s["region--nested"],
+		inspecting && s["region--inspected"]
 	);
-	const filteredLength = queue.filter((item) => item.status === "entered").length;
-	let hiddenCount = 0;
+
+	// Entered toasts from the front to the back of the stack
+	const stackLayout: Record<string, { index: number; offset: number }> = {};
+	let stackHeight = 0;
+	let frontHeight = 0;
+	let stackCount = 0;
+
+	for (let index = queue.length - 1; index >= 0; index -= 1) {
+		const item = queue[index];
+		if (item.status !== "entered") continue;
+
+		const height = heights[item.id] ?? 0;
+		if (stackCount === 0) frontHeight = height;
+
+		stackLayout[item.id] = { index: stackCount, offset: stackHeight };
+		stackHeight += height;
+		stackCount += 1;
+	}
+
+	const regionWidth = inspecting
+		? `max(${queue.map((item) => resolveWidth(item.toastProps.width) ?? "0px").join(", ")})`
+		: resolveWidth(collapsedWidth);
+
+	const handleHeightChange = React.useCallback((id: string, height: number) => {
+		setHeights((prev) => (prev[id] === height ? prev : { ...prev, [id]: height }));
+	}, []);
 
 	// If touch event was triggered – ignore hover events
 	const handleTouchStart = () => {
@@ -70,6 +97,18 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 		if (queue.length === 0) setInspecting(false);
 	}, [queue.length]);
 
+	// Clean up the heights of the removed toasts
+	React.useEffect(() => {
+		setHeights((prev) => {
+			const next: Record<string, number> = {};
+			queue.forEach((item) => {
+				if (prev[item.id] !== undefined) next[item.id] = prev[item.id];
+			});
+
+			return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+		});
+	}, [queue]);
+
 	if (!queue.length) return null;
 
 	return (
@@ -81,25 +120,32 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 			aria-live="polite"
 			className={regionClassNames}
 			ref={rootRef}
+			style={
+				{
+					"--rs-toast-front-height": `${frontHeight}px`,
+					"--rs-toast-stack-height": `${stackHeight}px`,
+					"--rs-toast-count": stackCount,
+					width: regionWidth,
+				} as React.CSSProperties
+			}
 			onTouchStart={handleTouchStart}
 			onClick={handleClick}
 			onMouseEnter={handleMouseEnter}
 			onMouseLeave={handleMouseLeave}
 		>
-			{queue.map((data, index) => {
-				const visibleIndex = filteredLength - index + hiddenCount - 1;
-				if (data.status !== "entered") hiddenCount += 1;
-
-				return (
-					<ToastContainer
-						key={data.id}
-						{...data}
-						index={visibleIndex}
-						inspected={inspecting}
-						collapsedWidth={collapsedWidth}
-					/>
-				);
-			})}
+			{queue.map((data, index) => (
+				<ToastContainer
+					key={data.id}
+					{...data}
+					{...stackLayout[data.id]}
+					height={heights[data.id]}
+					// Newer toasts are rendered above the older ones, including the ones animating out
+					zIndex={index + 1}
+					inspected={inspecting}
+					collapsedWidth={collapsedWidth}
+					onHeightChange={handleHeightChange}
+				/>
+			))}
 		</ul>
 	);
 };

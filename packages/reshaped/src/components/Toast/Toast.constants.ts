@@ -31,3 +31,11 @@ export const defaultContextData = {
 	remove: () => {},
 	add: () => "",
 };
+
+const isWidthPreset = (width: T.ShowProps["width"]): width is T.WidthPreset =>
+	width === "short" || width === "long";
+
+export const resolveWidth = (width?: T.ShowProps["width"]) => {
+	if (isWidthPreset(width)) return toastWidths[width];
+	return width;
+};

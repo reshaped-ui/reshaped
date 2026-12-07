@@ -3,9 +3,22 @@ import { describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import Button from "@/components/Button";
-import { ToastProvider, useToast } from "@/components/Toast";
+import { ToastProvider, useToast, type ToastShowProps } from "@/components/Toast";
 import View from "@/components/View";
 import { render } from "@/tests/render";
+
+const ShowToasts = (props: { toasts: ToastShowProps[] }) => {
+	const toast = useToast();
+
+	return (
+		<Button onClick={() => props.toasts.forEach((toastProps) => toast.show(toastProps))}>
+			Show toasts
+		</Button>
+	);
+};
+
+const getHeight = (index: number) =>
+	(page.getByRole("listitem").nth(index).element() as HTMLElement).offsetHeight;
 
 describe("Components/Toast", () => {
 	test("className, attributes", async () => {
@@ -131,5 +144,80 @@ describe("Components/Toast", () => {
 
 		await userEvent.click(page.getByRole("button", { name: "Hide global toast" }));
 		await expect.element(globalToast).not.toBeInTheDocument();
+	});
+
+	test("collapsed toasts don't grow taller than the front toast", async () => {
+		await render(
+			<ShowToasts
+				toasts={[
+					{ title: "Title", text: "Back toast with a longer content", timeout: 0 },
+					{ text: "Front toast", timeout: 0 },
+				]}
+			/>
+		);
+
+		await userEvent.click(page.getByRole("button", { name: "Show toasts" }));
+		await expect.element(page.getByText("Front toast")).toBeVisible();
+
+		const backToast = page.getByRole("listitem").nth(0).element() as HTMLElement;
+		const backContentHeight = (backToast.firstElementChild as HTMLElement).offsetHeight;
+		await expect.poll(() => getHeight(0)).toBe(getHeight(1));
+		expect(getHeight(0)).toBeLessThan(backContentHeight);
+
+		// Inspected stack shows every toast with its own height
+		await userEvent.hover(page.getByText("Front toast"));
+		await expect.poll(() => getHeight(0)).toBeGreaterThan(getHeight(1));
+	});
+
+	test("actionsSlot doesn't increase the toast height", async () => {
+		await render(
+			<ShowToasts
+				toasts={[
+					{ text: "Without action", timeout: 0, position: "bottom-start" },
+					{
+						text: "With action",
+						timeout: 0,
+						position: "bottom-end",
+						actionsSlot: <Button onClick={() => {}}>Action</Button>,
+					},
+				]}
+			/>
+		);
+
+		await userEvent.click(page.getByRole("button", { name: "Show toasts" }));
+		await expect.element(page.getByRole("button", { name: "Action" })).toBeVisible();
+
+		await expect.poll(() => getHeight(1)).toBeGreaterThan(0);
+		expect(getHeight(1)).toBe(getHeight(0));
+	});
+
+	test("removes toasts hidden at the back of the stack", async () => {
+		const Component = () => {
+			const toast = useToast();
+			const idRef = React.useRef<string>(null);
+
+			return (
+				<View direction="row" gap={2}>
+					<Button
+						onClick={() => {
+							idRef.current = toast.show({ text: "Oldest toast", timeout: 0 });
+							for (let i = 0; i < 4; i += 1) toast.show({ text: `Toast ${i}`, timeout: 0 });
+						}}
+					>
+						Show toasts
+					</Button>
+					<Button onClick={() => idRef.current && toast.hide(idRef.current)}>Hide oldest</Button>
+				</View>
+			);
+		};
+		await render(<Component />);
+
+		await userEvent.click(page.getByRole("button", { name: "Show toasts" }));
+		await expect.element(page.getByText("Oldest toast")).toBeInTheDocument();
+		await expect.poll(() => page.getByRole("listitem").all().length).toBe(5);
+
+		await userEvent.click(page.getByRole("button", { name: "Hide oldest" }));
+		await expect.element(page.getByText("Oldest toast")).not.toBeInTheDocument();
+		expect(page.getByRole("listitem").all()).toHaveLength(4);
 	});
 });

@@ -1,6 +1,6 @@
 import { StoryObj } from "@storybook/react-vite";
 import React from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import Button from "@/components/Button";
 import Dismissible from "@/components/Dismissible";
@@ -9,6 +9,7 @@ import Text from "@/components/Text";
 import { ToastProvider, useToast } from "@/components/Toast";
 import View from "@/components/View";
 import { Example } from "@/utilities/storybook";
+import IconCheckmark from "@/icons/Checkmark";
 import IconZap from "@/icons/Zap";
 
 export default {
@@ -509,6 +510,58 @@ export const edgeCases: StoryObj = {
 			</Example.Item>
 		</Example>
 	),
+};
+
+const Stacking = () => {
+	const toast = useToast();
+
+	return (
+		<Button
+			onClick={() => {
+				toast.show({
+					title: "Action performed",
+					text: "You can undo this action.",
+					icon: IconCheckmark,
+					color: "positive",
+					timeout: 0,
+					actionsSlot: <Button>Undo</Button>,
+				});
+				toast.show({
+					title: "Action performed",
+					text: "You can undo this action.",
+					icon: IconCheckmark,
+					color: "positive",
+					timeout: 0,
+					actionsSlot: <Button>Undo</Button>,
+				});
+				toast.show({
+					text: "Notification sent",
+					icon: IconCheckmark,
+					timeout: 0,
+					actionsSlot: <Button>Undo</Button>,
+				});
+			}}
+		>
+			Show toasts
+		</Button>
+	);
+};
+
+export const stacking: StoryObj = {
+	name: "test: stacking",
+	render: () => <Stacking />,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement.ownerDocument.body);
+
+		await userEvent.click(canvas.getByRole("button", { name: "Show toasts" }));
+
+		// Wait for the toasts to be measured, so the snapshot shows the settled stack
+		await waitFor(() => {
+			const items = canvas.getAllByRole("listitem");
+			expect(items).toHaveLength(3);
+			expect(items[0].style.getPropertyValue("--rs-toast-height")).not.toBe("");
+		});
+	},
 };
 
 const ContainerRefDemo = () => {
