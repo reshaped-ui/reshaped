@@ -4,7 +4,6 @@ import React from "react";
 import { classNames } from "@reshaped/utilities";
 import { focusableSelector } from "@reshaped/utilities/internal";
 
-import { resolveWidth } from "./Toast.constants";
 import ToastContext from "./Toast.context";
 import * as T from "./Toast.types";
 import ToastContainer from "./ToastContainer";
@@ -14,19 +13,10 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 	const { position, nested } = props;
 	const { queues } = React.useContext(ToastContext);
 	const [inspecting, setInspecting] = React.useState(false);
-	const [heights, setHeights] = React.useState<Record<string, number>>({});
+	const [sizes, setSizes] = React.useState<Record<string, T.Size>>({});
 	const ignoreHoverRef = React.useRef(false);
 	const rootRef = React.useRef<HTMLUListElement>(null);
 	const queue = queues[position];
-	const collapsedWidth = React.useMemo(() => {
-		for (let index = queue.length - 1; index >= 0; index -= 1) {
-			const item = queue[index];
-			if (item.status === "exiting") continue;
-			return item.toastProps.width;
-		}
-
-		return undefined;
-	}, [queue]);
 	const regionClassNames = classNames(
 		s.region,
 		s[`region--position-${position}`],
@@ -38,26 +28,30 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 	const stackLayout: Record<string, { index: number; offset: number }> = {};
 	let stackHeight = 0;
 	let frontHeight = 0;
+	let frontWidth = 0;
 	let stackCount = 0;
 
 	for (let index = queue.length - 1; index >= 0; index -= 1) {
 		const item = queue[index];
 		if (item.status !== "entered") continue;
 
-		const height = heights[item.id] ?? 0;
-		if (stackCount === 0) frontHeight = height;
+		const height = sizes[item.id]?.height ?? 0;
+		if (stackCount === 0) {
+			frontHeight = height;
+			frontWidth = sizes[item.id]?.width ?? 0;
+		}
 
 		stackLayout[item.id] = { index: stackCount, offset: stackHeight };
 		stackHeight += height;
 		stackCount += 1;
 	}
 
-	const regionWidth = inspecting
-		? `max(${queue.map((item) => resolveWidth(item.toastProps.width) ?? "0px").join(", ")})`
-		: resolveWidth(collapsedWidth);
-
-	const handleHeightChange = React.useCallback((id: string, height: number) => {
-		setHeights((prev) => (prev[id] === height ? prev : { ...prev, [id]: height }));
+	const handleResize = React.useCallback((id: string, size: T.Size) => {
+		setSizes((prev) => {
+			const prevSize = prev[id];
+			if (prevSize?.height === size.height && prevSize?.width === size.width) return prev;
+			return { ...prev, [id]: size };
+		});
 	}, []);
 
 	// If touch event was triggered – ignore hover events
@@ -97,10 +91,10 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 		if (queue.length === 0) setInspecting(false);
 	}, [queue.length]);
 
-	// Clean up the heights of the removed toasts
+	// Clean up the sizes of the removed toasts
 	React.useEffect(() => {
-		setHeights((prev) => {
-			const next: Record<string, number> = {};
+		setSizes((prev) => {
+			const next: Record<string, T.Size> = {};
 			queue.forEach((item) => {
 				if (prev[item.id] !== undefined) next[item.id] = prev[item.id];
 			});
@@ -124,8 +118,8 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 				{
 					"--rs-toast-front-height": `${frontHeight}px`,
 					"--rs-toast-stack-height": `${stackHeight}px`,
+					"--rs-toast-front-width": frontWidth ? `${frontWidth}px` : undefined,
 					"--rs-toast-count": stackCount,
-					width: regionWidth,
 				} as React.CSSProperties
 			}
 			onTouchStart={handleTouchStart}
@@ -138,12 +132,11 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 					key={data.id}
 					{...data}
 					{...stackLayout[data.id]}
-					height={heights[data.id]}
+					height={sizes[data.id]?.height}
 					// Newer toasts are rendered above the older ones, including the ones animating out
 					zIndex={index + 1}
 					inspected={inspecting}
-					collapsedWidth={collapsedWidth}
-					onHeightChange={handleHeightChange}
+					onResize={handleResize}
 				/>
 			))}
 		</ul>

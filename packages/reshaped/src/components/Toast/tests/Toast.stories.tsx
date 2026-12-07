@@ -362,6 +362,18 @@ const Width = () => {
 					Show long preset
 				</Button>
 			</Example.Item>
+			<Example.Item title="width: auto">
+				<Button
+					onClick={() => {
+						toast.show({
+							text: "Fits the content",
+							width: "auto",
+						});
+					}}
+				>
+					Show auto width
+				</Button>
+			</Example.Item>
 		</Example>
 	);
 };

@@ -50,6 +50,13 @@ export type ProviderProps = {
 	containerRef?: React.RefObject<HTMLElement | null>;
 };
 
+export type Size = {
+	/** Height of the toast content, not affected by the stack clipping */
+	height: number;
+	/** Rendered width of the toast */
+	width: number;
+};
+
 export type RegionProps = {
 	position: Position;
 	nested?: boolean;
@@ -67,8 +74,7 @@ export type ContainerProps = {
 	height?: number;
 	zIndex: number;
 	inspected: boolean;
-	collapsedWidth?: ShowProps["width"];
-	onHeightChange: (id: string, height: number) => void;
+	onResize: (id: string, size: Size) => void;
 };
 
 export type ShowOptions = {

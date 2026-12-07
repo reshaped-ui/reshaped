@@ -220,4 +220,27 @@ describe("Components/Toast", () => {
 		await expect.element(page.getByText("Oldest toast")).not.toBeInTheDocument();
 		expect(page.getByRole("listitem").all()).toHaveLength(4);
 	});
+
+	test("width auto fits the content", async () => {
+		await render(
+			<ShowToasts
+				toasts={[
+					{ text: "Notification sent", width: "auto", timeout: 0, position: "bottom-start" },
+					{ text: "Notification sent", width: "short", timeout: 0, position: "bottom-end" },
+				]}
+			/>
+		);
+
+		await userEvent.click(page.getByRole("button", { name: "Show toasts" }));
+		await expect.poll(() => getHeight(1)).toBeGreaterThan(0);
+
+		const [autoToast, shortToast] = page
+			.getByRole("listitem")
+			.all()
+			.map((locator) => locator.element() as HTMLElement);
+
+		// Auto width toast is narrower than the preset and keeps the text on a single line
+		expect(autoToast.offsetWidth).toBeLessThan(shortToast.offsetWidth);
+		expect(autoToast.offsetHeight).toBe(shortToast.offsetHeight);
+	});
 });

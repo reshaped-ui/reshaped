@@ -12,18 +12,7 @@ import type * as T from "./Toast.types";
 import s from "./Toast.module.css";
 
 const ToastContainer: React.FC<T.ContainerProps> = (props) => {
-	const {
-		toastProps,
-		id,
-		status,
-		inspected,
-		index,
-		offset,
-		height,
-		zIndex,
-		collapsedWidth,
-		onHeightChange,
-	} = props;
+	const { toastProps, id, status, inspected, index, offset, height, zIndex, onResize } = props;
 	const { timeout = "short", width } = toastProps;
 	const { show, hide, remove } = React.useContext(ToastContext);
 	const timeoutRef = React.useRef<ReturnType<typeof setTimeout>>(null);
@@ -49,7 +38,6 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 		collapsed && stackIndex > 2 && s["container--hidden"],
 		exiting && s["container--exiting"]
 	);
-	const resolvedWidth = resolveWidth(inspected ? width : (collapsedWidth ?? width));
 
 	const stopTimer = React.useCallback(() => {
 		if (!timeoutRef.current) return;
@@ -93,19 +81,24 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 	}, [inspected, startTimer, stopTimer, visible]);
 
 	React.useEffect(() => {
+		const rootEl = rootRef.current;
 		const contentEl = contentRef.current;
-		if (!contentEl) return;
+		if (!rootEl || !contentEl) return;
 
-		// Reading the layout also applies the initial styles, so the toast animates when it's shown.
-		// offsetHeight ignores the stack transforms, unlike getBoundingClientRect
-		onHeightChange(id, contentEl.offsetHeight);
+		// offsetWidth and offsetHeight ignore the stack transforms, unlike getBoundingClientRect
+		const handleResize = () =>
+			onResize(id, { height: contentEl.offsetHeight, width: rootEl.offsetWidth });
+
+		// Reading the layout also applies the initial styles, so the toast animates when it's shown
+		handleResize();
 		show(id);
 
-		const observer = new ResizeObserver(() => onHeightChange(id, contentEl.offsetHeight));
+		const observer = new ResizeObserver(handleResize);
+		observer.observe(rootEl);
 		observer.observe(contentEl);
 
 		return () => observer.disconnect();
-	}, [show, id, onHeightChange]);
+	}, [show, id, onResize]);
 
 	React.useEffect(() => {
 		if (!contentRef.current || !visible) return;
@@ -129,7 +122,8 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 					"--rs-toast-index": stackIndex,
 					"--rs-toast-offset": `${stack.offset}px`,
 					"--rs-toast-height": height !== undefined ? `${height}px` : undefined,
-					width: resolvedWidth,
+					// Collapsed toasts use the width of the front toast instead
+					width: collapsed ? undefined : resolveWidth(width),
 					zIndex,
 				} as React.CSSProperties
 			}

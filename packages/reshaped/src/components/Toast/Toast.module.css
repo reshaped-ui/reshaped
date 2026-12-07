@@ -8,8 +8,14 @@
 	--rs-toast-collapsed-count: max(0, min(var(--rs-toast-count) - 1, 2));
 
 	position: fixed;
+
+	/* All toasts are placed in the same grid cell, so the region gets the size of the widest one */
+	display: grid;
+	width: fit-content;
 	max-width: calc(100% - var(--rs-toast-edge-offset) * 2);
-	height: calc(
+
+	/* Min height keeps the area between the toasts hoverable and grows for the taller entering or exiting toasts */
+	min-height: calc(
 		var(--rs-toast-front-height) + var(--rs-toast-collapsed-count) * var(--rs-toast-peek)
 	);
 	isolation: isolate;
@@ -18,7 +24,7 @@
 	z-index: calc(var(--rs-z-index-fixed) + 1);
 
 	&--inspected {
-		height: calc(
+		min-height: calc(
 			var(--rs-toast-stack-height) + max(0, var(--rs-toast-count) - 1) * var(--rs-toast-gap)
 		);
 	}
@@ -43,8 +49,9 @@
 
 	&--position-top,
 	&--position-bottom {
-		left: 50%;
-		transform: translateX(-50%);
+		left: 0;
+		right: 0;
+		margin-inline: auto;
 	}
 
 	&--position-top-start,
@@ -61,10 +68,13 @@
 .container {
 	--rs-toast-stack-index: min(var(--rs-toast-index), 2);
 
-	position: absolute;
+	position: relative;
+	grid-area: 1 / 1;
 	display: flex;
 	flex-direction: column;
 	max-width: 100%;
+	/* stylelint-disable-next-line plugin/browser-compat -- graceful degradation, auto width changes without a transition */
+	interpolate-size: allow-keywords;
 	height: var(--rs-toast-height, auto);
 	overflow: hidden;
 	color: var(--rs-color-foreground-neutral);
@@ -97,7 +107,8 @@
 	}
 
 	&--collapsed {
-		/* Toasts behind the front toast never grow taller than it */
+		/* Toasts behind the front toast never grow larger than it */
+		width: var(--rs-toast-front-width);
 		height: var(--rs-toast-front-height);
 
 		& .content {
@@ -122,33 +133,31 @@
 	.region--position-bottom &,
 	.region--position-bottom-start &,
 	.region--position-bottom-end & {
-		bottom: 0;
+		align-self: end;
 		transform-origin: 50% 0;
 	}
 
 	.region--position-top &,
 	.region--position-top-start &,
 	.region--position-top-end & {
-		top: 0;
+		align-self: start;
 		justify-content: flex-end;
 		transform-origin: 50% 100%;
 	}
 
 	.region--position-top &,
 	.region--position-bottom & {
-		left: 0;
-		right: 0;
-		margin-inline: auto;
+		justify-self: center;
 	}
 
 	.region--position-top-start &,
 	.region--position-bottom-start & {
-		inset-inline-start: 0;
+		justify-self: start;
 	}
 
 	.region--position-top-end &,
 	.region--position-bottom-end & {
-		inset-inline-end: 0;
+		justify-self: end;
 	}
 }
 
