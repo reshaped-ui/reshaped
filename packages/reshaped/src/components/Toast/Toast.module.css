@@ -67,49 +67,49 @@
 
 .container {
 	--rs-toast-stack-index: min(var(--rs-toast-index), 2);
+	--rs-toast-scale: 1;
+	--rs-toast-diff-width: 0px;
+	--rs-toast-diff-height: 0px;
+	--rs-toast-clip-top: 0px;
+	--rs-toast-clip-bottom: 0px;
+	--rs-toast-clip-start: 0px;
+	--rs-toast-clip-end: 0px;
+	--rs-toast-surface-x: 0;
 
+	/* Toast keeps its own size, so its content never changes the layout during the stack animations */
 	position: relative;
 	grid-area: 1 / 1;
 	display: flex;
 	flex-direction: column;
 	max-width: 100%;
-	/* stylelint-disable-next-line plugin/browser-compat -- graceful degradation, auto width changes without a transition */
-	interpolate-size: allow-keywords;
-	height: var(--rs-toast-height, auto);
-	overflow: hidden;
 	color: var(--rs-color-foreground-neutral);
-	background-color: var(--rs-color-background-elevation-overlay);
-	border-radius: var(--rs-radius-medium);
-	box-shadow: var(--rs-shadow-overlay-intense);
 
 	/* Entering toasts start outside the screen edge and exiting front toasts move back there */
 	transform: translateY(
 		calc((100% + var(--rs-toast-edge-offset)) * var(--rs-toast-direction) * -1)
 	);
 	transition: var(--rs-duration-medium) var(--rs-easing-standard);
-	transition-property: transform, height, width, opacity;
-
-	/* Border is rendered on top of the content to keep it visible when the content is clipped */
-	&::after {
-		content: "";
-		position: absolute;
-		inset: 0;
-		border: 1px solid var(--rs-color-border-neutral-faded);
-		border-radius: inherit;
-		pointer-events: none;
-	}
+	transition-property: transform, opacity;
 
 	&--stacked {
 		transform: translateY(
-				calc(var(--rs-toast-stack-index) * var(--rs-toast-peek) * var(--rs-toast-direction))
-			)
-			scale(calc(1 - var(--rs-toast-stack-index) * 0.1));
+			calc(var(--rs-toast-stack-index) * var(--rs-toast-peek) * var(--rs-toast-direction))
+		);
 	}
 
 	&--collapsed {
-		/* Toasts behind the front toast never grow larger than it */
-		width: var(--rs-toast-front-width);
-		height: var(--rs-toast-front-height);
+		/* Toasts behind the front toast look like a smaller copy of it */
+		--rs-toast-scale: calc(1 - var(--rs-toast-stack-index) * 0.1);
+		--rs-toast-diff-width: max(0px, var(--rs-toast-width) - var(--rs-toast-front-width));
+		--rs-toast-diff-height: max(0px, var(--rs-toast-height) - var(--rs-toast-front-height));
+
+		/* Content is hidden, so the size difference with the front toast doesn't increase the region size */
+		pointer-events: none;
+
+		& .surface {
+			width: var(--rs-toast-front-width);
+			height: var(--rs-toast-front-height);
+		}
 
 		& .content {
 			opacity: 0;
@@ -133,37 +133,106 @@
 	.region--position-bottom &,
 	.region--position-bottom-start &,
 	.region--position-bottom-end & {
+		--rs-toast-clip-top: var(--rs-toast-diff-height);
+
 		align-self: end;
+		justify-content: flex-end;
+		margin-top: calc(var(--rs-toast-diff-height) * -1);
+	}
+
+	.region--position-top &,
+	.region--position-top-start &,
+	.region--position-top-end & {
+		--rs-toast-clip-bottom: var(--rs-toast-diff-height);
+
+		align-self: start;
+		margin-bottom: calc(var(--rs-toast-diff-height) * -1);
+	}
+
+	.region--position-top &,
+	.region--position-bottom & {
+		--rs-toast-clip-start: calc(var(--rs-toast-diff-width) / 2);
+		--rs-toast-clip-end: calc(var(--rs-toast-diff-width) / 2);
+		--rs-toast-surface-x: -50%;
+
+		justify-self: center;
+		margin-inline: calc(var(--rs-toast-diff-width) / -2);
+	}
+
+	.region--position-top-start &,
+	.region--position-bottom-start & {
+		--rs-toast-clip-end: var(--rs-toast-diff-width);
+
+		justify-self: start;
+		margin-inline-end: calc(var(--rs-toast-diff-width) * -1);
+	}
+
+	.region--position-top-end &,
+	.region--position-bottom-end & {
+		--rs-toast-clip-start: var(--rs-toast-diff-width);
+
+		justify-self: end;
+		margin-inline-start: calc(var(--rs-toast-diff-width) * -1);
+	}
+}
+
+/* Elevated background of the toast, resized to the front toast size when collapsed */
+.surface {
+	position: absolute;
+	width: 100%;
+	height: 100%;
+	transform: translateX(var(--rs-toast-surface-x)) scale(var(--rs-toast-scale));
+	transition: var(--rs-duration-medium) var(--rs-easing-standard);
+	transition-property: width, height, transform;
+
+	.region--position-bottom &,
+	.region--position-bottom-start &,
+	.region--position-bottom-end & {
+		bottom: 0;
 		transform-origin: 50% 0;
 	}
 
 	.region--position-top &,
 	.region--position-top-start &,
 	.region--position-top-end & {
-		align-self: start;
-		justify-content: flex-end;
+		top: 0;
 		transform-origin: 50% 100%;
 	}
 
 	.region--position-top &,
 	.region--position-bottom & {
-		justify-self: center;
+		left: 50%;
 	}
 
 	.region--position-top-start &,
 	.region--position-bottom-start & {
-		justify-self: start;
+		inset-inline-start: 0;
 	}
 
 	.region--position-top-end &,
 	.region--position-bottom-end & {
-		justify-self: end;
+		inset-inline-end: 0;
 	}
 }
 
 .content {
+	position: relative;
 	flex-shrink: 0;
-	transition: opacity var(--rs-duration-medium) var(--rs-easing-standard);
+
+	/* Clip the content to the surface while it's resized */
+	clip-path: inset(
+		var(--rs-toast-clip-top) var(--rs-toast-clip-end) var(--rs-toast-clip-bottom)
+			var(--rs-toast-clip-start) round var(--rs-radius-medium)
+	);
+	transition: var(--rs-duration-medium) var(--rs-easing-standard);
+	transition-property: opacity, clip-path;
+
+	[dir="rtl"] & {
+		clip-path: inset(
+			var(--rs-toast-clip-top) var(--rs-toast-clip-start) var(--rs-toast-clip-bottom)
+				var(--rs-toast-clip-end) round var(--rs-radius-medium)
+		);
+	}
 }
 
 .actions {

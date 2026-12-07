@@ -51,9 +51,9 @@ export type ProviderProps = {
 };
 
 export type Size = {
-	/** Height of the toast content, not affected by the stack clipping */
+	/** Height of the toast, in px */
 	height: number;
-	/** Rendered width of the toast */
+	/** Width of the toast, in px */
 	width: number;
 };
 
@@ -70,8 +70,8 @@ export type ContainerProps = {
 	index?: number;
 	/** Height of the entered toasts rendered in front of this toast, in px */
 	offset?: number;
-	/** Measured height of the toast content, in px */
-	height?: number;
+	/** Measured size of the toast */
+	size?: Size;
 	zIndex: number;
 	inspected: boolean;
 	onResize: (id: string, size: Size) => void;

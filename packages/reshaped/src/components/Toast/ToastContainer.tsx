@@ -4,6 +4,7 @@ import React from "react";
 import { classNames, TrapFocus } from "@reshaped/utilities";
 import { checkKeyboardMode } from "@reshaped/utilities/internal";
 
+import View from "@/components/View";
 import { checkTransitions } from "@/utilities/animation";
 import Toast from "./Toast";
 import { resolveWidth, timeouts } from "./Toast.constants";
@@ -12,7 +13,7 @@ import type * as T from "./Toast.types";
 import s from "./Toast.module.css";
 
 const ToastContainer: React.FC<T.ContainerProps> = (props) => {
-	const { toastProps, id, status, inspected, index, offset, height, zIndex, onResize } = props;
+	const { toastProps, id, status, inspected, index, offset, size, zIndex, onResize } = props;
 	const { timeout = "short", width } = toastProps;
 	const { show, hide, remove } = React.useContext(ToastContext);
 	const timeoutRef = React.useRef<ReturnType<typeof setTimeout>>(null);
@@ -82,12 +83,12 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 
 	React.useEffect(() => {
 		const rootEl = rootRef.current;
-		const contentEl = contentRef.current;
-		if (!rootEl || !contentEl) return;
+		if (!rootEl) return;
 
-		// offsetWidth and offsetHeight ignore the stack transforms, unlike getBoundingClientRect
+		// Toast keeps its own size in every state of the stack.
+		// offsetWidth and offsetHeight also ignore the stack transforms, unlike getBoundingClientRect
 		const handleResize = () =>
-			onResize(id, { height: contentEl.offsetHeight, width: rootEl.offsetWidth });
+			onResize(id, { height: rootEl.offsetHeight, width: rootEl.offsetWidth });
 
 		// Reading the layout also applies the initial styles, so the toast animates when it's shown
 		handleResize();
@@ -95,7 +96,6 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 
 		const observer = new ResizeObserver(handleResize);
 		observer.observe(rootEl);
-		observer.observe(contentEl);
 
 		return () => observer.disconnect();
 	}, [show, id, onResize]);
@@ -121,9 +121,11 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 				{
 					"--rs-toast-index": stackIndex,
 					"--rs-toast-offset": `${stack.offset}px`,
-					"--rs-toast-height": height !== undefined ? `${height}px` : undefined,
-					// Collapsed toasts use the width of the front toast instead
-					width: collapsed ? undefined : resolveWidth(width),
+					"--rs-toast-width": size ? `${size.width}px` : undefined,
+					"--rs-toast-height": size ? `${size.height}px` : undefined,
+					// Collapsed toasts keep their size, so their content doesn't depend on the region width
+					width: collapsed && size ? `${size.width}px` : resolveWidth(width),
+					maxWidth: collapsed && size ? "none" : undefined,
 					zIndex,
 				} as React.CSSProperties
 			}
@@ -131,6 +133,15 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 			onFocus={stopTimer}
 			onBlur={startTimer}
 		>
+			<div className={s.surface}>
+				<View
+					backgroundColor="elevation-overlay"
+					borderColor="neutral-faded"
+					borderRadius="medium"
+					shadow="overlay"
+					height="100%"
+				/>
+			</div>
 			<Toast {...toastProps} attributes={{ ...toastProps.attributes, ref: contentRef }} />
 		</li>
 	);

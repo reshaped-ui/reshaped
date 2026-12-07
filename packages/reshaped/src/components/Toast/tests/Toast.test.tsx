@@ -159,14 +159,18 @@ describe("Components/Toast", () => {
 		await userEvent.click(page.getByRole("button", { name: "Show toasts" }));
 		await expect.element(page.getByText("Front toast")).toBeVisible();
 
-		const backToast = page.getByRole("listitem").nth(0).element() as HTMLElement;
-		const backContentHeight = (backToast.firstElementChild as HTMLElement).offsetHeight;
-		await expect.poll(() => getHeight(0)).toBe(getHeight(1));
-		expect(getHeight(0)).toBeLessThan(backContentHeight);
+		// Toasts keep their own size, the elevated surface is resized to the front toast instead
+		const getSurfaceHeight = (index: number) => {
+			const toast = page.getByRole("listitem").nth(index).element() as HTMLElement;
+			return (toast.firstElementChild as HTMLElement).offsetHeight;
+		};
+
+		await expect.poll(() => getSurfaceHeight(0)).toBe(getHeight(1));
+		expect(getHeight(0)).toBeGreaterThan(getHeight(1));
 
 		// Inspected stack shows every toast with its own height
 		await userEvent.hover(page.getByText("Front toast"));
-		await expect.poll(() => getHeight(0)).toBeGreaterThan(getHeight(1));
+		await expect.poll(() => getSurfaceHeight(0)).toBe(getHeight(0));
 	});
 
 	test("actionsSlot doesn't increase the toast height", async () => {

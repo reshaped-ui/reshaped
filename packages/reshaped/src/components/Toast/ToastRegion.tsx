@@ -132,7 +132,7 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 					key={data.id}
 					{...data}
 					{...stackLayout[data.id]}
-					height={sizes[data.id]?.height}
+					size={sizes[data.id]}
 					// Newer toasts are rendered above the older ones, including the ones animating out
 					zIndex={index + 1}
 					inspected={inspecting}
