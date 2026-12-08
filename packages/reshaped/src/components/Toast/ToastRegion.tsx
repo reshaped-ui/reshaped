@@ -18,15 +18,19 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 	const ignoreHoverRef = React.useRef(false);
 	const rootRef = React.useRef<HTMLUListElement>(null);
 	const queue = queues[position];
+	const [side, align = "center"] = position.split("-");
 	const regionClassNames = classNames(
 		s.region,
-		s[`region--position-${position}`],
+		s[`region--${side}`],
+		s[`region--${align}`],
 		nested && s["region--nested"],
 		inspecting && s["region--inspected"]
 	);
 
-	// Entered toasts from the front to the back of the stack
+	// Toasts from the front to the back of the stack, only the entered toasts take space in it
+	// and the exiting ones keep the position they had before they started animating out
 	const stackLayout: Record<string, { index: number; offset: number }> = {};
+	const widths: Array<string | undefined> = [];
 	let stackHeight = 0;
 	let frontHeight = 0;
 	let frontWidth: string | undefined;
@@ -34,24 +38,30 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 
 	for (let index = queue.length - 1; index >= 0; index -= 1) {
 		const item = queue[index];
+		const width = resolveWidth(item.toastProps.width);
+		widths.push(width);
+		stackLayout[item.id] = { index: stackCount, offset: stackHeight };
 		if (item.status !== "entered") continue;
 
 		const height = heights[item.id] ?? 0;
 		if (stackCount === 0) {
 			frontHeight = height;
-			frontWidth = resolveWidth(item.toastProps.width);
+			frontWidth = width;
 		}
 
-		stackLayout[item.id] = { index: stackCount, offset: stackHeight };
 		stackHeight += height;
 		stackCount += 1;
 	}
 
-	// Toasts are positioned absolutely, so the region gets the width of the widest one
-	const regionWidth = `max(${queue.map((item) => resolveWidth(item.toastProps.width)).join(", ")})`;
+	const handleHeightChange = React.useCallback((id: string, height?: number) => {
+		setHeights((prev) => {
+			if (prev[id] === height) return prev;
 
-	const handleHeightChange = React.useCallback((id: string, height: number) => {
-		setHeights((prev) => (prev[id] === height ? prev : { ...prev, [id]: height }));
+			const next = { ...prev };
+			if (height === undefined) delete next[id];
+			else next[id] = height;
+			return next;
+		});
 	}, []);
 
 	// If touch event was triggered – ignore hover events
@@ -91,18 +101,6 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 		if (queue.length === 0) setInspecting(false);
 	}, [queue.length]);
 
-	// Clean up the heights of the removed toasts
-	React.useEffect(() => {
-		setHeights((prev) => {
-			const next: Record<string, number> = {};
-			queue.forEach((item) => {
-				if (prev[item.id] !== undefined) next[item.id] = prev[item.id];
-			});
-
-			return Object.keys(next).length === Object.keys(prev).length ? prev : next;
-		});
-	}, [queue]);
-
 	if (!queue.length) return null;
 
 	return (
@@ -120,7 +118,8 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 					"--rs-toast-stack-height": `${stackHeight}px`,
 					"--rs-toast-front-width": frontWidth,
 					"--rs-toast-count": stackCount,
-					width: regionWidth,
+					// Toasts are positioned absolutely, so the region gets the width of the widest one
+					width: `max(${widths.join(", ")})`,
 				} as React.CSSProperties
 			}
 			onTouchStart={handleTouchStart}
@@ -128,14 +127,12 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 			onMouseEnter={handleMouseEnter}
 			onMouseLeave={handleMouseLeave}
 		>
-			{queue.map((data, index) => (
+			{queue.map((data) => (
 				<ToastContainer
 					key={data.id}
 					{...data}
 					{...stackLayout[data.id]}
 					height={heights[data.id]}
-					// Newer toasts are rendered above the older ones, including the ones animating out
-					zIndex={index + 1}
 					inspected={inspecting}
 					onHeightChange={handleHeightChange}
 				/>

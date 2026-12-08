@@ -7,7 +7,12 @@
 	--rs-toast-collapsed-count: max(0, min(var(--rs-toast-count) - 1, 2));
 
 	position: fixed;
+	inset-inline: var(--rs-toast-edge-offset);
+	bottom: var(--rs-toast-edge-offset);
 	max-width: calc(100% - var(--rs-toast-edge-offset) * 2);
+
+	/* Region and toasts are aligned with auto margins, since both have an explicit width */
+	margin-inline: var(--rs-toast-margin);
 
 	/* Toast content keeps its own width resolved against the region width */
 	container-type: inline-size;
@@ -31,68 +36,72 @@
 		position: absolute;
 	}
 
-	&--position-top,
-	&--position-top-start,
-	&--position-top-end {
+	&--top {
 		--rs-toast-lift: 1;
 
 		top: var(--rs-toast-edge-offset);
+		bottom: auto;
 	}
 
-	&--position-bottom,
-	&--position-bottom-start,
-	&--position-bottom-end {
-		bottom: var(--rs-toast-edge-offset);
+	&--start {
+		--rs-toast-align: flex-start;
+		--rs-toast-margin: 0 auto;
 	}
 
-	&--position-top,
-	&--position-bottom {
-		left: 0;
-		right: 0;
-		margin-inline: auto;
+	&--center {
+		--rs-toast-align: center;
+		--rs-toast-margin: auto;
 	}
 
-	&--position-top-start,
-	&--position-bottom-start {
-		inset-inline-start: var(--rs-toast-edge-offset);
-	}
-
-	&--position-top-end,
-	&--position-bottom-end {
-		inset-inline-end: var(--rs-toast-edge-offset);
+	&--end {
+		--rs-toast-align: flex-end;
+		--rs-toast-margin: auto 0;
 	}
 }
 
 .container {
-	/* Entering toasts slide in from the edge by their own height */
-	--rs-toast-y: translateY(calc(var(--rs-toast-lift) * -100%));
+	/* Entering and exiting toasts are moved towards the screen edge by their own height */
+	--rs-toast-shift: 100%;
+	--rs-toast-y: 0px;
+	--rs-toast-scale: 1;
 
 	position: absolute;
+	inset-inline: 0;
+	bottom: 0;
 	width: var(--rs-toast-width);
 	max-width: 100%;
 	height: var(--rs-toast-height, auto);
+	margin-inline: var(--rs-toast-margin);
 	color: var(--rs-color-foreground-neutral);
 	opacity: 0;
-	transform: var(--rs-toast-y);
+	transform: translateY(calc(var(--rs-toast-lift) * (var(--rs-toast-y) - var(--rs-toast-shift))))
+		scale(var(--rs-toast-scale));
 	transition: var(--rs-duration-slow) var(--rs-easing-standard);
 	transition-property: transform, opacity, height, width;
 
+	.region--top & {
+		top: 0;
+		bottom: auto;
+	}
+
 	&--mounted {
-		--rs-toast-y: translateY(0);
+		--rs-toast-shift: 0px;
 
 		opacity: 1;
 	}
 
 	/* Toasts behind the front toast get its size, lift by the gap and scale down */
 	&--collapsed {
-		--rs-toast-y: translateY(
-				calc(var(--rs-toast-lift) * var(--rs-toast-gap) * var(--rs-toast-index))
-			)
-			scale(calc(1 - var(--rs-toast-index) * 0.05));
+		--rs-toast-shift: 0px;
+		--rs-toast-y: calc(var(--rs-toast-gap) * var(--rs-toast-index));
+		--rs-toast-scale: calc(1 - var(--rs-toast-index) * 0.05);
 
 		width: var(--rs-toast-front-width);
 		height: var(--rs-toast-front-height);
 		pointer-events: none;
+
+		/* Only 3 toasts are visible in the collapsed stack */
+		opacity: clamp(0, 3 - var(--rs-toast-index), 1);
 
 		& .content {
 			opacity: 0;
@@ -100,66 +109,12 @@
 	}
 
 	&--expanded {
-		--rs-toast-y: translateY(
-			calc(
-				var(--rs-toast-lift) *
-					(var(--rs-toast-offset) + var(--rs-toast-index) * var(--rs-toast-gap))
-			)
-		);
+		--rs-toast-y: calc(var(--rs-toast-offset) + var(--rs-toast-index) * var(--rs-toast-gap));
 	}
 
-	&--hidden,
 	&--exiting {
 		opacity: 0;
 	}
-
-	&--exiting-front {
-		--rs-toast-y: translateY(calc(var(--rs-toast-lift) * -100%));
-	}
-
-	&--exiting-expanded {
-		--rs-toast-y: translateY(
-			calc(
-				var(--rs-toast-lift) *
-					(var(--rs-toast-offset) + var(--rs-toast-index) * var(--rs-toast-gap) - 100%)
-			)
-		);
-	}
-
-	.region--position-bottom &,
-	.region--position-bottom-start &,
-	.region--position-bottom-end & {
-		bottom: 0;
-	}
-
-	.region--position-top &,
-	.region--position-top-start &,
-	.region--position-top-end & {
-		top: 0;
-	}
-
-	.region--position-top &,
-	.region--position-bottom & {
-		left: 0;
-		right: 0;
-		margin-inline: auto;
-	}
-
-	.region--position-top-start &,
-	.region--position-bottom-start & {
-		inset-inline-start: 0;
-	}
-
-	.region--position-top-end &,
-	.region--position-bottom-end & {
-		inset-inline-end: 0;
-	}
-}
-
-/* Elevated background of the toast, follows the animated toast height */
-.surface {
-	position: absolute;
-	inset: 0;
 }
 
 /* Clips the content to the animated toast size, while the surface shadow stays visible */
@@ -167,25 +122,12 @@
 	position: relative;
 	display: flex;
 	flex-direction: column;
+
+	/* Content is anchored to the same side as the toast, so it doesn't move while the width animates */
+	align-items: var(--rs-toast-align);
 	height: 100%;
 	overflow: hidden;
 	border-radius: var(--rs-radius-medium);
-
-	/* Content is anchored to the same side as the toast, so it doesn't move while the width animates */
-	.region--position-top &,
-	.region--position-bottom & {
-		align-items: center;
-	}
-
-	.region--position-top-start &,
-	.region--position-bottom-start & {
-		align-items: flex-start;
-	}
-
-	.region--position-top-end &,
-	.region--position-bottom-end & {
-		align-items: flex-end;
-	}
 }
 
 .content {

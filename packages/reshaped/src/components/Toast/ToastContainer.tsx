@@ -5,7 +5,6 @@ import { classNames, TrapFocus } from "@reshaped/utilities";
 import { checkKeyboardMode } from "@reshaped/utilities/internal";
 
 import View from "@/components/View";
-import { checkTransitions } from "@/utilities/animation";
 import Toast from "./Toast";
 import { resolveWidth, timeouts } from "./Toast.constants";
 import ToastContext from "./Toast.context";
@@ -13,36 +12,22 @@ import type * as T from "./Toast.types";
 import s from "./Toast.module.css";
 
 const ToastContainer: React.FC<T.ContainerProps> = (props) => {
-	const { toastProps, id, status, inspected, index, offset, height, zIndex, onHeightChange } =
-		props;
+	const { toastProps, id, status, inspected, index, offset, height, onHeightChange } = props;
 	const { timeout = "short", width } = toastProps;
 	const { show, hide, remove } = React.useContext(ToastContext);
 	const timeoutRef = React.useRef<ReturnType<typeof setTimeout>>(null);
 	const rootRef = React.useRef<HTMLLIElement>(null);
 	const contentRef = React.useRef<HTMLDivElement>(null);
-	// Exiting toasts keep their last position in the stack while they're animating out
-	const [stack, setStack] = React.useState({ index: 0, offset: 0 });
 	const visible = status === "entered";
 	const exiting = status === "exiting";
-
-	if (visible && index !== undefined && (stack.index !== index || stack.offset !== (offset ?? 0))) {
-		setStack({ index, offset: offset ?? 0 });
-	}
-
-	const stackIndex = stack.index;
-	const front = stackIndex === 0;
 	const stacked = visible || exiting;
-	const collapsed = stacked && !inspected && !front;
-	const expanded = stacked && inspected;
+	const collapsed = stacked && !inspected && index > 0;
 	const containerClassNames = classNames(
 		s.container,
 		visible && s["container--mounted"],
 		collapsed && s["container--collapsed"],
-		expanded && s["container--expanded"],
-		collapsed && stackIndex > 2 && s["container--hidden"],
-		exiting && s["container--exiting"],
-		exiting && front && s["container--exiting-front"],
-		exiting && expanded && !front && s["container--exiting-expanded"]
+		stacked && inspected && s["container--expanded"],
+		exiting && s["container--exiting"]
 	);
 
 	const stopTimer = React.useCallback(() => {
@@ -61,19 +46,18 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 
 	React.useEffect(() => stopTimer, [stopTimer]);
 
-	const handleTransitionEnd = (e: React.TransitionEvent) => {
-		if (e.target !== e.currentTarget || e.propertyName !== "opacity") return;
-		if (!exiting) return;
-
-		remove(id);
-	};
-
 	React.useEffect(() => {
 		if (!exiting || !rootRef.current) return;
 
-		// Remove right away when there is no transition to wait for, like for the toasts hidden in the stack
-		const hiddenAlready = getComputedStyle(rootRef.current).opacity === "0";
-		if (!checkTransitions() || hiddenAlready) remove(id);
+		// Wait for the fade out, toasts that are already hidden or have transitions disabled are removed right away
+		const fadeOut = rootRef.current
+			.getAnimations()
+			.filter((animation) => (animation as CSSTransition).transitionProperty === "opacity");
+
+		Promise.all(fadeOut.map((animation) => animation.finished)).then(
+			() => remove(id),
+			() => {}
+		);
 	}, [exiting, id, remove]);
 
 	React.useEffect(() => {
@@ -100,7 +84,10 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 		const observer = new ResizeObserver(handleResize);
 		observer.observe(contentEl);
 
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			onHeightChange(id, undefined);
+		};
 	}, [show, id, onHeightChange]);
 
 	React.useEffect(() => {
@@ -123,26 +110,23 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 			style={
 				{
 					// Collapsed toasts move one step further back in the stack while they're fading out
-					"--rs-toast-index": exiting && collapsed ? stackIndex + 1 : stackIndex,
-					"--rs-toast-offset": `${stack.offset}px`,
+					"--rs-toast-index": exiting && collapsed ? index + 1 : index,
+					"--rs-toast-offset": `${offset}px`,
 					"--rs-toast-height": height !== undefined ? `${height}px` : undefined,
 					"--rs-toast-width": resolveWidth(width),
-					zIndex,
 				} as React.CSSProperties
 			}
-			onTransitionEnd={handleTransitionEnd}
 			onFocus={stopTimer}
 			onBlur={startTimer}
 		>
-			<div className={s.surface}>
-				<View
-					backgroundColor="elevation-overlay"
-					borderColor="neutral-faded"
-					borderRadius="medium"
-					shadow="overlay"
-					height="100%"
-				/>
-			</div>
+			<View
+				position="absolute"
+				inset={0}
+				backgroundColor="elevation-overlay"
+				borderColor="neutral-faded"
+				borderRadius="medium"
+				shadow="overlay"
+			/>
 			<div className={s.clip}>
 				<Toast {...toastProps} attributes={{ ...toastProps.attributes, ref: contentRef }} />
 			</div>

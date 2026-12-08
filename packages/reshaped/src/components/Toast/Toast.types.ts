@@ -60,14 +60,13 @@ export type ContainerProps = {
 	toastProps: Props & Pick<ShowOptions, "timeout" | "width">;
 	status?: "entering" | "entered" | "exiting";
 	/** Position in the stack of the entered toasts, 0 is the front toast */
-	index?: number;
+	index: number;
 	/** Height of the entered toasts rendered in front of this toast, in px */
-	offset?: number;
+	offset: number;
 	/** Measured height of the toast content, in px */
 	height?: number;
-	zIndex: number;
 	inspected: boolean;
-	onHeightChange: (id: string, height: number) => void;
+	onHeightChange: (id: string, height?: number) => void;
 };
 
 export type ShowOptions = {
