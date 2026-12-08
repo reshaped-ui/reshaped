@@ -8,7 +8,7 @@ button.root {
 	font-weight: var(--rs-font-weight-medium);
 	color: var(--rs-menu-item-color);
 	background-color: var(--rs-menu-item-bg-color);
-	border-radius: var(--rs-radius-medium);
+	border-radius: var(--rs-menu-item-radius);
 
 	&[role="option"] {
 		transition: none;
@@ -94,6 +94,15 @@ button.root {
 		line-height: var(--rs-line-height-body-1);
 		letter-spacing: var(--rs-letter-spacing-body-1);
 	}
+}
+
+/* Two classes to win over the radius of the responsive size classes at every viewport */
+.root.--radius-small {
+	--rs-menu-item-radius: var(--rs-radius-small);
+}
+
+.root.--radius-medium {
+	--rs-menu-item-radius: var(--rs-radius-medium);
 }
 
 .--color-neutral {

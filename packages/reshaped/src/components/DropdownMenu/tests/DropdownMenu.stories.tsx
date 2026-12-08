@@ -112,6 +112,41 @@ export const size: StoryObj = {
 	),
 };
 
+export const borderRadius: StoryObj = {
+	name: "borderRadius",
+	render: () => (
+		<Example>
+			<Example.Item title="borderRadius: medium (default), small item radius">
+				<DropdownMenu>
+					<DropdownMenu.Trigger>
+						{(attributes) => <Button attributes={attributes}>Open medium</Button>}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item icon={IconCheckmark}>Item</DropdownMenu.Item>
+						<DropdownMenu.Item icon={IconCheckmark}>Item</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu>
+			</Example.Item>
+			<Example.Item title="borderRadius: large, medium item radius, inherited by the submenu">
+				<DropdownMenu borderRadius="large">
+					<DropdownMenu.Trigger>
+						{(attributes) => <Button attributes={attributes}>Open large</Button>}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item icon={IconCheckmark}>Item</DropdownMenu.Item>
+						<DropdownMenu.SubMenu>
+							<DropdownMenu.SubTrigger>Submenu</DropdownMenu.SubTrigger>
+							<DropdownMenu.Content>
+								<DropdownMenu.Item>Subitem</DropdownMenu.Item>
+							</DropdownMenu.Content>
+						</DropdownMenu.SubMenu>
+					</DropdownMenu.Content>
+				</DropdownMenu>
+			</Example.Item>
+		</Example>
+	),
+};
+
 export const submenu: StoryObj = {
 	name: "submenu",
 	render: () => (
