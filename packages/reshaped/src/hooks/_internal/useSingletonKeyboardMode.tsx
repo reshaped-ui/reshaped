@@ -5,16 +5,24 @@ import { activateKeyboardMode, deactivateKeyboardMode } from "@reshaped/utilitie
 
 const ESC = "Escape";
 
+const TAB = "Tab";
+const textInputTypes = ["text", "search", "email", "password", "url", "tel", "number"];
+
+const isTextField = (el: HTMLElement) => {
+	if (el.isContentEditable) return true;
+	if (el instanceof HTMLTextAreaElement) return true;
+	return el instanceof HTMLInputElement && textInputTypes.includes(el.type);
+};
+
+/**
+ * Keys pressed while typing in a text field don't turn the keyboard mode on,
+ * except for Tab since it moves focus out of the field
+ */
 const isEditing = (e: KeyboardEvent) => {
-	const el = e.target as HTMLElement;
+	const el = e.target;
 
-	if (!el?.tagName) return false;
-
-	const tagName = el.tagName?.toLowerCase();
-	const editable = el.isContentEditable || tagName === "textarea" || tagName === "input";
-
-	if (!editable) return false;
-	return e.isComposing || e.key.length === 1;
+	if (!(el instanceof HTMLElement)) return false;
+	return isTextField(el) && e.key !== TAB;
 };
 
 type ContextProps = {
