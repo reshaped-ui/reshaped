@@ -13,7 +13,8 @@ import type * as T from "./Toast.types";
 import s from "./Toast.module.css";
 
 const ToastContainer: React.FC<T.ContainerProps> = (props) => {
-	const { toastProps, id, status, inspected, index, offset, size, zIndex, onResize } = props;
+	const { toastProps, id, status, inspected, index, offset, height, zIndex, onHeightChange } =
+		props;
 	const { timeout = "short", width } = toastProps;
 	const { show, hide, remove } = React.useContext(ToastContext);
 	const timeoutRef = React.useRef<ReturnType<typeof setTimeout>>(null);
@@ -29,15 +30,19 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 	}
 
 	const stackIndex = stack.index;
-	// Front toast slides back to the screen edge, other toasts fade out in their position
-	const stacked = visible || (exiting && stackIndex > 0);
-	const collapsed = stacked && !inspected && stackIndex > 0;
+	const front = stackIndex === 0;
+	const stacked = visible || exiting;
+	const collapsed = stacked && !inspected && !front;
+	const expanded = stacked && inspected;
 	const containerClassNames = classNames(
 		s.container,
-		stacked && s["container--stacked"],
+		visible && s["container--mounted"],
 		collapsed && s["container--collapsed"],
+		expanded && s["container--expanded"],
 		collapsed && stackIndex > 2 && s["container--hidden"],
-		exiting && s["container--exiting"]
+		exiting && s["container--exiting"],
+		exiting && front && s["container--exiting-front"],
+		exiting && !front && s[`container--exiting-${inspected ? "expanded" : "collapsed"}`]
 	);
 
 	const stopTimer = React.useCallback(() => {
@@ -82,23 +87,21 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 	}, [inspected, startTimer, stopTimer, visible]);
 
 	React.useEffect(() => {
-		const rootEl = rootRef.current;
-		if (!rootEl) return;
+		const contentEl = contentRef.current;
+		if (!contentEl) return;
 
-		// Toast keeps its own size in every state of the stack.
-		// offsetWidth and offsetHeight also ignore the stack transforms, unlike getBoundingClientRect
-		const handleResize = () =>
-			onResize(id, { height: rootEl.offsetHeight, width: rootEl.offsetWidth });
+		// Content keeps its natural height, the toast height is animated separately
+		const handleResize = () => onHeightChange(id, contentEl.offsetHeight);
 
 		// Reading the layout also applies the initial styles, so the toast animates when it's shown
 		handleResize();
 		show(id);
 
 		const observer = new ResizeObserver(handleResize);
-		observer.observe(rootEl);
+		observer.observe(contentEl);
 
 		return () => observer.disconnect();
-	}, [show, id, onResize]);
+	}, [show, id, onHeightChange]);
 
 	React.useEffect(() => {
 		if (!contentRef.current || !visible) return;
@@ -121,11 +124,8 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 				{
 					"--rs-toast-index": stackIndex,
 					"--rs-toast-offset": `${stack.offset}px`,
-					"--rs-toast-width": size ? `${size.width}px` : undefined,
-					"--rs-toast-height": size ? `${size.height}px` : undefined,
-					// Collapsed toasts keep their size, so their content doesn't depend on the region width
-					width: collapsed && size ? `${size.width}px` : resolveWidth(width),
-					maxWidth: collapsed && size ? "none" : undefined,
+					"--rs-toast-height": height !== undefined ? `${height}px` : undefined,
+					width: resolveWidth(width),
 					zIndex,
 				} as React.CSSProperties
 			}
@@ -142,7 +142,9 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 					height="100%"
 				/>
 			</div>
-			<Toast {...toastProps} attributes={{ ...toastProps.attributes, ref: contentRef }} />
+			<div className={s.clip}>
+				<Toast {...toastProps} attributes={{ ...toastProps.attributes, ref: contentRef }} />
+			</div>
 		</li>
 	);
 };

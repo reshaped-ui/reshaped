@@ -37,5 +37,7 @@ const isWidthPreset = (width: T.ShowProps["width"]): width is T.WidthPreset =>
 
 export const resolveWidth = (width?: T.ShowProps["width"]) => {
 	if (isWidthPreset(width)) return toastWidths[width];
+	// Toasts are positioned absolutely in the region, so they can't fit their content
+	if (width === "auto") return toastWidths.short;
 	return width;
 };

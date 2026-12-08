@@ -1,22 +1,17 @@
 .region {
-	--rs-toast-gap: var(--rs-unit-x2);
-	--rs-toast-peek: var(--rs-unit-x3);
+	--rs-toast-gap: var(--rs-unit-x3);
 	--rs-toast-edge-offset: var(--rs-unit-x4);
 
-	/* Toasts stack towards the opposite side from the screen edge they're anchored to */
-	--rs-toast-direction: -1;
+	/* Toasts move away from the screen edge they're anchored to: -1 for bottom, 1 for top */
+	--rs-toast-lift: -1;
 	--rs-toast-collapsed-count: max(0, min(var(--rs-toast-count) - 1, 2));
 
 	position: fixed;
-
-	/* All toasts are placed in the same grid cell, so the region gets the size of the widest one */
-	display: grid;
-	width: fit-content;
 	max-width: calc(100% - var(--rs-toast-edge-offset) * 2);
 
-	/* Min height keeps the area between the toasts hoverable and grows for the taller entering or exiting toasts */
-	min-height: calc(
-		var(--rs-toast-front-height) + var(--rs-toast-collapsed-count) * var(--rs-toast-peek)
+	/* Region covers the stack, so moving the pointer between the toasts keeps it expanded */
+	height: calc(
+		var(--rs-toast-front-height) + var(--rs-toast-collapsed-count) * var(--rs-toast-gap)
 	);
 	isolation: isolate;
 
@@ -24,7 +19,7 @@
 	z-index: calc(var(--rs-z-index-fixed) + 1);
 
 	&--inspected {
-		min-height: calc(
+		height: calc(
 			var(--rs-toast-stack-height) + max(0, var(--rs-toast-count) - 1) * var(--rs-toast-gap)
 		);
 	}
@@ -36,7 +31,7 @@
 	&--position-top,
 	&--position-top-start,
 	&--position-top-end {
-		--rs-toast-direction: 1;
+		--rs-toast-lift: 1;
 
 		top: var(--rs-toast-edge-offset);
 	}
@@ -66,54 +61,46 @@
 }
 
 .container {
-	--rs-toast-stack-index: min(var(--rs-toast-index), 2);
-	--rs-toast-scale: 1;
-	--rs-toast-diff-width: 0px;
-	--rs-toast-diff-height: 0px;
-	--rs-toast-clip-top: 0px;
-	--rs-toast-clip-bottom: 0px;
-	--rs-toast-clip-start: 0px;
-	--rs-toast-clip-end: 0px;
-	--rs-toast-surface-x: 0;
+	/* Entering toasts slide in from the edge by their own height */
+	--rs-toast-y: translateY(calc(var(--rs-toast-lift) * -100%));
 
-	/* Toast keeps its own size, so its content never changes the layout during the stack animations */
-	position: relative;
-	grid-area: 1 / 1;
-	display: flex;
-	flex-direction: column;
+	position: absolute;
 	max-width: 100%;
+	height: var(--rs-toast-height, auto);
 	color: var(--rs-color-foreground-neutral);
+	opacity: 0;
+	transform: var(--rs-toast-y);
+	transition: var(--rs-duration-slow) var(--rs-easing-standard);
+	transition-property: transform, opacity, height;
 
-	/* Entering toasts start outside the screen edge and exiting front toasts move back there */
-	transform: translateY(
-		calc((100% + var(--rs-toast-edge-offset)) * var(--rs-toast-direction) * -1)
-	);
-	transition: var(--rs-duration-medium) var(--rs-easing-standard);
-	transition-property: transform, opacity;
+	&--mounted {
+		--rs-toast-y: translateY(0);
 
-	&--stacked {
-		transform: translateY(
-			calc(var(--rs-toast-stack-index) * var(--rs-toast-peek) * var(--rs-toast-direction))
-		);
+		opacity: 1;
 	}
 
+	/* Toasts behind the front toast get its height, lift by the gap and scale down */
 	&--collapsed {
-		/* Toasts behind the front toast look like a smaller copy of it */
-		--rs-toast-scale: calc(1 - var(--rs-toast-stack-index) * 0.1);
-		--rs-toast-diff-width: max(0px, var(--rs-toast-width) - var(--rs-toast-front-width));
-		--rs-toast-diff-height: max(0px, var(--rs-toast-height) - var(--rs-toast-front-height));
+		--rs-toast-y: translateY(
+				calc(var(--rs-toast-lift) * var(--rs-toast-gap) * var(--rs-toast-index))
+			)
+			scale(calc(1 - var(--rs-toast-index) * 0.05));
 
-		/* Content is hidden, so the size difference with the front toast doesn't increase the region size */
+		height: var(--rs-toast-front-height);
 		pointer-events: none;
-
-		& .surface {
-			width: var(--rs-toast-front-width);
-			height: var(--rs-toast-front-height);
-		}
 
 		& .content {
 			opacity: 0;
 		}
+	}
+
+	&--expanded {
+		--rs-toast-y: translateY(
+			calc(
+				var(--rs-toast-lift) *
+					(var(--rs-toast-offset) + var(--rs-toast-index) * var(--rs-toast-gap))
+			)
+		);
 	}
 
 	&--hidden,
@@ -121,87 +108,42 @@
 		opacity: 0;
 	}
 
-	.region--inspected &--stacked {
-		transform: translateY(
+	&--exiting-front {
+		--rs-toast-y: translateY(calc(var(--rs-toast-lift) * -100%));
+	}
+
+	&--exiting-expanded {
+		--rs-toast-y: translateY(
 			calc(
-				(var(--rs-toast-offset) + var(--rs-toast-index) * var(--rs-toast-gap)) *
-					var(--rs-toast-direction)
+				var(--rs-toast-lift) *
+					(var(--rs-toast-offset) + var(--rs-toast-index) * var(--rs-toast-gap) - 100%)
 			)
 		);
 	}
 
-	.region--position-bottom &,
-	.region--position-bottom-start &,
-	.region--position-bottom-end & {
-		--rs-toast-clip-top: var(--rs-toast-diff-height);
+	&--exiting-collapsed {
+		--rs-toast-y: translateY(calc(var(--rs-toast-lift) * -40%));
 
-		align-self: end;
-		justify-content: flex-end;
-		margin-top: calc(var(--rs-toast-diff-height) * -1);
+		transition-duration: var(--rs-duration-slow), var(--rs-duration-fast), var(--rs-duration-slow);
 	}
-
-	.region--position-top &,
-	.region--position-top-start &,
-	.region--position-top-end & {
-		--rs-toast-clip-bottom: var(--rs-toast-diff-height);
-
-		align-self: start;
-		margin-bottom: calc(var(--rs-toast-diff-height) * -1);
-	}
-
-	.region--position-top &,
-	.region--position-bottom & {
-		--rs-toast-clip-start: calc(var(--rs-toast-diff-width) / 2);
-		--rs-toast-clip-end: calc(var(--rs-toast-diff-width) / 2);
-		--rs-toast-surface-x: -50%;
-
-		justify-self: center;
-		margin-inline: calc(var(--rs-toast-diff-width) / -2);
-	}
-
-	.region--position-top-start &,
-	.region--position-bottom-start & {
-		--rs-toast-clip-end: var(--rs-toast-diff-width);
-
-		justify-self: start;
-		margin-inline-end: calc(var(--rs-toast-diff-width) * -1);
-	}
-
-	.region--position-top-end &,
-	.region--position-bottom-end & {
-		--rs-toast-clip-start: var(--rs-toast-diff-width);
-
-		justify-self: end;
-		margin-inline-start: calc(var(--rs-toast-diff-width) * -1);
-	}
-}
-
-/* Elevated background of the toast, resized to the front toast size when collapsed */
-.surface {
-	position: absolute;
-	width: 100%;
-	height: 100%;
-	transform: translateX(var(--rs-toast-surface-x)) scale(var(--rs-toast-scale));
-	transition: var(--rs-duration-medium) var(--rs-easing-standard);
-	transition-property: width, height, transform;
 
 	.region--position-bottom &,
 	.region--position-bottom-start &,
 	.region--position-bottom-end & {
 		bottom: 0;
-		transform-origin: 50% 0;
 	}
 
 	.region--position-top &,
 	.region--position-top-start &,
 	.region--position-top-end & {
 		top: 0;
-		transform-origin: 50% 100%;
 	}
 
 	.region--position-top &,
 	.region--position-bottom & {
-		left: 50%;
+		left: 0;
+		right: 0;
+		margin-inline: auto;
 	}
 
 	.region--position-top-start &,
@@ -215,24 +157,22 @@
 	}
 }
 
-.content {
+/* Elevated background of the toast, follows the animated toast height */
+.surface {
+	position: absolute;
+	inset: 0;
+}
+
+/* Clips the content to the animated toast height, while the surface shadow stays visible */
+.clip {
 	position: relative;
-	flex-shrink: 0;
+	height: 100%;
+	overflow: hidden;
+	border-radius: var(--rs-radius-medium);
+}
 
-	/* Clip the content to the surface while it's resized */
-	clip-path: inset(
-		var(--rs-toast-clip-top) var(--rs-toast-clip-end) var(--rs-toast-clip-bottom)
-			var(--rs-toast-clip-start) round var(--rs-radius-medium)
-	);
-	transition: var(--rs-duration-medium) var(--rs-easing-standard);
-	transition-property: opacity, clip-path;
-
-	[dir="rtl"] & {
-		clip-path: inset(
-			var(--rs-toast-clip-top) var(--rs-toast-clip-start) var(--rs-toast-clip-bottom)
-				var(--rs-toast-clip-end) round var(--rs-radius-medium)
-		);
-	}
+.content {
+	transition: opacity var(--rs-duration-slow) var(--rs-easing-standard);
 }
 
 .actions {

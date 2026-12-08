@@ -159,18 +159,18 @@ describe("Components/Toast", () => {
 		await userEvent.click(page.getByRole("button", { name: "Show toasts" }));
 		await expect.element(page.getByText("Front toast")).toBeVisible();
 
-		// Toasts keep their own size, the elevated surface is resized to the front toast instead
-		const getSurfaceHeight = (index: number) => {
+		const getContentHeight = (index: number) => {
 			const toast = page.getByRole("listitem").nth(index).element() as HTMLElement;
-			return (toast.firstElementChild as HTMLElement).offsetHeight;
+			return ((toast.lastElementChild as HTMLElement).firstElementChild as HTMLElement)
+				.offsetHeight;
 		};
 
-		await expect.poll(() => getSurfaceHeight(0)).toBe(getHeight(1));
-		expect(getHeight(0)).toBeGreaterThan(getHeight(1));
+		await expect.poll(() => getHeight(0)).toBe(getHeight(1));
+		expect(getContentHeight(0)).toBeGreaterThan(getHeight(1));
 
 		// Inspected stack shows every toast with its own height
 		await userEvent.hover(page.getByText("Front toast"));
-		await expect.poll(() => getSurfaceHeight(0)).toBe(getHeight(0));
+		await expect.poll(() => getHeight(0)).toBe(getContentHeight(0));
 	});
 
 	test("actionsSlot doesn't increase the toast height", async () => {
@@ -225,26 +225,24 @@ describe("Components/Toast", () => {
 		expect(page.getByRole("listitem").all()).toHaveLength(4);
 	});
 
-	test("width auto fits the content", async () => {
+	test("width auto uses the short preset", async () => {
 		await render(
 			<ShowToasts
 				toasts={[
-					{ text: "Notification sent", width: "auto", timeout: 0, position: "bottom-start" },
-					{ text: "Notification sent", width: "short", timeout: 0, position: "bottom-end" },
+					{ text: "Auto", width: "auto", timeout: 0, position: "bottom-start" },
+					{ text: "Short", width: "short", timeout: 0, position: "bottom-end" },
 				]}
 			/>
 		);
 
 		await userEvent.click(page.getByRole("button", { name: "Show toasts" }));
-		await expect.poll(() => getHeight(1)).toBeGreaterThan(0);
+		await expect.element(page.getByText("Short")).toBeVisible();
 
 		const [autoToast, shortToast] = page
 			.getByRole("listitem")
 			.all()
 			.map((locator) => locator.element() as HTMLElement);
 
-		// Auto width toast is narrower than the preset and keeps the text on a single line
-		expect(autoToast.offsetWidth).toBeLessThan(shortToast.offsetWidth);
-		expect(autoToast.offsetHeight).toBe(shortToast.offsetHeight);
+		expect(autoToast.offsetWidth).toBe(shortToast.offsetWidth);
 	});
 });

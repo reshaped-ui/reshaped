@@ -50,13 +50,6 @@ export type ProviderProps = {
 	containerRef?: React.RefObject<HTMLElement | null>;
 };
 
-export type Size = {
-	/** Height of the toast, in px */
-	height: number;
-	/** Width of the toast, in px */
-	width: number;
-};
-
 export type RegionProps = {
 	position: Position;
 	nested?: boolean;
@@ -70,11 +63,11 @@ export type ContainerProps = {
 	index?: number;
 	/** Height of the entered toasts rendered in front of this toast, in px */
 	offset?: number;
-	/** Measured size of the toast */
-	size?: Size;
+	/** Measured height of the toast content, in px */
+	height?: number;
 	zIndex: number;
 	inspected: boolean;
-	onResize: (id: string, size: Size) => void;
+	onHeightChange: (id: string, height: number) => void;
 };
 
 export type ShowOptions = {
@@ -87,7 +80,8 @@ export type ShowOptions = {
 	 * @default "bottom-end"
 	 */
 	position?: Position;
-	/** Width of the toast rendered inside the region, "short", "long" or a literal css value
+	/** Width of the toast rendered inside the region, "short", "long" or a literal css value.
+	 * "auto" uses the "short" preset
 	 * @default "short"
 	 */
 	width?: Width;
