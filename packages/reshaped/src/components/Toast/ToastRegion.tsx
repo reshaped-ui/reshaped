@@ -29,6 +29,7 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 	const stackLayout: Record<string, { index: number; offset: number }> = {};
 	let stackHeight = 0;
 	let frontHeight = 0;
+	let frontWidth: string | undefined;
 	let stackCount = 0;
 
 	for (let index = queue.length - 1; index >= 0; index -= 1) {
@@ -36,7 +37,10 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 		if (item.status !== "entered") continue;
 
 		const height = heights[item.id] ?? 0;
-		if (stackCount === 0) frontHeight = height;
+		if (stackCount === 0) {
+			frontHeight = height;
+			frontWidth = resolveWidth(item.toastProps.width);
+		}
 
 		stackLayout[item.id] = { index: stackCount, offset: stackHeight };
 		stackHeight += height;
@@ -114,6 +118,7 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 				{
 					"--rs-toast-front-height": `${frontHeight}px`,
 					"--rs-toast-stack-height": `${stackHeight}px`,
+					"--rs-toast-front-width": frontWidth,
 					"--rs-toast-count": stackCount,
 					width: regionWidth,
 				} as React.CSSProperties

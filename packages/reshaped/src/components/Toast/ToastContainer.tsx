@@ -125,7 +125,7 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 					"--rs-toast-index": stackIndex,
 					"--rs-toast-offset": `${stack.offset}px`,
 					"--rs-toast-height": height !== undefined ? `${height}px` : undefined,
-					width: resolveWidth(width),
+					"--rs-toast-width": resolveWidth(width),
 					zIndex,
 				} as React.CSSProperties
 			}

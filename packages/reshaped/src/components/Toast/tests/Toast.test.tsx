@@ -173,6 +173,31 @@ describe("Components/Toast", () => {
 		await expect.poll(() => getHeight(0)).toBe(getContentHeight(0));
 	});
 
+	test("collapsed toasts use the front toast width", async () => {
+		await render(
+			<ShowToasts
+				toasts={[
+					{ text: "Back toast", width: "200px", timeout: 0 },
+					{ text: "Front toast", width: "300px", timeout: 0 },
+				]}
+			/>
+		);
+
+		await userEvent.click(page.getByRole("button", { name: "Show toasts" }));
+		await expect.element(page.getByText("Front toast")).toBeVisible();
+
+		const backToast = page.getByRole("listitem").nth(0).element() as HTMLElement;
+		const backContent = (backToast.lastElementChild as HTMLElement)
+			.firstElementChild as HTMLElement;
+
+		await expect.poll(() => backToast.offsetWidth).toBe(300);
+		// Content keeps its own width, so it doesn't reflow while the toast width animates
+		expect(backContent.offsetWidth).toBe(200);
+
+		await userEvent.hover(page.getByText("Front toast"));
+		await expect.poll(() => backToast.offsetWidth).toBe(200);
+	});
+
 	test("actionsSlot doesn't increase the toast height", async () => {
 		await render(
 			<ShowToasts

@@ -9,6 +9,9 @@
 	position: fixed;
 	max-width: calc(100% - var(--rs-toast-edge-offset) * 2);
 
+	/* Toast content keeps its own width resolved against the region width */
+	container-type: inline-size;
+
 	/* Region covers the stack, so moving the pointer between the toasts keeps it expanded */
 	height: calc(
 		var(--rs-toast-front-height) + var(--rs-toast-collapsed-count) * var(--rs-toast-gap)
@@ -65,13 +68,14 @@
 	--rs-toast-y: translateY(calc(var(--rs-toast-lift) * -100%));
 
 	position: absolute;
+	width: var(--rs-toast-width);
 	max-width: 100%;
 	height: var(--rs-toast-height, auto);
 	color: var(--rs-color-foreground-neutral);
 	opacity: 0;
 	transform: var(--rs-toast-y);
 	transition: var(--rs-duration-slow) var(--rs-easing-standard);
-	transition-property: transform, opacity, height;
+	transition-property: transform, opacity, height, width;
 
 	&--mounted {
 		--rs-toast-y: translateY(0);
@@ -79,13 +83,14 @@
 		opacity: 1;
 	}
 
-	/* Toasts behind the front toast get its height, lift by the gap and scale down */
+	/* Toasts behind the front toast get its size, lift by the gap and scale down */
 	&--collapsed {
 		--rs-toast-y: translateY(
 				calc(var(--rs-toast-lift) * var(--rs-toast-gap) * var(--rs-toast-index))
 			)
 			scale(calc(1 - var(--rs-toast-index) * 0.05));
 
+		width: var(--rs-toast-front-width);
 		height: var(--rs-toast-front-height);
 		pointer-events: none;
 
@@ -124,7 +129,9 @@
 	&--exiting-collapsed {
 		--rs-toast-y: translateY(calc(var(--rs-toast-lift) * -40%));
 
-		transition-duration: var(--rs-duration-slow), var(--rs-duration-fast), var(--rs-duration-slow);
+		transition-duration:
+			var(--rs-duration-slow), var(--rs-duration-fast), var(--rs-duration-slow),
+			var(--rs-duration-slow);
 	}
 
 	.region--position-bottom &,
@@ -163,15 +170,36 @@
 	inset: 0;
 }
 
-/* Clips the content to the animated toast height, while the surface shadow stays visible */
+/* Clips the content to the animated toast size, while the surface shadow stays visible */
 .clip {
 	position: relative;
+	display: flex;
+	flex-direction: column;
 	height: 100%;
 	overflow: hidden;
 	border-radius: var(--rs-radius-medium);
+
+	/* Content is anchored to the same side as the toast, so it doesn't move while the width animates */
+	.region--position-top &,
+	.region--position-bottom & {
+		align-items: center;
+	}
+
+	.region--position-top-start &,
+	.region--position-bottom-start & {
+		align-items: flex-start;
+	}
+
+	.region--position-top-end &,
+	.region--position-bottom-end & {
+		align-items: flex-end;
+	}
 }
 
 .content {
+	/* Keep the content width while the toast width animates, so its text doesn't reflow */
+	flex-shrink: 0;
+	width: min(var(--rs-toast-width), 100cqi);
 	transition: opacity var(--rs-duration-slow) var(--rs-easing-standard);
 }
 
