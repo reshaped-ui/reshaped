@@ -109,8 +109,8 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 			className={containerClassNames}
 			style={
 				{
-					// Collapsed toasts move one step further back in the stack while they're fading out
-					"--rs-toast-index": exiting && collapsed ? index + 1 : index,
+					// Collapsed toasts move one step towards the front toast while they're fading out
+					"--rs-toast-index": exiting && collapsed ? index - 1 : index,
 					"--rs-toast-offset": `${offset}px`,
 					"--rs-toast-height": height !== undefined ? `${height}px` : undefined,
 					"--rs-toast-width": resolveWidth(width),
