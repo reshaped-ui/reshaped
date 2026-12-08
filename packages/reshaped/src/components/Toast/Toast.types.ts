@@ -28,9 +28,10 @@ export type Props = {
 	children?: React.ReactNode;
 	/** Node for inserting the toast actions, a single element or an array of them.
 	 * Button components get the ghost variant, small size and inherit color by default
+	 * and are aligned with the toast padding, so they don't increase the toast size
 	 */
 	actionsSlot?: React.ReactNode;
-	/** Color of the toast
+	/** Color of the toast icon, the rest of the toast keeps the neutral styles
 	 * @default "neutral"
 	 */
 	color?: "neutral" | "primary" | "critical" | "positive" | "warning";
@@ -57,10 +58,15 @@ export type RegionProps = {
 export type ContainerProps = {
 	id: string;
 	toastProps: Props & Pick<ShowOptions, "timeout" | "width">;
-	index: number;
 	status?: "entering" | "entered" | "exiting";
+	/** Position in the stack of the entered toasts, 0 is the front toast */
+	index: number;
+	/** Height of the entered toasts rendered in front of this toast, in px */
+	offset: number;
+	/** Measured height of the toast content, in px */
+	height?: number;
 	inspected: boolean;
-	collapsedWidth?: ShowProps["width"];
+	onHeightChange: (id: string, height?: number) => void;
 };
 
 export type ShowOptions = {
@@ -73,7 +79,8 @@ export type ShowOptions = {
 	 * @default "bottom-end"
 	 */
 	position?: Position;
-	/** Width of the toast rendered inside the region, "short", "long" or a literal css value
+	/** Width of the toast rendered inside the region, "short", "long" or a literal css value.
+	 * "auto" uses the "short" preset
 	 * @default "short"
 	 */
 	width?: Width;

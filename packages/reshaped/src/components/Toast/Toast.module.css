@@ -1,139 +1,144 @@
-.container {
-	display: block;
-	width: 100%;
-	transition: var(--rs-duration-medium) var(--rs-easing-accelerate);
-	transition-property: transform, width, height, opacity;
-	opacity: 0;
-	position: relative;
-
-	&--visible {
-		opacity: 1;
-		transition-timing-function: var(--rs-easing-decelerate);
-
-		& .wrapper {
-			height: calc(100% - var(--rs-unit-x2));
-		}
-	}
-
-	&--index-0 {
-		/* Show first toast above others to avoid shadow of other toasts shown when animating */
-		z-index: var(--rs-z-index-relative);
-	}
-
-	&--index-1 {
-		height: var(--rs-unit-x2) !important;
-
-		& .wrapper {
-			transform: translateY(calc(var(--rs-unit-x1) * -1)) translateZ(0) scaleX(0.9);
-			height: 100%;
-		}
-	}
-
-	&--index-2 {
-		height: var(--rs-unit-x2) !important;
-
-		& .wrapper {
-			transform: translateY(calc(var(--rs-unit-x2) * -1)) translateZ(0) scaleX(0.8);
-			height: 100%;
-		}
-	}
-
-	&--index-overflow {
-		height: 0 !important;
-
-		& .wrapper {
-			opacity: 0;
-			height: 100%;
-			transform: translateY(calc(var(--rs-unit-x3) * -1)) translateZ(0) scaleX(0.8);
-		}
-	}
-}
-
-.wrapper {
-	display: flex;
-	flex-direction: column;
-	margin-top: var(--rs-unit-x2);
-	box-shadow: var(--rs-shadow-overlay-intense);
-	border-radius: var(--rs-radius-medium);
-	overflow: hidden;
-	transform-origin: 50% 0;
-	transition: var(--rs-duration-medium) var(--rs-easing-standard);
-	transition-property: height, width, transform, opacity;
-	height: 100%;
-	transform: translateZ(0);
-}
-
 .region {
+	--rs-toast-gap: var(--rs-unit-x3);
+	--rs-toast-edge-offset: var(--rs-unit-x4);
+
+	/* Toasts move away from the screen edge they're anchored to: -1 for bottom, 1 for top */
+	--rs-toast-lift: -1;
+	--rs-toast-collapsed-count: max(0, min(var(--rs-toast-count) - 1, 2));
+
 	position: fixed;
-	padding: var(--rs-unit-x4);
-	display: flex;
-	flex-direction: column;
-	max-width: 100%;
+	inset-inline: var(--rs-toast-edge-offset);
+	bottom: var(--rs-toast-edge-offset);
+	max-width: calc(100% - var(--rs-toast-edge-offset) * 2);
+
+	/* Region and toasts are aligned with auto margins, since both have an explicit width */
+	margin-inline: var(--rs-toast-margin);
+
+	/* Toast content keeps its own width resolved against the region width */
+	container-type: inline-size;
+
+	/* Region covers the stack, so moving the pointer between the toasts keeps it expanded */
+	height: calc(
+		var(--rs-toast-front-height) + var(--rs-toast-collapsed-count) * var(--rs-toast-gap)
+	);
 	isolation: isolate;
 
 	/* Show above everything */
 	z-index: calc(var(--rs-z-index-fixed) + 1);
 
+	&--inspected {
+		height: calc(
+			var(--rs-toast-stack-height) + max(0, var(--rs-toast-count) - 1) * var(--rs-toast-gap)
+		);
+	}
+
 	&--nested {
 		position: absolute;
 	}
 
-	&--position-top {
+	&--top {
+		--rs-toast-lift: 1;
+
+		top: var(--rs-toast-edge-offset);
+		bottom: auto;
+	}
+
+	&--start {
+		--rs-toast-align: flex-start;
+		--rs-toast-margin: 0 auto;
+	}
+
+	&--center {
+		--rs-toast-align: center;
+		--rs-toast-margin: auto;
+	}
+
+	&--end {
+		--rs-toast-align: flex-end;
+		--rs-toast-margin: auto 0;
+	}
+}
+
+.container {
+	/* Entering and exiting toasts are moved towards the screen edge by their own height */
+	--rs-toast-shift: 100%;
+	--rs-toast-y: 0px;
+	--rs-toast-scale: 1;
+
+	position: absolute;
+	inset-inline: 0;
+	bottom: 0;
+	width: var(--rs-toast-width);
+	max-width: 100%;
+	height: var(--rs-toast-height, auto);
+	margin-inline: var(--rs-toast-margin);
+	color: var(--rs-color-foreground-neutral);
+	opacity: 0;
+	transform: translateY(calc(var(--rs-toast-lift) * (var(--rs-toast-y) - var(--rs-toast-shift))))
+		scale(var(--rs-toast-scale));
+	transition: var(--rs-duration-slow) var(--rs-easing-standard);
+	transition-property: transform, opacity, height, width;
+
+	.region--top & {
 		top: 0;
-		left: 50%;
-		transform: translateX(-50%);
-		align-items: center;
+		bottom: auto;
 	}
 
-	&--position-top-start {
-		top: 0;
-		inset-inline-start: 0;
-		align-items: start;
+	&--mounted {
+		--rs-toast-shift: 0px;
+
+		opacity: 1;
 	}
 
-	&--position-top-end {
-		top: 0;
-		inset-inline-end: 0;
-		flex-direction: column-reverse;
-	}
+	/* Toasts behind the front toast get its size, lift by the gap and scale down */
+	&--collapsed {
+		--rs-toast-shift: 0px;
+		--rs-toast-y: calc(var(--rs-toast-gap) * var(--rs-toast-index));
+		--rs-toast-scale: calc(1 - var(--rs-toast-index) * 0.05);
 
-	&--position-top,
-	&--position-top-start,
-	&--position-top-end {
-		flex-direction: column-reverse;
+		width: var(--rs-toast-front-width);
+		height: var(--rs-toast-front-height);
+		pointer-events: none;
 
-		& .wrapper {
-			justify-content: flex-end;
-			margin-top: 0;
-			margin-bottom: var(--rs-unit-x2);
-			transform-origin: bottom;
-		}
+		/* Only 3 toasts are visible in the collapsed stack */
+		opacity: clamp(0, 3 - var(--rs-toast-index), 1);
 
-		& .container--index-2 .wrapper {
-			transform: translateY(0) translateZ(0) scaleX(0.8);
-		}
-
-		& .container--index-overflow .wrapper {
-			transform: translateY(var(--rs-unit-x1)) translateZ(0) scaleX(0.8);
+		& .content {
+			opacity: 0;
 		}
 	}
 
-	&--position-bottom {
-		bottom: 0;
-		left: 50%;
-		transform: translateX(-50%);
-		align-items: center;
+	&--expanded {
+		--rs-toast-y: calc(var(--rs-toast-offset) + var(--rs-toast-index) * var(--rs-toast-gap));
 	}
 
-	&--position-bottom-start {
-		bottom: 0;
-		inset-inline-start: 0;
-		align-items: start;
+	&--exiting {
+		opacity: 0;
 	}
+}
 
-	&--position-bottom-end {
-		bottom: 0;
-		inset-inline-end: 0;
-		align-items: end;
-	}
+/* Clips the content to the animated toast size, while the surface shadow stays visible */
+.clip {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+
+	/* Content is anchored to the same side as the toast, so it doesn't move while the width animates */
+	align-items: var(--rs-toast-align);
+	height: 100%;
+	overflow: hidden;
+	border-radius: var(--rs-radius-medium);
+}
+
+.content {
+	/* Keep the content width while the toast width animates, so its text doesn't reflow */
+	flex-shrink: 0;
+	width: min(var(--rs-toast-width), 100cqi);
+	transition: opacity var(--rs-duration-slow) var(--rs-easing-standard);
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	gap: var(--rs-unit-x2);
 }

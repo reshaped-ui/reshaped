@@ -5,11 +5,17 @@ import React from "react";
 import Button, { type ButtonProps } from "@/components/Button";
 import Icon from "@/components/Icon";
 import Text from "@/components/Text";
-import View, { type ViewProps } from "@/components/View";
+import View from "@/components/View";
 import type * as T from "./Toast.types";
 import s from "./Toast.module.css";
 
-const Toast: React.FC<T.Props & { collapsed: boolean }> = (props) => {
+const defaultActionProps: Partial<ButtonProps> = {
+	variant: "ghost",
+	size: "small",
+	color: "inherit",
+};
+
+const Toast: React.FC<T.Props> = (props) => {
 	const {
 		text,
 		children,
@@ -23,10 +29,7 @@ const Toast: React.FC<T.Props & { collapsed: boolean }> = (props) => {
 		attributes,
 	} = props;
 	const isVertical = orientation === "vertical";
-	const backgroundColor: ViewProps["backgroundColor"] =
-		color === "neutral" ? "elevation-overlay" : color;
-	const borderColor = color === "neutral" ? "neutral-faded" : "transparent";
-	let actions = [];
+	let actions: React.ReactNode[] = [];
 
 	if (actionsSlot) {
 		actions = Array.isArray(actionsSlot) ? actionsSlot : [actionsSlot];
@@ -39,30 +42,22 @@ const Toast: React.FC<T.Props & { collapsed: boolean }> = (props) => {
 					{title}
 				</Text>
 			)}
-			<Text
-				variant="body-2"
-				as="p"
-				color={color === "neutral" && title ? "neutral-faded" : undefined}
-			>
+			<Text variant="body-2" as="p" color={title ? "neutral-faded" : undefined}>
 				{text}
 			</Text>
 		</React.Fragment>
 	);
 
-	const toastNode = (
+	return (
 		<View
-			backgroundColor={backgroundColor}
-			borderColor={borderColor}
 			padding={4}
-			borderRadius="medium"
-			animated
 			direction="row"
 			gap={3}
 			align={isVertical || title ? "start" : "center"}
-			className={className}
+			className={[s.content, className]}
 			attributes={attributes}
 		>
-			{icon && <Icon size={5} svg={icon} className={s.icon} />}
+			{icon && <Icon size={5} svg={icon} color={color === "neutral" ? undefined : color} />}
 			{startSlot && !icon && <View.Item>{startSlot}</View.Item>}
 
 			<View.Item grow>
@@ -75,7 +70,7 @@ const Toast: React.FC<T.Props & { collapsed: boolean }> = (props) => {
 						{textContent && children ? (
 							<View gap={0.5}>
 								{textContent}
-								{children && <View gap={3}>{children}</View>}
+								<View gap={3}>{children}</View>
 							</View>
 						) : (
 							textContent || children
@@ -83,36 +78,24 @@ const Toast: React.FC<T.Props & { collapsed: boolean }> = (props) => {
 					</View.Item>
 
 					{actions.length > 0 && (
-						<View direction="row" align="center" gap={2}>
-							{actions.map((slot, index) => {
-								const defaultProps: Partial<ButtonProps> = {
-									variant: "ghost",
-									size: "small",
-									color: "inherit",
-								};
-
-								if (slot.type === Button) {
-									if (index === 0) {
-										return (
-											<Button.Aligner side={index === 0 ? "start" : "end"} key={index}>
-												<Button {...defaultProps} {...slot.props} />
-											</Button.Aligner>
-										);
+						// Negative margins keep the buttons from increasing the toast size
+						// and align the edge button text with the toast content
+						<Button.Aligner side={isVertical ? ["start", "block"] : ["end", "block"]}>
+							<div className={s.actions}>
+								{actions.map((slot, index) => {
+									if (!React.isValidElement<ButtonProps>(slot) || slot.type !== Button) {
+										return <React.Fragment key={index}>{slot}</React.Fragment>;
 									}
 
-									return <Button {...defaultProps} {...slot.props} key={index} />;
-								} else {
-									return slot;
-								}
-							})}
-						</View>
+									return <Button {...defaultActionProps} {...slot.props} key={slot.key ?? index} />;
+								})}
+							</div>
+						</Button.Aligner>
 					)}
 				</View>
 			</View.Item>
 		</View>
 	);
-
-	return toastNode;
 };
 
 Toast.displayName = "Toast";
