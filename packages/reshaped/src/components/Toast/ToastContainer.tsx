@@ -42,7 +42,7 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 		collapsed && stackIndex > 2 && s["container--hidden"],
 		exiting && s["container--exiting"],
 		exiting && front && s["container--exiting-front"],
-		exiting && !front && s[`container--exiting-${inspected ? "expanded" : "collapsed"}`]
+		exiting && expanded && !front && s["container--exiting-expanded"]
 	);
 
 	const stopTimer = React.useCallback(() => {
@@ -122,7 +122,8 @@ const ToastContainer: React.FC<T.ContainerProps> = (props) => {
 			className={containerClassNames}
 			style={
 				{
-					"--rs-toast-index": stackIndex,
+					// Collapsed toasts move one step further back in the stack while they're fading out
+					"--rs-toast-index": exiting && collapsed ? stackIndex + 1 : stackIndex,
 					"--rs-toast-offset": `${stack.offset}px`,
 					"--rs-toast-height": height !== undefined ? `${height}px` : undefined,
 					"--rs-toast-width": resolveWidth(width),

@@ -126,14 +126,6 @@
 		);
 	}
 
-	&--exiting-collapsed {
-		--rs-toast-y: translateY(calc(var(--rs-toast-lift) * -40%));
-
-		transition-duration:
-			var(--rs-duration-slow), var(--rs-duration-fast), var(--rs-duration-slow),
-			var(--rs-duration-slow);
-	}
-
 	.region--position-bottom &,
 	.region--position-bottom-start &,
 	.region--position-bottom-end & {
