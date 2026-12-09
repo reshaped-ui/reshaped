@@ -188,6 +188,23 @@ describe("Utility components/Flyout", () => {
 		await expect.element(page.getByTestId("test-id")).toHaveClass("test-classname");
 	});
 
+	test("contentMaxHeight makes the content scrollable", async () => {
+		await render(
+			<Demo
+				defaultActive
+				contentMaxHeight="100px"
+				scrollableAttributes={{ "data-testid": "scrollable-content" }}
+			/>
+		);
+		const content = page.getByTestId("scrollable-content");
+
+		await expect.element(content).toBeVisible();
+		const scrollable = content.element().parentElement!;
+
+		await expect.poll(() => scrollable.clientHeight).toBe(100);
+		expect(scrollable.scrollHeight).toBe(150);
+	});
+
 	test("test: content doesn't change while closing", async () => {
 		const handleAfterClose = vi.fn();
 		const Component = () => {

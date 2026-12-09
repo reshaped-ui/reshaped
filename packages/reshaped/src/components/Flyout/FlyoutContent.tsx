@@ -121,6 +121,7 @@ const FlyoutContent: React.FC<T.ContentProps> = (props) => {
 					className={contentClassNames}
 				>
 					<ScrollArea
+						fade
 						overscrollBehavior="contain"
 						scrollableAttributes={scrollableAttributes}
 						scrollableClassName={scrollableClassName}

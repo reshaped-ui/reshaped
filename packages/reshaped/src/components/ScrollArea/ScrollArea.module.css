@@ -31,6 +31,10 @@
 	height: 100%;
 	position: relative;
 
+	/* Shrink the scrollable element to the root when its height is only limited by max-height */
+	display: flex;
+	flex-direction: column;
+
 	[data-rs-keyboard] &:has(.scrollable:focus) {
 		outline: var(--rs-outline);
 	}
@@ -38,6 +42,7 @@
 
 .scrollable {
 	height: 100%;
+	min-height: 0;
 	position: relative;
 	overflow: auto;
 	scrollbar-width: none;
