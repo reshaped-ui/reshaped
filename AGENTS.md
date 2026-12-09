@@ -63,6 +63,8 @@ They don't show up in Storybook or Chromatic, so this is where edge cases go –
 
 Typical content: event handlers and their arguments, controlled and uncontrolled behavior, `className` / `attributes` / `as` / `render` forwarding, aria attributes, focus management, keyboard navigation, form integration, hooks.
 
+Don't test element styles in browser tests: sizes, colors, spacing, computed styles or style-only class names. Styles are covered by the screenshots of the component examples rendered in stories, so add or extend a story instead.
+
 ```tsx
 import { describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";

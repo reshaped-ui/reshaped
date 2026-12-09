@@ -16,6 +16,9 @@ export const size = {
 	render: () => {
 		return (
 			<Example>
+				<Example.Item title="size: xsmall">
+					<Loader size="xsmall" ariaLabel="Loading" />
+				</Example.Item>
 				<Example.Item title="size: small">
 					<Loader size="small" ariaLabel="Loading" />
 				</Example.Item>
