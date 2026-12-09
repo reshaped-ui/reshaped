@@ -8,6 +8,7 @@ import type { Attributes } from "@/types/global";
 
 export type Size = "small" | "medium" | "large";
 export type FocusIndicator = "outline" | "highlight";
+export type BorderRadius = "small" | "medium";
 
 export type Props = Pick<
 	ActionableProps,
@@ -46,6 +47,8 @@ export type Props = Pick<
 	 * @default "medium"
 	 */
 	size?: G.Responsive<Size>;
+	/** Border radius of the component, defaults to the small radius for the small size and to the medium radius for the other sizes */
+	borderRadius?: BorderRadius;
 	/** Has no effect, the component is always rendered with rounded corners */
 	roundedCorners?: G.Responsive<boolean>;
 };

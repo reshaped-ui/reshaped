@@ -56,6 +56,52 @@ export const size = {
 	),
 };
 
+export const borderRadius = {
+	name: "borderRadius",
+	render: () => (
+		<Example>
+			<Example.Item title="size: small, borderRadius: default (small)">
+				<MenuItem size="small" icon={IconZap} selected onClick={() => {}}>
+					Menu item
+				</MenuItem>
+			</Example.Item>
+			<Example.Item title="size: small, borderRadius: medium">
+				<MenuItem size="small" borderRadius="medium" icon={IconZap} selected onClick={() => {}}>
+					Menu item
+				</MenuItem>
+			</Example.Item>
+			<Example.Item title="size: medium, borderRadius: default (medium)">
+				<MenuItem icon={IconZap} selected onClick={() => {}}>
+					Menu item
+				</MenuItem>
+			</Example.Item>
+			<Example.Item title="size: medium, borderRadius: small">
+				<MenuItem borderRadius="small" icon={IconZap} selected onClick={() => {}}>
+					Menu item
+				</MenuItem>
+			</Example.Item>
+			<Example.Item
+				title={[
+					"responsive size, borderRadius: small",
+					"[s] small",
+					"[m] medium",
+					"[l+] large",
+				]}
+			>
+				<MenuItem
+					size={{ s: "small", m: "medium", l: "large" }}
+					borderRadius="small"
+					icon={IconZap}
+					selected
+					onClick={() => {}}
+				>
+					Menu item
+				</MenuItem>
+			</Example.Item>
+		</Example>
+	),
+};
+
 export const color = {
 	name: "color",
 	render: () => (

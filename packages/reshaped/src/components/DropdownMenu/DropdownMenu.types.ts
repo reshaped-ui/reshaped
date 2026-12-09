@@ -11,6 +11,7 @@ export type SubMenuTriggerType = Extract<PopoverProps["triggerType"], "hover" | 
 export type Context = {
 	size?: MenuItemProps["size"];
 	submenuTriggerType?: SubMenuTriggerType;
+	borderRadius?: PopoverProps["borderRadius"];
 };
 
 export type ProviderProps = Context & {
@@ -59,6 +60,11 @@ export type Props = Pick<
 	 * @default "hover"
 	 */
 	submenuTriggerType?: SubMenuTriggerType;
+	/** Border radius of the content, including the content of the submenus.
+	 * Items use the small radius with the medium content radius, and the default radius of their size with the large one
+	 * @default "medium"
+	 */
+	borderRadius?: PopoverProps["borderRadius"];
 };
 
 export type ContentProps = Pick<FlyoutContentProps, "attributes" | "children" | "className">;

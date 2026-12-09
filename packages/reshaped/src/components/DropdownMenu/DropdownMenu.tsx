@@ -30,14 +30,22 @@ const DropdownMenu: React.FC<T.Props> = (props) => {
 		trapFocusMode = "action-menu",
 		size,
 		submenuTriggerType,
+		borderRadius,
 		...popoverProps
 	} = props;
+	const { borderRadius: parentBorderRadius } = useDropdownMenu();
+	const resolvedBorderRadius = borderRadius ?? parentBorderRadius ?? "medium";
 
 	return (
-		<DropdownMenuProvider size={size} submenuTriggerType={submenuTriggerType}>
+		<DropdownMenuProvider
+			size={size}
+			submenuTriggerType={submenuTriggerType}
+			borderRadius={resolvedBorderRadius}
+		>
 			<Popover
 				{...popoverProps}
 				position={position}
+				borderRadius={resolvedBorderRadius}
 				padding={1}
 				trapFocusMode={trapFocusMode}
 				triggerType={triggerType}
@@ -97,9 +105,9 @@ export const DropdownMenuSection: React.FC<T.SectionProps> = (props) => {
 };
 
 export const DropdownMenuItem: React.FC<T.ItemProps> = (props) => {
-	const { onClick, size } = props;
+	const { onClick, size, borderRadius } = props;
 	const { handleClose } = useFlyoutContext();
-	const { size: menuSize } = useDropdownMenu();
+	const { size: menuSize, borderRadius: menuBorderRadius } = useDropdownMenu();
 	const subTriggerContext = React.useContext(DropdownMenuSubTriggerContext);
 	const keepOpen = React.useContext(DropdownMenuKeepOpenContext);
 
@@ -117,6 +125,8 @@ export const DropdownMenuItem: React.FC<T.ItemProps> = (props) => {
 		<MenuItem
 			{...props}
 			size={size ?? menuSize}
+			// Large menus leave the radius to the item size, so small items keep the small radius
+			borderRadius={borderRadius ?? (menuBorderRadius === "large" ? undefined : "small")}
 			focusIndicator="highlight"
 			roundedCorners
 			className={[s.item, props.className]}
