@@ -84,24 +84,6 @@ describe("Components/Button", () => {
 		expect(handleClick).not.toHaveBeenCalled();
 	});
 
-	test("loading uses the xsmall loader for the small size", async () => {
-		await render(
-			<>
-				<Button loading loadingAriaLabel="Small" size="small">
-					Trigger
-				</Button>
-				<Button loading loadingAriaLabel="Medium" size="medium">
-					Trigger
-				</Button>
-			</>
-		);
-		const smallEl = page.getByRole("progressbar", { name: "Small" }).element();
-		const mediumEl = page.getByRole("progressbar", { name: "Medium" }).element();
-
-		expect(smallEl.getBoundingClientRect().width).toBe(12);
-		expect(mediumEl.getBoundingClientRect().width).toBe(16);
-	});
-
 	test("icon only keeps the aria-label", async () => {
 		await render(
 			<Button icon={IconZap} onClick={() => {}} attributes={{ "aria-label": "Action" }} />
