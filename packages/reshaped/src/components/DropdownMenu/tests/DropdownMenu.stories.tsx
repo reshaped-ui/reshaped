@@ -127,13 +127,21 @@ export const borderRadius: StoryObj = {
 					</DropdownMenu.Content>
 				</DropdownMenu>
 			</Example.Item>
-			<Example.Item title="borderRadius: large, medium item radius, inherited by the submenu">
+			<Example.Item
+				title={[
+					"borderRadius: large, inherited by the submenu",
+					"medium item radius, small radius for the small item",
+				]}
+			>
 				<DropdownMenu borderRadius="large">
 					<DropdownMenu.Trigger>
 						{(attributes) => <Button attributes={attributes}>Open large</Button>}
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content>
 						<DropdownMenu.Item icon={IconCheckmark}>Item</DropdownMenu.Item>
+						<DropdownMenu.Item icon={IconCheckmark} size="small">
+							Small item
+						</DropdownMenu.Item>
 						<DropdownMenu.SubMenu>
 							<DropdownMenu.SubTrigger>Submenu</DropdownMenu.SubTrigger>
 							<DropdownMenu.Content>

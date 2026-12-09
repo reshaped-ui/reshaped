@@ -125,7 +125,8 @@ export const DropdownMenuItem: React.FC<T.ItemProps> = (props) => {
 		<MenuItem
 			{...props}
 			size={size ?? menuSize}
-			borderRadius={borderRadius ?? (menuBorderRadius === "large" ? "medium" : "small")}
+			// Large menus leave the radius to the item size, so small items keep the small radius
+			borderRadius={borderRadius ?? (menuBorderRadius === "large" ? undefined : "small")}
 			focusIndicator="highlight"
 			roundedCorners
 			className={[s.item, props.className]}

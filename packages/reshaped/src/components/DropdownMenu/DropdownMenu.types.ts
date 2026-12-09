@@ -61,7 +61,7 @@ export type Props = Pick<
 	 */
 	submenuTriggerType?: SubMenuTriggerType;
 	/** Border radius of the content, including the content of the submenus.
-	 * Items use the next smaller radius: medium for the large content radius and small for the medium one
+	 * Items use the small radius with the medium content radius, and the default radius of their size with the large one
 	 * @default "medium"
 	 */
 	borderRadius?: PopoverProps["borderRadius"];
