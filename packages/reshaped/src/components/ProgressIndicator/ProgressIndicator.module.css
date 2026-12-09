@@ -24,7 +24,11 @@
 }
 
 .item {
-	background: var(--rs-color-background-neutral);
+	background: color-mix(
+		in srgb,
+		var(--rs-color-foreground-neutral) var(--rs-neutral-track-opacity),
+		transparent
+	);
 	width: var(--rs-unit-x2);
 	height: var(--rs-unit-x2);
 	border-radius: var(--rs-radius-circular);

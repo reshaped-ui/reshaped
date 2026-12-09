@@ -1,6 +1,8 @@
 import { StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
+import Button from "@/components/Button";
+import DropdownMenu from "@/components/DropdownMenu";
 import Switch from "@/components/Switch";
 import View from "@/components/View";
 import { Example } from "@/utilities/storybook";
@@ -109,4 +111,43 @@ export const disabled: StoryObj = {
 		const [input] = canvas.getAllByRole("switch");
 		expect(input).toBeDisabled();
 	},
+};
+
+export const testDropdownMenu: StoryObj = {
+	name: "test: inside DropdownMenu",
+	render: () => (
+		<Example>
+			<Example.Item title="unselected track stays visible on the overlay surface and highlighted items">
+				<DropdownMenu defaultActive>
+					<DropdownMenu.Trigger>
+						{(attributes) => <Button attributes={attributes}>Open</Button>}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item
+							endSlot={<Switch name="wifi" inputAttributes={{ "aria-label": "Wi-fi" }} />}
+						>
+							Wi-fi
+						</DropdownMenu.Item>
+						<DropdownMenu.Item
+							highlighted
+							endSlot={<Switch name="bluetooth" inputAttributes={{ "aria-label": "Bluetooth" }} />}
+						>
+							Bluetooth, highlighted
+						</DropdownMenu.Item>
+						<DropdownMenu.Item
+							endSlot={
+								<Switch
+									name="airdrop"
+									defaultChecked
+									inputAttributes={{ "aria-label": "Airdrop" }}
+								/>
+							}
+						>
+							Airdrop, selected
+						</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu>
+			</Example.Item>
+		</Example>
+	),
 };

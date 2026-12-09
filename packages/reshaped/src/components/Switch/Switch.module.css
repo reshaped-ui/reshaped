@@ -69,7 +69,11 @@
 	box-sizing: border-box;
 	display: flex;
 	align-items: center;
-	background: var(--rs-color-background-neutral);
+	background: color-mix(
+		in srgb,
+		var(--rs-color-foreground-neutral) var(--rs-neutral-track-opacity),
+		transparent
+	);
 	transition: var(--rs-duration-fast) var(--rs-easing-standard);
 	transition-property: background, border;
 }
