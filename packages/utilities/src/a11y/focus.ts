@@ -1,11 +1,9 @@
 import { getShadowRoot } from "@/dom";
+import { focusableSelector } from "./elements";
 import { checkKeyboardMode } from "./keyboardMode";
 import type { FocusableElement, FocusableOptions } from "./types";
 
 const pseudoFocusAttribute = "data-rs-focus";
-
-export const focusableSelector =
-	'a,button,input:not([type="hidden"]),textarea,select,details,[tabindex],[contenteditable]';
 
 export const getActiveElement = (originEl?: HTMLElement | null) => {
 	const shadowRoot = originEl ? getShadowRoot(originEl) : null;

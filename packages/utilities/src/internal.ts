@@ -17,6 +17,8 @@ export {
 	focusPreviousElement,
 	getActiveElement,
 	getFocusableElements,
+	isTextField,
+	shouldActivateKeyboardMode,
 } from "./a11y";
 export { findParent, getShadowRoot } from "./dom";
 export { rafThrottle } from "./helpers";

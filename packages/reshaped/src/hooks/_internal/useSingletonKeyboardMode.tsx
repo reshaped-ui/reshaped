@@ -1,21 +1,11 @@
 "use client";
 
 import React from "react";
-import { activateKeyboardMode, deactivateKeyboardMode } from "@reshaped/utilities/internal";
-
-const ESC = "Escape";
-
-const isEditing = (e: KeyboardEvent) => {
-	const el = e.target as HTMLElement;
-
-	if (!el?.tagName) return false;
-
-	const tagName = el.tagName?.toLowerCase();
-	const editable = el.isContentEditable || tagName === "textarea" || tagName === "input";
-
-	if (!editable) return false;
-	return e.isComposing || e.key.length === 1;
-};
+import {
+	activateKeyboardMode,
+	deactivateKeyboardMode,
+	shouldActivateKeyboardMode,
+} from "@reshaped/utilities/internal";
 
 type ContextProps = {
 	disabledRef: React.RefObject<boolean> | null;
@@ -56,13 +46,7 @@ export const SingletonKeyboardModeProvider: React.FC<{ children: React.ReactNode
 
 	const handleKeyDown = React.useCallback(
 		(e: KeyboardEvent) => {
-			// Browsers and password managers dispatch keydown events without e.key when autofilling fields
-			if (typeof e.key !== "string") return;
-			if (e.metaKey || e.altKey || e.ctrlKey) return;
-			// Prevent focus ring from appearing when using mouse but closing with esc
-			if (e.key === ESC) return;
-			if (isEditing(e)) return;
-			activate();
+			if (shouldActivateKeyboardMode(e)) activate();
 		},
 		[activate]
 	);

@@ -1,5 +1,5 @@
+export { focusableSelector, isTextField } from "./elements";
 export {
-	focusableSelector,
 	focusFirstElement,
 	focusLastElement,
 	focusNextElement,
@@ -7,6 +7,11 @@ export {
 	getActiveElement,
 	getFocusableElements,
 } from "./focus";
-export { activateKeyboardMode, checkKeyboardMode, deactivateKeyboardMode } from "./keyboardMode";
+export {
+	activateKeyboardMode,
+	checkKeyboardMode,
+	deactivateKeyboardMode,
+	shouldActivateKeyboardMode,
+} from "./keyboardMode";
 export { default as TrapFocus } from "./TrapFocus";
 export type { FocusableElement, TrapMode } from "./types";

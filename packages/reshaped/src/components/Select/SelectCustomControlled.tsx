@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { isTextField } from "@reshaped/utilities/internal";
 
 import DropdownMenu from "@/components/DropdownMenu";
 import { DropdownMenuKeepOpenContext } from "@/components/DropdownMenu/DropdownMenu";
@@ -120,7 +121,7 @@ const SelectCustomControlled: React.FC<T.CustomControlledProps> = (props) => {
 		const key = e.key;
 
 		// Ignore search when user is typing, e.g. if there is a filter input inside the dropdown
-		if (document.activeElement?.tagName === "INPUT") return;
+		if (isTextField(document.activeElement)) return;
 		// Only handle alphanumeric and space characters for type-ahead
 		if (key.length !== 1 || !key.match(/[\w\s]/)) return;
 

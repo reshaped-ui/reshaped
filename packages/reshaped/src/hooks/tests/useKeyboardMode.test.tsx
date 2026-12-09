@@ -44,6 +44,24 @@ describe("Hooks/useKeyboardMode", () => {
 		await expect.element(root).toHaveAttribute(attribute);
 	});
 
+	test("typing in a text field doesn't activate keyboard mode, Tab out of it does", async () => {
+		await render(
+			<>
+				<input aria-label="Search" />
+				<button type="button">Next</button>
+			</>
+		);
+		const root = document.documentElement;
+
+		await userEvent.click(page.getByRole("textbox"));
+		await userEvent.keyboard("{Shift>}A{/Shift}{Backspace}{ArrowDown}{Enter}");
+		await expect.element(root).not.toHaveAttribute("data-rs-keyboard");
+
+		await userEvent.keyboard("{Tab}");
+		await expect.element(page.getByRole("button")).toHaveFocus();
+		await expect.element(root).toHaveAttribute("data-rs-keyboard");
+	});
+
 	test("keydown without key doesn't throw or activate keyboard mode", async () => {
 		const handleError = vi.fn();
 		window.addEventListener("error", handleError);

@@ -330,6 +330,25 @@ describe("Components/Select", () => {
 
 			await expect.element(page.getByRole("option", { name: "Turtle" })).toHaveFocus();
 		});
+
+		test("type-ahead is ignored while typing in a text field inside the dropdown", async () => {
+			await render(
+				<Select name="animal" placeholder="Select an animal">
+					<textarea aria-label="Filter" />
+					<Select.Option value="dog">Dog</Select.Option>
+					<Select.Option value="turtle">Turtle</Select.Option>
+				</Select>
+			);
+
+			await userEvent.click(page.getByRole("button"));
+			const filter = page.getByRole("textbox", { name: "Filter" });
+
+			await userEvent.click(filter);
+			await userEvent.keyboard("t");
+
+			await expect.element(filter).toHaveFocus();
+			await expect.element(filter).toHaveValue("t");
+		});
 	});
 
 	describe("native", () => {
