@@ -117,11 +117,20 @@
 	color: var(--rs-color-foreground-neutral);
 }
 
+/*
+ * Opacity of the neutral Switch track.
+ * The track is translucent so its contrast stays the same on any surface (page, raised, overlay, highlighted items).
+ * Defined on the color mode element so nested color modes resolve to the closest one.
+ */
 [data-rs-color-mode="light"] {
+	--rs-neutral-track-opacity: 8%;
+
 	color-scheme: light;
 }
 
 [data-rs-color-mode="dark"] {
+	--rs-neutral-track-opacity: 16%;
+
 	color-scheme: dark;
 }
 
