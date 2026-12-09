@@ -74,9 +74,11 @@ const Button = forwardRef<ActionableRef, T.Props>((props, ref) => {
 		);
 	};
 
-	const loaderSize = responsivePropDependency(size, (size) =>
-		size === "small" ? "xsmall" : "small"
-	);
+	const loaderSize = responsivePropDependency(size, (size) => {
+		if (size === "xlarge") return "medium";
+		if (size === "small") return "xsmall";
+		return "small";
+	});
 
 	return (
 		<Actionable
