@@ -74,6 +74,10 @@ const Button = forwardRef<ActionableRef, T.Props>((props, ref) => {
 		);
 	};
 
+	const loaderSize = responsivePropDependency(size, (size) =>
+		size === "small" ? "xsmall" : "small"
+	);
+
 	return (
 		<Actionable
 			disabled={disabled || loading}
@@ -92,7 +96,11 @@ const Button = forwardRef<ActionableRef, T.Props>((props, ref) => {
 		>
 			{loading && (
 				<div className={s.loader}>
-					<Loader color="inherit" attributes={{ "aria-label": loadingAriaLabel }} />
+					<Loader
+						color="inherit"
+						size={loaderSize}
+						attributes={{ "aria-label": loadingAriaLabel }}
+					/>
 				</div>
 			)}
 			{renderIcon("start")}

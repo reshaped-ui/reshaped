@@ -63,6 +63,11 @@
 }
 
 @responsive .--size {
+	@value xsmall {
+		--rs-loader-size: var(--rs-unit-x3);
+		--rs-loader-stroke: 2px;
+	}
+
 	@value small {
 		--rs-loader-size: var(--rs-unit-x4);
 		--rs-loader-stroke: 2px;

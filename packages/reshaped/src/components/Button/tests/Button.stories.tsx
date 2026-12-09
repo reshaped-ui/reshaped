@@ -409,6 +409,23 @@ export const loading = {
 			<Example.Item title={["loading, icon only", "button keep square 1/1 ratio"]}>
 				<Button icon={IconZap} rounded loading loadingAriaLabel="Loading" />
 			</Example.Item>
+
+			<Example.Item title={["loading, all sizes", "small size uses the xsmall loader"]}>
+				<View gap={3} direction="row" align="center">
+					<Button loading loadingAriaLabel="Loading" size="small">
+						Button
+					</Button>
+					<Button loading loadingAriaLabel="Loading" size="medium">
+						Button
+					</Button>
+					<Button loading loadingAriaLabel="Loading" size="large">
+						Button
+					</Button>
+					<Button loading loadingAriaLabel="Loading" size="xlarge">
+						Button
+					</Button>
+				</View>
+			</Example.Item>
 		</Example>
 	),
 };

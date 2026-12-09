@@ -7,7 +7,7 @@ export type Props = {
 	/** Component size
 	 * @default "small"
 	 */
-	size?: G.Responsive<"small" | "medium" | "large">;
+	size?: G.Responsive<"xsmall" | "small" | "medium" | "large">;
 	/** Component color, based on the color tokens.
 	 * Use "inherit" to apply the text color of the parent, for example on top of colored backgrounds
 	 * @default "primary"

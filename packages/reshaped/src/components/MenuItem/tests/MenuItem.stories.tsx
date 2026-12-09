@@ -81,12 +81,7 @@ export const borderRadius = {
 				</MenuItem>
 			</Example.Item>
 			<Example.Item
-				title={[
-					"responsive size, borderRadius: small",
-					"[s] small",
-					"[m] medium",
-					"[l+] large",
-				]}
+				title={["responsive size, borderRadius: small", "[s] small", "[m] medium", "[l+] large"]}
 			>
 				<MenuItem
 					size={{ s: "small", m: "medium", l: "large" }}
