@@ -49,4 +49,17 @@ describe("Utility components/ScrollArea", () => {
 		await expect.element(el).toHaveClass("test-classname");
 		await expect.element(el).toHaveAttribute("id", "test-id");
 	});
+
+	test("maxHeight makes the content scrollable without a parent height", async () => {
+		const ref = React.createRef<HTMLDivElement>();
+
+		await render(
+			<ScrollArea maxHeight="80px" ref={ref}>
+				<View height="200px">Content</View>
+			</ScrollArea>
+		);
+
+		await expect.poll(() => ref.current?.clientHeight).toBe(80);
+		expect(ref.current?.scrollHeight).toBe(200);
+	});
 });

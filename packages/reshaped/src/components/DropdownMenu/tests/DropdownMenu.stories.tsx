@@ -262,6 +262,26 @@ export const submenuTriggerType: StoryObj = {
 	),
 };
 
+export const contentMaxHeight: StoryObj = {
+	name: "contentMaxHeight",
+	render: () => (
+		<Example>
+			<Example.Item title="contentMaxHeight: 200px, scrollable with faded edges">
+				<DropdownMenu contentMaxHeight="200px" defaultActive>
+					<DropdownMenu.Trigger>
+						{(attributes) => <Button attributes={attributes}>Open</Button>}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content>
+						{Array.from({ length: 20 }).map((_, index) => (
+							<DropdownMenu.Item key={index}>Item {index + 1}</DropdownMenu.Item>
+						))}
+					</DropdownMenu.Content>
+				</DropdownMenu>
+			</Example.Item>
+		</Example>
+	),
+};
+
 export const testScroll = {
 	name: "test: scroll",
 	render: () => (
