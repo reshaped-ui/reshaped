@@ -17,11 +17,7 @@
 
 .bar {
 	border-radius: var(--rs-radius-small);
-	background: color-mix(
-		in srgb,
-		var(--rs-color-foreground-neutral) var(--rs-neutral-track-opacity),
-		transparent
-	);
+	background: var(--rs-color-background-neutral);
 	position: relative;
 	overflow: hidden;
 }

@@ -1,11 +1,7 @@
 .root {
 	border-radius: var(--rs-radius-small);
 	overflow: hidden;
-	background: color-mix(
-		in srgb,
-		var(--rs-color-foreground-neutral) var(--rs-neutral-track-opacity),
-		transparent
-	);
+	background: var(--rs-color-background-neutral);
 	display: flex;
 	align-items: flex-start;
 }
