@@ -135,10 +135,10 @@
 .root.--animated,
 .backdrop.--animated {
 	transition: opacity var(--rs-overlay-duration, var(--rs-duration-medium))
-		var(--rs-overlay-easing-close, var(--rs-easing-accelerate));
+		var(--rs-overlay-easing-close, var(--rs-easing-standard));
 
 	&.--visible {
-		transition-timing-function: var(--rs-overlay-easing-open, var(--rs-easing-decelerate));
+		transition-timing-function: var(--rs-overlay-easing-open, var(--rs-easing-standard));
 	}
 }
 

@@ -168,9 +168,13 @@ const theme: Partial<ThemeDefinition> = {
 	},
 
 	easing: {
-		standard: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, // persistent / in-place changes
-		accelerate: { x1: 0.4, y1: 0, x2: 1, y2: 1 }, // exit / moving away
-		decelerate: { x1: 0, y1: 0, x2: 0.2, y2: 1 }, // enter / appearing
+		// Strong ease-out: elements entering, exiting or changing their state, starts fast to feel responsive
+		standard: { x1: 0.23, y1: 1, x2: 0.32, y2: 1 },
+		// Strong ease-in-out: elements moving or changing their size while staying on screen
+		move: { x1: 0.77, y1: 0, x2: 0.175, y2: 1 },
+		// Deprecated, not used by the components anymore and kept for backwards compatibility
+		accelerate: { x1: 0.4, y1: 0, x2: 1, y2: 1 },
+		decelerate: { x1: 0, y1: 0, x2: 0.2, y2: 1 },
 	},
 
 	shadow: {

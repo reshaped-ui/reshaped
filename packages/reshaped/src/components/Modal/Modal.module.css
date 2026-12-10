@@ -37,7 +37,7 @@
 	--rs-modal-floating-shadow: var(--rs-shadow-overlay);
 	--rs-modal-full-screen-shadow: var(--rs-shadow-overlay);
 
-	transition: var(--rs-duration-fast) var(--rs-easing-accelerate);
+	transition: var(--rs-duration-fast) var(--rs-easing-standard);
 	transition-property: transform, opacity;
 	background: var(--rs-color-background-elevation-overlay);
 	color: var(--rs-color-foreground-neutral);
@@ -265,19 +265,10 @@
 	pointer-events: none;
 }
 
-.--active,
-[dir="rtl"] .--active {
-	transition-timing-function: var(--rs-easing-decelerate);
-}
-
 /* Similar to the animation of the native iOS sheets */
 .--sheet {
 	transition-duration: 500ms;
 	transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
-
-	&.--active {
-		transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
-	}
 }
 
 .--dragging {

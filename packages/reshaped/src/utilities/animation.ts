@@ -80,7 +80,7 @@ export const resolveSpringTransition = (args: { displacement: number; velocity: 
 
 		return {
 			duration: clamp(duration, FALLBACK_MIN_DURATION, FALLBACK_MAX_DURATION),
-			easing: "var(--rs-easing-decelerate)",
+			easing: "var(--rs-easing-standard)",
 		};
 	}
 

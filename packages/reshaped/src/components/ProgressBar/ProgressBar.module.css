@@ -11,7 +11,7 @@
 	height: 100%;
 	width: 100%;
 	background: var(--rs-color-background-neutral-faded);
-	transition: var(--rs-easing-decelerate);
+	transition: var(--rs-easing-standard);
 	transition-property: transform, background-color;
 	transition-duration: var(--rs-progress-duration, var(--rs-duration-medium));
 	transform: translateX(var(--rs-progress-value));
