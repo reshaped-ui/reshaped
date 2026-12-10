@@ -140,7 +140,7 @@
 	}
 
 	&.selector--animated {
-		transition: var(--rs-duration-medium) var(--rs-easing-move);
+		transition: var(--rs-duration-medium) var(--rs-easing-standard);
 		transition-property: transform, height, width;
 		will-change: transform, height, width;
 	}
@@ -152,7 +152,7 @@
 	display: none;
 	align-items: center;
 	z-index: var(--rs-z-index-relative);
-	transition: var(--rs-duration-medium) var(--rs-easing-standard);
+	transition: var(--rs-duration-medium) var(--rs-easing-decelerate);
 	transition-property: opacity, transform;
 	opacity: 0;
 	pointer-events: none;
@@ -426,7 +426,7 @@
 			rgb(0 0 0 / 0%) var(--rs-tabs-mid-r),
 			rgb(0 0 0 / 0%) 100%
 		);
-		transition: var(--rs-duration-slow) var(--rs-easing-standard);
+		transition: var(--rs-duration-slow) var(--rs-easing-decelerate);
 		transition-property: --rs-tabs-stop-l, --rs-tabs-stop-r, --rs-tabs-mid-l, --rs-tabs-mid-r;
 
 		&::-webkit-scrollbar {
