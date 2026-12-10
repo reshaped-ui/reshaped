@@ -9,6 +9,14 @@ import { onNextFrame, checkTransitions } from "@/utilities/animation";
 import type * as T from "./Expandable.types";
 import s from "./Expandable.module.css";
 
+/**
+ * Duration multiplier for the medium duration token, growing with the square root of the distance,
+ * so taller content takes longer without slowing down proportionally to its size.
+ * 225px resolves to 1, the result is clamped with the fast and slow duration tokens in css
+ */
+const resolveDurationScale = (distance: number) =>
+	Math.round((0.4 + 0.04 * Math.sqrt(distance)) * 100) / 100;
+
 const Expandable: React.FC<T.Props> = (props) => {
 	const { children, active, orientation = "vertical", onAfterClose, className, attributes } = props;
 	const horizontal = orientation === "horizontal";
@@ -84,6 +92,10 @@ const Expandable: React.FC<T.Props> = (props) => {
 		}
 
 		rootEl.style[sizeProperty] = `${currentSize}px`;
+		rootEl.style.setProperty(
+			"--rs-expandable-duration-scale",
+			String(resolveDurationScale(Math.abs(targetSize - currentSize)))
+		);
 
 		frameRef.current = requestAnimationFrame(() => {
 			frameRef.current = null;

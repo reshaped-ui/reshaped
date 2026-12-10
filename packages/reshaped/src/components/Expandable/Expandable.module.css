@@ -25,12 +25,17 @@
 }
 
 /*
- * Closing accelerates, so the content stays readable while it starts collapsing
- * instead of losing most of its size and opacity in the first frames
+ * Duration grows with the distance, so small content doesn't move slowly and large content doesn't jump.
+ * Scale is resolved from the size change in px: 1 matches the medium duration at ~225px.
  */
 .root.--animated {
-	transition: var(--rs-duration-medium) var(--rs-easing-accelerate);
+	transition-duration: clamp(
+		var(--rs-duration-fast),
+		calc(var(--rs-duration-medium) * var(--rs-expandable-duration-scale, 1)),
+		var(--rs-duration-slow)
+	);
 	transition-property: opacity;
+	transition-timing-function: var(--rs-easing-standard);
 }
 
 .root.--animated.--orientation-vertical {
@@ -41,7 +46,10 @@
 	transition-property: width, opacity;
 }
 
-/* Opening keeps the standard easing, so the content arrives quickly and then settles */
-.root.--animated.--visible {
-	transition-timing-function: var(--rs-easing-standard);
+/*
+ * Size uses the standard easing in both directions, so it responds right away and settles softly.
+ * When closing, opacity fades towards the end, so the content stays readable while it collapses
+ */
+.root.--animated:not(.--visible) {
+	transition-timing-function: var(--rs-easing-standard), var(--rs-easing-accelerate);
 }
