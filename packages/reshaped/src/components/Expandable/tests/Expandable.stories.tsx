@@ -54,6 +54,40 @@ export const base: StoryObj = {
 	},
 };
 
+export const contentSize: StoryObj = {
+	name: "content size",
+	parameters: { chromatic: { disableSnapshot: true } },
+	render: () => {
+		const [active, setActive] = React.useState(false);
+
+		return (
+			<Example>
+				<Example.Item title="duration depends on the content size">
+					<View align="start">
+						<Button onClick={() => setActive((prev) => !prev)}>Toggle</Button>
+					</View>
+					<View direction="row" gap={4} align="start">
+						<View.Item columns={6}>
+							<Expandable active={active} attributes={{ "aria-label": "Small content" }}>
+								<View paddingTop={2}>
+									<Placeholder h={40} />
+								</View>
+							</Expandable>
+						</View.Item>
+						<View.Item columns={6}>
+							<Expandable active={active} attributes={{ "aria-label": "Large content" }}>
+								<View paddingTop={2}>
+									<Placeholder h={480} />
+								</View>
+							</Expandable>
+						</View.Item>
+					</View>
+				</Example.Item>
+			</Example>
+		);
+	},
+};
+
 export const onAfterClose: StoryObj<{ handleAfterClose: Mock }> = {
 	name: "onAfterClose",
 	args: {
