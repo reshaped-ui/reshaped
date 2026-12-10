@@ -14,18 +14,45 @@ import "../packages/reshaped/src/themes/slate/theme.css";
 import "../packages/reshaped/src/themes/figma/theme.css";
 import "../packages/reshaped/src/themes/fragments/twitter/theme.css";
 
+const THEME_STORAGE_KEY = "__reshaped-theme";
+const MODE_STORAGE_KEY = "__reshaped-mode";
+const getStoredTheme = () => localStorage.getItem(THEME_STORAGE_KEY) || "slate";
+const getStoredColorMode = () => localStorage.getItem(MODE_STORAGE_KEY) || "dark";
+
+/**
+ * Storybook unmounts the story on every navigation and the root Reshaped provider removes
+ * its theme attributes from <html> on unmount. Until the next story mounts, the page has no theme
+ * and flashes with the default white background, so we keep the attributes on <html> between stories.
+ */
+let persistRootTheme = true;
+const rootThemeAttributes = ["data-rs-theme", "data-rs-color-mode"];
+
+const applyRootTheme = () => {
+	const rootEl = document.documentElement;
+
+	if (!rootEl.hasAttribute("data-rs-theme")) rootEl.setAttribute("data-rs-theme", getStoredTheme());
+	if (!rootEl.hasAttribute("data-rs-color-mode")) {
+		rootEl.setAttribute("data-rs-color-mode", getStoredColorMode());
+	}
+};
+
+new MutationObserver(() => {
+	if (persistRootTheme) applyRootTheme();
+}).observe(document.documentElement, { attributeFilter: rootThemeAttributes });
+applyRootTheme();
+
 const ThemeSwitch = () => {
 	const { invertColorMode, colorMode, setRootTheme, theme } = useTheme();
 	const [rtl, setRTL] = useRTL();
 
 	const handleThemeChange = (theme) => {
 		setRootTheme(theme);
-		localStorage.setItem("__reshaped-theme", theme);
+		localStorage.setItem(THEME_STORAGE_KEY, theme);
 	};
 
 	const handleModeChange = () => {
 		invertColorMode();
-		localStorage.setItem("__reshaped-mode", colorMode === "dark" ? "light" : "dark");
+		localStorage.setItem(MODE_STORAGE_KEY, colorMode === "dark" ? "light" : "dark");
 	};
 
 	return (
@@ -94,14 +121,22 @@ const ThemeSwitch = () => {
 };
 
 const reshapedDecorator = (Story, { parameters }) => {
-	if (parameters.disableWrapper) return <Story />;
+	if (parameters.disableWrapper) {
+		// Stories without the wrapper render their own provider and expect a clean <html>
+		if (persistRootTheme) {
+			persistRootTheme = false;
+			rootThemeAttributes.forEach((name) => document.documentElement.removeAttribute(name));
+		}
+
+		return <Story />;
+	}
+
+	persistRootTheme = true;
+	applyRootTheme();
 
 	return (
 		<React.StrictMode>
-			<Reshaped
-				defaultTheme={localStorage.getItem("__reshaped-theme") || "slate"}
-				defaultColorMode={localStorage.getItem("__reshaped-mode") || "dark"}
-			>
+			<Reshaped defaultTheme={getStoredTheme()} defaultColorMode={getStoredColorMode()}>
 				<View paddingBottom={10}>
 					<Story />
 				</View>
