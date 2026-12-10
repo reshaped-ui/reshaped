@@ -1,5 +1,35 @@
 # reshaped
 
+## 4.4.0-canary.7
+
+### Minor Changes
+
+- [#736](https://github.com/reshaped-ui/reshaped/pull/736) [`be714eb`](https://github.com/reshaped-ui/reshaped/commit/be714eb3b42ea5a8323f83a9bc9239358e73ca56) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Loader` supports the `xsmall` size, and the small `Button` uses it for its loading state
+
+- [#735](https://github.com/reshaped-ui/reshaped/pull/735) [`88a6a6b`](https://github.com/reshaped-ui/reshaped/commit/88a6a6b9fe60c3b06a777ced1d99aaf24f3bdd5d) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `MenuItem` supports `borderRadius` to switch between the small and medium radius, and the small size uses the small radius by default, like `Button`. `DropdownMenu` and `ContextMenu` support `borderRadius`, inherited by their submenus, and resolve the radius of their items from it: the medium menu radius gives the items the small radius and the large one keeps the default radius of their size
+
+- [#733](https://github.com/reshaped-ui/reshaped/pull/733) [`51de0fa`](https://github.com/reshaped-ui/reshaped/commit/51de0fa9f6916755c1524306624577487a2c6257) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Toast` stacking and animations follow the Sonner toast behavior. Toasts behind the front toast take its width and height, lift by the gap and scale down, while hovering the stack expands every toast to its own size. Their content fades out and keeps its own width, so it doesn't reflow while the toast size animates. New toasts slide in by their height and fade in. The front toast slides back out when it's hidden, while the toasts behind it drop down and fade out.
+
+  `Toast` `color` only changes the icon color, all toasts use the same neutral background, border and text colors with the overlay elevation shadow used by `Popover`. Buttons in `actionsSlot` are wrapped with `Button.Aligner`, so they don't increase the toast height and align with the toast content edge. `width: "auto"` uses the `short` width preset. Hidden toasts at the back of the stack and toasts hidden with reduced motion are removed right away instead of staying in the queue.
+
+### Patch Changes
+
+- [#739](https://github.com/reshaped-ui/reshaped/pull/739) [`c4a25a3`](https://github.com/reshaped-ui/reshaped/commit/c4a25a396bc23005ff6b5cd8950471d444e2906b) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Expandable` and `Accordion` animation duration now depends on the content size, from `duration-fast` for small content to `duration-slow` for large content, instead of using `duration-medium` for any content. The size animates with `easing-standard` in both directions, so closing no longer starts slowly and stops abruptly, while the content opacity still fades towards the end of the closing animation to keep it readable while collapsing.
+
+- [#732](https://github.com/reshaped-ui/reshaped/pull/732) [`b25ef16`](https://github.com/reshaped-ui/reshaped/commit/b25ef161eda93a9fcdb8349b46018a773d95814f) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Flyout` and `Tooltip` measure their content with the `contentMaxWidth` and `contentMaxHeight` it's rendered with. The content was measured without them, so on narrow screens content wider than the viewport without the max width, like a `Tooltip` with long text, couldn't fit next to its trigger and fell back to the full-width layout, rendering far from the trigger. The content is measured with all of its inline styles except the ones used for positioning, and changing them while the content is open measures it again
+
+- [#737](https://github.com/reshaped-ui/reshaped/pull/737) [`0df192d`](https://github.com/reshaped-ui/reshaped/commit/0df192d11e96ed714769f92f1c576ae1e498452f) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `ScrollArea` with `maxHeight` and flyout-based components with `contentMaxHeight` (`Popover`, `DropdownMenu`, `Select`, `Autocomplete`) scroll their content instead of clipping it when the height is only limited by the max height. Flyout content now shows a fade on the edges it can be scrolled towards
+
+- [#734](https://github.com/reshaped-ui/reshaped/pull/734) [`c0cbff1`](https://github.com/reshaped-ui/reshaped/commit/c0cbff1a90515508290ccd1a6c92808a952d2816) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Keyboard mode only turns on with Tab or Shift+Tab when pressed inside text fields, so pressing Enter, Shift, Backspace or arrow keys while typing doesn't show focus rings across the app
+
+- [#738](https://github.com/reshaped-ui/reshaped/pull/738) [`6d3012a`](https://github.com/reshaped-ui/reshaped/commit/6d3012a48f791c29ea6701f7a8c8945e1db7bcc2) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Switch uses a translucent neutral track, so it keeps the same contrast on any surface. For example, an unchecked Switch inside a highlighted DropdownMenu item in dark mode is now clearly visible. Light mode looks the same as before.
+
+- [#734](https://github.com/reshaped-ui/reshaped/pull/734) [`c0cbff1`](https://github.com/reshaped-ui/reshaped/commit/c0cbff1a90515508290ccd1a6c92808a952d2816) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Select type-ahead is ignored while typing in any text field inside the dropdown, including textareas and contenteditable elements, and keeps working when a checkbox or radio inside the dropdown is focused
+
+- Updated dependencies [[`b25ef16`](https://github.com/reshaped-ui/reshaped/commit/b25ef161eda93a9fcdb8349b46018a773d95814f)]:
+  - @reshaped/utilities@4.4.0-canary.7
+  - @reshaped/theming@4.4.0-canary.7
+
 ## 4.4.0-canary.6
 
 ### Patch Changes

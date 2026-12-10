@@ -1,5 +1,11 @@
 # @reshaped/utilities
 
+## 4.4.0-canary.7
+
+### Patch Changes
+
+- [#732](https://github.com/reshaped-ui/reshaped/pull/732) [`b25ef16`](https://github.com/reshaped-ui/reshaped/commit/b25ef161eda93a9fcdb8349b46018a773d95814f) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Flyout` and `Tooltip` measure their content with the `contentMaxWidth` and `contentMaxHeight` it's rendered with. The content was measured without them, so on narrow screens content wider than the viewport without the max width, like a `Tooltip` with long text, couldn't fit next to its trigger and fell back to the full-width layout, rendering far from the trigger. The content is measured with all of its inline styles except the ones used for positioning, and changing them while the content is open measures it again
+
 ## 4.4.0-canary.6
 
 ### Patch Changes
