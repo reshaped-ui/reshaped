@@ -4,6 +4,7 @@ import { expect, fn, Mock, userEvent, waitFor } from "storybook/test";
 
 import Button from "@/components/Button";
 import Expandable from "@/components/Expandable";
+import Text from "@/components/Text";
 import View from "@/components/View";
 import { checkTransitions } from "@/utilities/animation";
 import { Example, Placeholder } from "@/utilities/storybook";
@@ -84,6 +85,33 @@ export const contentSize: StoryObj = {
 					</View>
 				</Example.Item>
 			</Example>
+		);
+	},
+};
+
+export const longContent: StoryObj = {
+	name: "test: long content",
+	parameters: { chromatic: { disableSnapshot: true } },
+	render: () => {
+		const [active, setActive] = React.useState(false);
+
+		return (
+			<View gap={2} align="start">
+				<Button onClick={() => setActive((prev) => !prev)}>Toggle</Button>
+				<Expandable active={active} attributes={{ "aria-label": "Long content" }}>
+					<View gap={3} paddingBlock={2} maxWidth="640px">
+						{Array.from({ length: 16 }, (_, index) => (
+							<Text key={index}>
+								{index + 1}. Expandable content is often much taller than a single line, like an
+								article preview, a list of settings or a long answer in an FAQ. The content should
+								stay readable while it collapses and the elements below should move smoothly instead
+								of jumping into their new position.
+							</Text>
+						))}
+					</View>
+				</Expandable>
+				<Placeholder>Content below</Placeholder>
+			</View>
 		);
 	},
 };
