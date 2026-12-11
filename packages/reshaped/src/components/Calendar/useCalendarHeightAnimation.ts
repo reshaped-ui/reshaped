@@ -3,7 +3,7 @@
 import React from "react";
 
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
-import { checkTransitions } from "@/utilities/animation";
+import { checkTransitions, onNextFrame } from "@/utilities/animation";
 import type * as T from "./Calendar.types";
 
 const useCalendarHeightAnimation = (args: {
@@ -16,6 +16,7 @@ const useCalendarHeightAnimation = (args: {
 	const [animated, setAnimated] = React.useState(false);
 	const prevStateRef = React.useRef({ monthTime, selectionMode });
 	const renderedHeightRef = React.useRef(0);
+	const animationIdRef = React.useRef(0);
 
 	React.useEffect(() => {
 		const rootEl = rootRef.current;
@@ -38,6 +39,7 @@ const useCalendarHeightAnimation = (args: {
 
 		if (!rootEl || (prevState.monthTime === monthTime && !selectionModeChanged)) return;
 
+		const animationId = ++animationIdRef.current;
 		rootEl.style.height = "";
 
 		const startHeight = renderedHeightRef.current;
@@ -50,9 +52,12 @@ const useCalendarHeightAnimation = (args: {
 		}
 
 		rootEl.style.height = `${startHeight}px`;
-		void rootEl.offsetHeight;
-		rootEl.style.height = `${targetHeight}px`;
 		setAnimated(true);
+
+		onNextFrame(() => {
+			if (animationId !== animationIdRef.current) return;
+			rootEl.style.height = `${targetHeight}px`;
+		});
 	}, [monthTime, selectionMode, rootRef]);
 
 	const handleTransitionEnd = (e: React.TransitionEvent) => {
