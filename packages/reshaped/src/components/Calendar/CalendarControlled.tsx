@@ -16,7 +16,9 @@ import {
 import CalendarControls from "./CalendarControls";
 import CalendarMonth from "./CalendarMonth";
 import CalendarYear from "./CalendarYear";
+import useCalendarHeightAnimation from "./useCalendarHeightAnimation";
 import useCalendarKeyboardNavigation from "./useCalendarKeyboardNavigation";
+import s from "./Calendar.module.css";
 
 const CalendarControlled: React.FC<T.ControlledProps & T.BaseProps> = (props) => {
 	const {
@@ -136,6 +138,8 @@ const CalendarControlled: React.FC<T.ControlledProps & T.BaseProps> = (props) =>
 		max,
 	});
 
+	useCalendarHeightAnimation({ rootRef: selectionRootRef, monthDate, selectionMode });
+
 	return (
 		<View gap={2}>
 			<View direction="row" gap={4}>
@@ -172,7 +176,12 @@ const CalendarControlled: React.FC<T.ControlledProps & T.BaseProps> = (props) =>
 				})}
 			</View>
 
-			<View direction="row" gap={4} attributes={{ ref: selectionRootRef }}>
+			<View
+				direction="row"
+				gap={4}
+				className={s["selection-root"]}
+				attributes={{ ref: selectionRootRef }}
+			>
 				{selectionMode === "date" &&
 					Array.from({ length: monthsToRender }).map((_, index) => {
 						const currentMonthDate = new Date(monthDate);
