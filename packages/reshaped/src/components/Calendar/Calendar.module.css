@@ -1,3 +1,11 @@
+.container {
+	transition: height var(--rs-duration-medium) var(--rs-easing-standard);
+
+	&.container--animated {
+		overflow: clip;
+	}
+}
+
 .selection {
 	table-layout: fixed;
 	width: 100%;
