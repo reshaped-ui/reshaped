@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { classNames } from "@reshaped/utilities";
 
 import View from "@/components/View";
 import { onNextFrame } from "@/utilities/animation";
@@ -138,7 +139,11 @@ const CalendarControlled: React.FC<T.ControlledProps & T.BaseProps> = (props) =>
 		max,
 	});
 
-	useCalendarHeightAnimation({ rootRef: selectionRootRef, monthDate, selectionMode });
+	const heightAnimation = useCalendarHeightAnimation({
+		rootRef: selectionRootRef,
+		monthDate,
+		selectionMode,
+	});
 
 	return (
 		<View gap={2}>
@@ -179,8 +184,8 @@ const CalendarControlled: React.FC<T.ControlledProps & T.BaseProps> = (props) =>
 			<View
 				direction="row"
 				gap={4}
-				className={s["selection-root"]}
-				attributes={{ ref: selectionRootRef }}
+				className={classNames(s["selection-root"], heightAnimation.animated && s["--animated"])}
+				attributes={{ ref: selectionRootRef, onTransitionEnd: heightAnimation.onTransitionEnd }}
 			>
 				{selectionMode === "date" &&
 					Array.from({ length: monthsToRender }).map((_, index) => {

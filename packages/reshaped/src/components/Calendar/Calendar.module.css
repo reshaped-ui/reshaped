@@ -1,10 +1,11 @@
-/*
- * Height is animated when the displayed month has a different number of week rows.
- * Clip doesn't create a scroll container, so focusing a date in the revealed row doesn't scroll the content
- */
-.selection-root[data-rs-calendar-animating] {
-	overflow: clip;
+/* Height is animated when the displayed month has a different number of week rows */
+.selection-root {
 	transition: height var(--rs-duration-medium) var(--rs-easing-standard);
+
+	/* Clip doesn't create a scroll container, so focusing a date in the revealed row doesn't scroll the content */
+	&.--animated {
+		overflow: clip;
+	}
 }
 
 .selection {

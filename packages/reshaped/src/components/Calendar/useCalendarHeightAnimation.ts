@@ -6,8 +6,6 @@ import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import { checkTransitions } from "@/utilities/animation";
 import type * as T from "./Calendar.types";
 
-const animatingAttribute = "data-rs-calendar-animating";
-
 /**
  * Animates the height of the dates area when the displayed month changes
  * and the new month has more or fewer week rows than the previous one.
@@ -20,57 +18,61 @@ const useCalendarHeightAnimation = (args: {
 }) => {
 	const { rootRef, monthDate, selectionMode } = args;
 	const monthTime = +monthDate;
+	const [animated, setAnimated] = React.useState(false);
 	const prevStateRef = React.useRef({ monthTime, selectionMode });
+	// Layout effects run with the new month already rendered, so the previous height is tracked separately.
+	// Resize observer reports after the layout, which keeps the last rendered height until the next frame
+	const renderedHeightRef = React.useRef(0);
+
+	React.useEffect(() => {
+		const rootEl = rootRef.current;
+		if (!rootEl) return;
+
+		const observer = new ResizeObserver(([entry]) => {
+			renderedHeightRef.current = entry.borderBoxSize[0].blockSize;
+		});
+
+		observer.observe(rootEl);
+		return () => observer.disconnect();
+	}, [rootRef]);
 
 	useIsomorphicLayoutEffect(() => {
 		const rootEl = rootRef.current;
 		const prevState = prevStateRef.current;
-		const monthChanged = prevState.monthTime !== monthTime;
 		const selectionModeChanged = prevState.selectionMode !== selectionMode;
 
 		prevStateRef.current = { monthTime, selectionMode };
 
 		// Effects replayed by StrictMode don't change the state, so they don't start the animation
-		if (!rootEl || (!monthChanged && !selectionModeChanged)) return;
+		if (!rootEl || (prevState.monthTime === monthTime && !selectionModeChanged)) return;
 
-		const reset = () => {
-			rootEl.removeAttribute(animatingAttribute);
-			rootEl.style.height = "";
-		};
+		rootEl.style.height = "";
 
-		// Content is already rendered with the new month, while the inline height
-		// still holds the previous size or the size in the middle of the running animation
-		const currentHeight = rootEl.getBoundingClientRect().height;
+		const startHeight = renderedHeightRef.current;
+		const animate = !selectionModeChanged && checkTransitions();
+		const targetHeight = animate ? rootEl.getBoundingClientRect().height : startHeight;
 
-		reset();
+		if (Math.abs(targetHeight - startHeight) < 1) {
+			setAnimated(false);
+			return;
+		}
 
-		if (selectionModeChanged || selectionMode !== "date" || !checkTransitions()) return;
-
-		const targetHeight = rootEl.getBoundingClientRect().height;
-
-		if (Math.abs(targetHeight - currentHeight) < 1) return;
-
-		rootEl.style.height = `${currentHeight}px`;
-		// Force the layout, so the height transition starts from the current height
+		rootEl.style.height = `${startHeight}px`;
+		// Apply the start height before the target height, so the transition starts from it
 		void rootEl.offsetHeight;
-		rootEl.setAttribute(animatingAttribute, "true");
 		rootEl.style.height = `${targetHeight}px`;
+		setAnimated(true);
 	}, [monthTime, selectionMode, rootRef]);
 
-	useIsomorphicLayoutEffect(() => {
+	const handleTransitionEnd = (e: React.TransitionEvent) => {
 		const rootEl = rootRef.current;
-		if (!rootEl) return;
+		if (!rootEl || e.target !== rootEl || e.propertyName !== "height") return;
 
-		const handleTransitionEnd = (e: TransitionEvent) => {
-			if (e.target !== rootEl || e.propertyName !== "height") return;
+		rootEl.style.height = "";
+		setAnimated(false);
+	};
 
-			rootEl.removeAttribute(animatingAttribute);
-			rootEl.style.height = "";
-		};
-
-		rootEl.addEventListener("transitionend", handleTransitionEnd);
-		return () => rootEl.removeEventListener("transitionend", handleTransitionEnd);
-	}, [rootRef]);
+	return { animated, onTransitionEnd: handleTransitionEnd };
 };
 
 export default useCalendarHeightAnimation;
