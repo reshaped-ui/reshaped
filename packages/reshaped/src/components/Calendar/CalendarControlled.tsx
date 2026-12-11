@@ -184,7 +184,7 @@ const CalendarControlled: React.FC<T.ControlledProps & T.BaseProps> = (props) =>
 			<View
 				direction="row"
 				gap={4}
-				className={classNames(s["selection-root"], heightAnimation.animated && s["--animated"])}
+				className={classNames(s.container, heightAnimation.animated && s["container--animated"])}
 				attributes={{ ref: selectionRootRef, onTransitionEnd: heightAnimation.onTransitionEnd }}
 			>
 				{selectionMode === "date" &&
