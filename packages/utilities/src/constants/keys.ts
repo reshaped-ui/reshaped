@@ -3,6 +3,7 @@ const keys = {
 	SPACE: " ",
 	ENTER: "Enter",
 	TAB: "Tab",
+	SHIFT: "Shift",
 	UP: "ArrowUp",
 	DOWN: "ArrowDown",
 	RIGHT: "ArrowRight",

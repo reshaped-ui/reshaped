@@ -62,6 +62,37 @@ describe("Hooks/useKeyboardMode", () => {
 		await expect.element(root).toHaveAttribute("data-rs-keyboard");
 	});
 
+	test("modifier keys pressed on their own don't activate keyboard mode", async () => {
+		await render(<button type="button">Trigger</button>);
+		const root = document.documentElement;
+
+		await userEvent.click(page.getByRole("button"));
+		await userEvent.keyboard("{Shift}{Control}{Alt}{Meta}");
+		await expect.element(root).not.toHaveAttribute("data-rs-keyboard");
+
+		await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+		await expect.element(root).toHaveAttribute("data-rs-keyboard");
+	});
+
+	test("pressing Shift twice or holding it while clicking doesn't activate keyboard mode", async () => {
+		await render(
+			<>
+				<button type="button">First</button>
+				<button type="button">Second</button>
+			</>
+		);
+		const root = document.documentElement;
+
+		await userEvent.click(page.getByRole("button", { name: "First" }));
+		await userEvent.keyboard("{Shift}{Shift}");
+		await expect.element(root).not.toHaveAttribute("data-rs-keyboard");
+
+		await userEvent.keyboard("{Shift>}");
+		await userEvent.click(page.getByRole("button", { name: "Second" }));
+		await userEvent.keyboard("{/Shift}");
+		await expect.element(root).not.toHaveAttribute("data-rs-keyboard");
+	});
+
 	test("keydown without key doesn't throw or activate keyboard mode", async () => {
 		const handleError = vi.fn();
 		window.addEventListener("error", handleError);

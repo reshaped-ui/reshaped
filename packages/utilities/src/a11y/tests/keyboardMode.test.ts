@@ -105,6 +105,20 @@ describe("a11y/keyboardMode", () => {
 			expect(dispatchKeyDown(document.body, { key: "k", altKey: true })).toBe(false);
 		});
 
+		test("Shift pressed on its own doesn't activate", () => {
+			expect(dispatchKeyDown(document.body, { key: "Shift", shiftKey: true })).toBe(false);
+		});
+
+		test("Meta, Control and Alt pressed on their own don't activate", () => {
+			expect(dispatchKeyDown(document.body, { key: "Meta", metaKey: true })).toBe(false);
+			expect(dispatchKeyDown(document.body, { key: "Control", ctrlKey: true })).toBe(false);
+			expect(dispatchKeyDown(document.body, { key: "Alt", altKey: true })).toBe(false);
+		});
+
+		test("Shift+Tab outside of a text field activates", () => {
+			expect(dispatchKeyDown(document.body, { key: "Tab", shiftKey: true })).toBe(true);
+		});
+
 		test("keydown without key doesn't activate", () => {
 			// Autofill dispatches plain keydown events without e.key
 			const event = new Event("keydown", { bubbles: true });
