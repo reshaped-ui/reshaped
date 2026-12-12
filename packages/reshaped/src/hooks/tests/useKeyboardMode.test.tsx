@@ -62,6 +62,18 @@ describe("Hooks/useKeyboardMode", () => {
 		await expect.element(root).toHaveAttribute("data-rs-keyboard");
 	});
 
+	test("modifier keys pressed on their own don't activate keyboard mode", async () => {
+		await render(<button type="button">Trigger</button>);
+		const root = document.documentElement;
+
+		await userEvent.click(page.getByRole("button"));
+		await userEvent.keyboard("{Shift}{Control}{Alt}{Meta}{CapsLock}");
+		await expect.element(root).not.toHaveAttribute("data-rs-keyboard");
+
+		await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+		await expect.element(root).toHaveAttribute("data-rs-keyboard");
+	});
+
 	test("keydown without key doesn't throw or activate keyboard mode", async () => {
 		const handleError = vi.fn();
 		window.addEventListener("error", handleError);

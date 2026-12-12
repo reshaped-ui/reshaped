@@ -105,6 +105,17 @@ describe("a11y/keyboardMode", () => {
 			expect(dispatchKeyDown(document.body, { key: "k", altKey: true })).toBe(false);
 		});
 
+		test.each(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock", "Fn"])(
+			"%s pressed on its own doesn't activate",
+			(key) => {
+				expect(dispatchKeyDown(document.body, { key })).toBe(false);
+			}
+		);
+
+		test("Shift+Tab outside of a text field activates", () => {
+			expect(dispatchKeyDown(document.body, { key: "Tab", shiftKey: true })).toBe(true);
+		});
+
 		test("keydown without key doesn't activate", () => {
 			// Autofill dispatches plain keydown events without e.key
 			const event = new Event("keydown", { bubbles: true });
