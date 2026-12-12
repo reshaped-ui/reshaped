@@ -11,21 +11,6 @@ export const deactivateKeyboardMode = () => {
 	document.documentElement.removeAttribute(keyboardModeAttribute);
 };
 
-// Modifier keys pressed on their own aren't navigation, e.g. holding Shift before clicking
-const modifierKeys = new Set([
-	"Shift",
-	"Control",
-	"Alt",
-	"AltGraph",
-	"Meta",
-	"CapsLock",
-	"Fn",
-	"FnLock",
-	"Hyper",
-	"Super",
-	"OS",
-]);
-
 export const checkKeyboardMode = () => {
 	return document.documentElement.hasAttribute(keyboardModeAttribute);
 };
@@ -36,8 +21,10 @@ export const checkKeyboardMode = () => {
 export const shouldActivateKeyboardMode = (e: KeyboardEvent) => {
 	// Browsers and password managers dispatch keydown events without e.key when autofilling fields
 	if (typeof e.key !== "string") return false;
+	// Also covers Meta, Control and Alt pressed on their own since they set their own flag
 	if (e.metaKey || e.altKey || e.ctrlKey) return false;
-	if (modifierKeys.has(e.key)) return false;
+	// Shift on its own isn't navigation, e.g. holding it before a click. Shift+Tab still activates
+	if (e.key === keys.SHIFT) return false;
 	// Prevent focus ring from appearing when using mouse but closing with esc
 	if (e.key === keys.ESC) return false;
 	// Typing in a text field isn't navigation, only Tab moves focus out of it

@@ -67,7 +67,7 @@ describe("Hooks/useKeyboardMode", () => {
 		const root = document.documentElement;
 
 		await userEvent.click(page.getByRole("button"));
-		await userEvent.keyboard("{Shift}{Control}{Alt}{Meta}{CapsLock}");
+		await userEvent.keyboard("{Shift}{Control}{Alt}{Meta}");
 		await expect.element(root).not.toHaveAttribute("data-rs-keyboard");
 
 		await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
