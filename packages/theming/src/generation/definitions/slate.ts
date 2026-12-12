@@ -33,19 +33,19 @@ const theme: ThemeDefinition = {
 		headline1: {
 			fontSize: { px: 80 },
 			lineHeight: { px: 84 },
-			fontWeightToken: "bold",
+			fontWeightToken: "semibold",
 			fontFamilyToken: "headline",
 		},
 		headline2: {
 			fontSize: { px: 64 },
 			lineHeight: { px: 68 },
-			fontWeightToken: "bold",
+			fontWeightToken: "semibold",
 			fontFamilyToken: "headline",
 		},
 		headline3: {
 			fontSize: { px: 48 },
 			lineHeight: { px: 52 },
-			fontWeightToken: "bold",
+			fontWeightToken: "semibold",
 			fontFamilyToken: "headline",
 		},
 		featured1: {

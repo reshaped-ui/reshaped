@@ -882,7 +882,7 @@
       "lineHeight": {
         "px": 84
       },
-      "fontWeightToken": "bold",
+      "fontWeightToken": "semibold",
       "fontFamilyToken": "headline"
     },
     "headline2": {
@@ -892,7 +892,7 @@
       "lineHeight": {
         "px": 68
       },
-      "fontWeightToken": "bold",
+      "fontWeightToken": "semibold",
       "fontFamilyToken": "headline"
     },
     "headline3": {
@@ -902,7 +902,7 @@
       "lineHeight": {
         "px": 52
       },
-      "fontWeightToken": "bold",
+      "fontWeightToken": "semibold",
       "fontFamilyToken": "headline"
     },
     "featured1": {
