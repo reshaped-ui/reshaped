@@ -96,4 +96,19 @@ describe("Components/Badge", () => {
 		await expect.element(el).toHaveClass("test-classname");
 		await expect.element(el).toHaveAttribute("id", "test-id");
 	});
+
+	test("renders only phrasing content, so it can be used inside a paragraph", async () => {
+		await render(
+			<p>
+				<Badge icon={() => <svg />} onDismiss={() => {}} dismissAriaLabel="Dismiss">
+					Badge
+				</Badge>
+			</p>
+		);
+		const el = page.getByText("Badge").element();
+		const root = el.closest("p")!;
+
+		expect(el.tagName).toBe("SPAN");
+		expect(root.querySelector("div")).toBeNull();
+	});
 });
