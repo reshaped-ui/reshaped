@@ -98,6 +98,7 @@ const Badge = forwardRef<ActionableRef, T.Props>((props, ref) => {
 				{icon && <Icon svg={icon} autoWidth size={iconSize} className={s.icon} />}
 				{hasText && (
 					<Text
+						as="span"
 						variant={size === "large" ? "body-2" : "caption-1"}
 						weight="medium"
 						className={s.text}
