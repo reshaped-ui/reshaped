@@ -4,7 +4,7 @@ import React from "react";
 
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import type * as T from "./Modal.types";
-import { getClosingSize, getRenderedOffset } from "./useModalDrag";
+import { getClosingSize, getDragAxis, getRenderedOffset } from "./useModalDrag";
 
 /**
  * Stack of the active modals in the order they were opened.
@@ -27,23 +27,17 @@ type Entry = {
 	size: Size;
 	/** Modal is closed and stays in the stack until it slides out, so the modals behind it follow it */
 	leaving: boolean;
-	/** Modal is touched and can move on any frame */
+	/** Modal is swiped and can move on any frame */
 	dragging: boolean;
-	/** Frames left to wait for the modal transition to start after it was opened, closed or released */
-	pendingFrames: number;
-	/** Frames the modal has been in the same position for */
+	/**
+	 * Frames the modal has been in the same position for,
+	 * starts below 0 to wait for the modal transition to start after it was opened, closed or released
+	 */
 	idleFrames: number;
 };
 
-type StackState = {
-	/** Modal is stacked behind other modals */
-	stacked: boolean;
-	/** Modal is stacked in front of another modal */
-	nested: boolean;
-};
-
 /** Positions sliding in from the screen edges, modals with other positions don't stack */
-const STACKABLE_POSITIONS: T.Position[] = ["bottom", "start", "end"];
+export const STACKABLE_POSITIONS: T.Position[] = ["bottom", "start", "end"];
 const PROGRESS_PROPERTY = "--rs-modal-stack-progress";
 const TRACKING_ATTRIBUTE = "data-rs-modal-stack-tracking";
 const SIZE_PROPERTIES = [
@@ -56,15 +50,9 @@ const SIZE_PROPERTIES = [
 ];
 /** Frames it takes for the modal transition to start after its state changes */
 const PENDING_FRAMES = 2;
-
-/** Snapshots are shared constants, so useSyncExternalStore re-renders the modal only when they change */
-const states: StackState[] = [
-	{ stacked: false, nested: false },
-	{ stacked: false, nested: true },
-	{ stacked: true, nested: false },
-	{ stacked: true, nested: true },
-];
-const defaultState = states[0];
+/** Snapshot bits */
+const NESTED = 1;
+const STACKED = 2;
 
 let stack: Entry[] = [];
 const listeners = new Set<() => void>();
@@ -86,11 +74,8 @@ const isSameStack = (a: Entry, b: Entry) => {
 	return STACKABLE_POSITIONS.includes(a.position) && isSamePlacement(a, b);
 };
 
-/** Finds the entry with the range of the entries forming a stack together with it */
-const locate = (predicate: (entry: Entry) => boolean) => {
-	const index = stack.findIndex(predicate);
-	if (index === -1) return;
-
+/** Range of the entries forming a stack together with the entry */
+const getGroup = (index: number) => {
 	const entry = stack[index];
 	let start = index;
 	let end = index;
@@ -98,7 +83,14 @@ const locate = (predicate: (entry: Entry) => boolean) => {
 	while (start > 0 && isSameStack(stack[start - 1], entry)) start -= 1;
 	while (end < stack.length - 1 && isSameStack(stack[end + 1], entry)) end += 1;
 
-	return { index, entry, start, end };
+	return { start, end };
+};
+
+const locate = (predicate: (entry: Entry) => boolean) => {
+	const index = stack.findIndex(predicate);
+	if (index === -1) return;
+
+	return { index, entry: stack[index], ...getGroup(index) };
 };
 
 const locateOpen = (id: string) => locate((entry) => entry.id === id && !entry.leaving);
@@ -106,23 +98,28 @@ const locateOpen = (id: string) => locate((entry) => entry.id === id && !entry.l
 /** Calls the callback for every stack with the range of its entries */
 const forEachGroup = (cb: (start: number, end: number) => void) => {
 	for (let start = 0; start < stack.length; ) {
-		let end = start;
-		while (end < stack.length - 1 && isSameStack(stack[end + 1], stack[start])) end += 1;
-
+		const { end } = getGroup(start);
 		cb(start, end);
 		start = end + 1;
 	}
 };
 
+/** Primitive snapshot, so useSyncExternalStore re-renders the modal only when it changes */
 const getSnapshot = (id: string) => {
 	const located = locateOpen(id);
-	if (!located) return defaultState;
+	if (!located) return 0;
 
 	const { index, start, end } = located;
-	return states[Number(end > index) * 2 + Number(index > start)];
+	return (end > index ? STACKED : 0) | (index > start ? NESTED : 0);
 };
 
-const getServerSnapshot = () => defaultState;
+const getServerSnapshot = () => 0;
+
+const clearStackStyles = (el: HTMLElement) => {
+	SIZE_PROPERTIES.forEach((property) => el.style.removeProperty(property));
+	el.style.removeProperty(PROGRESS_PROPERTY);
+	el.removeAttribute(TRACKING_ATTRIBUTE);
+};
 
 /**
  * Applies the sizes of the stack to the modals stacked behind other modals.
@@ -133,24 +130,22 @@ const applyStackStyles = () => {
 		const front = stack[end].size;
 		const next = stack[Math.max(start, end - 1)].size;
 
-		for (let index = start; index <= end; index++) {
+		clearStackStyles(stack[end].el);
+
+		for (let index = start; index < end; index++) {
 			const entry = stack[index];
-			const { style } = entry.el;
+			const properties = {
+				"--rs-modal-stack-depth": end - index,
+				"--rs-modal-stack-width": `${front.width}px`,
+				"--rs-modal-stack-height": `${front.height}px`,
+				"--rs-modal-stack-next-width": `${next.width}px`,
+				"--rs-modal-stack-next-height": `${next.height}px`,
+				"--rs-modal-stack-own-height": `${entry.size.height}px`,
+			};
 
-			if (index === end) {
-				SIZE_PROPERTIES.forEach((property) => style.removeProperty(property));
-				continue;
-			}
-
-			const values = [
-				end - index,
-				`${front.width}px`,
-				`${front.height}px`,
-				`${next.width}px`,
-				`${next.height}px`,
-				`${entry.size.height}px`,
-			];
-			SIZE_PROPERTIES.forEach((property, i) => style.setProperty(property, String(values[i])));
+			Object.entries(properties).forEach(([property, value]) => {
+				entry.el.style.setProperty(property, String(value));
+			});
 		}
 	});
 };
@@ -169,18 +164,16 @@ const getOpenFraction = (entry: Entry) => {
 	if (!el.isConnected) return 0;
 
 	const style = window.getComputedStyle(el);
-	const axis = position === "bottom" ? "y" : "x";
-	const leftSide = style.direction === "rtl" ? position === "end" : position === "start";
-	const closingSign = leftSide ? -1 : 1;
-	const offset = getRenderedOffset(style, { axis, closingSign });
-	const size = getClosingSize(el, style, { axis, closingSign });
+	const drag = getDragAxis(position, style.direction === "rtl");
+	const offset = getRenderedOffset(style, drag);
+	const size = getClosingSize(el, style, drag);
 
 	return Math.min(1, Math.max(0, 1 - offset / size));
 };
 
 const isMoving = (entry: Entry) => {
 	if (!entry.el.isConnected) return false;
-	if (entry.dragging || entry.pendingFrames > 0) return true;
+	if (entry.dragging) return true;
 
 	return entry.el.getAnimations?.().some((animation) => {
 		return animation instanceof CSSTransition && animation.transitionProperty === "transform";
@@ -190,10 +183,7 @@ const isMoving = (entry: Entry) => {
 const remove = (entry: Entry) => {
 	getObserver()?.unobserve(entry.el);
 	stack = stack.filter((item) => item !== entry);
-
-	entry.el.style.removeProperty(PROGRESS_PROPERTY);
-	entry.el.removeAttribute(TRACKING_ATTRIBUTE);
-	SIZE_PROPERTIES.forEach((property) => entry.el.style.removeProperty(property));
+	clearStackStyles(entry.el);
 };
 
 /**
@@ -206,14 +196,19 @@ const track = () => {
 
 	// Rendered positions are read before the styles are updated, so they don't trigger extra style recalculations
 	const updates: Array<{ front: Entry; behind: Entry[]; progress: number; settled: boolean }> = [];
+	const slidOut: Entry[] = [];
 
 	forEachGroup((start, end) => {
 		const front = stack[end];
 		const behind = stack.slice(start, end);
-		if (!behind.length) return;
 
-		front.idleFrames = isMoving(front) ? 0 : front.idleFrames + 1;
-		if (front.pendingFrames > 0) front.pendingFrames -= 1;
+		// Modals behind the closed modal were closed too
+		if (!behind.length) {
+			if (front.leaving) slidOut.push(front);
+			return;
+		}
+
+		front.idleFrames = isMoving(front) ? Math.min(front.idleFrames + 1, 0) : front.idleFrames + 1;
 
 		updates.push({
 			front,
@@ -224,8 +219,6 @@ const track = () => {
 			settled: front.idleFrames > 1,
 		});
 	});
-
-	const slidOut: Entry[] = [];
 
 	updates.forEach(({ front, behind, progress, settled }) => {
 		behind.forEach(({ el }) => {
@@ -240,13 +233,9 @@ const track = () => {
 	});
 
 	// Modals behind the closed modal are at the position they have without it,
-	// so it's removed together with resetting their progress for the stack without it
+	// so they continue from the stack without it
 	if (slidOut.length) {
 		slidOut.forEach(remove);
-		stack.forEach(({ el }) => {
-			el.style.removeProperty(PROGRESS_PROPERTY);
-			el.removeAttribute(TRACKING_ATTRIBUTE);
-		});
 		update();
 		track();
 		return;
@@ -257,8 +246,7 @@ const track = () => {
 
 /** Starts tracking the front modal after its state has changed, until it stops moving */
 const startTracking = (entry: Entry) => {
-	entry.pendingFrames = PENDING_FRAMES;
-	entry.idleFrames = 0;
+	entry.idleFrames = -PENDING_FRAMES;
 	track();
 };
 
@@ -331,7 +319,6 @@ const sync = (id: string, data: Pick<Entry, "position" | "container" | "el">) =>
 			size: { width: 0, height: 0 },
 			leaving: false,
 			dragging: false,
-			pendingFrames: 0,
 			idleFrames: 0,
 		});
 		observer?.observe(el);
@@ -378,7 +365,7 @@ const useModalStack = (args: {
 	argsRef.current = args;
 
 	// Closing modal keeps its stack state, so it slides out the same way it slid in
-	const stateRef = React.useRef(defaultState);
+	const stateRef = React.useRef(0);
 	const state = React.useSyncExternalStore(
 		active ? subscribe : noopSubscribe,
 		() => (active ? getSnapshot(id) : stateRef.current),
@@ -390,14 +377,15 @@ const useModalStack = (args: {
 	 * Modal element is rendered by the overlay after it's mounted, without re-rendering the modal,
 	 * so it's synced from its ref and is added in the same frame it starts opening
 	 */
-	const syncElement = React.useCallback((el: HTMLElement | null) => {
-		const { id, active, position, container } = argsRef.current;
+	const ref = React.useCallback((el: HTMLElement | null) => {
+		const { id, active, position, container, rootRef } = argsRef.current;
+		(rootRef as React.MutableRefObject<HTMLElement | null>).current = el;
 		if (active && el) sync(id, { position, container, el });
 	}, []);
 
 	// Position changes and modals opened again before their element is removed
 	useIsomorphicLayoutEffect(() => {
-		syncElement(rootRef.current);
+		ref(rootRef.current);
 	});
 
 	useIsomorphicLayoutEffect(() => {
@@ -405,7 +393,7 @@ const useModalStack = (args: {
 		return () => unregister(id);
 	}, [active, id]);
 
-	return { ...state, ref: syncElement };
+	return { stacked: Boolean(state & STACKED), nested: Boolean(state & NESTED), ref };
 };
 
 export default useModalStack;

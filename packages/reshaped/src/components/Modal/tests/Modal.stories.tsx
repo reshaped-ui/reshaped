@@ -216,7 +216,7 @@ const StackDemo: React.FC<{
 	const { position, level = 1, sizes } = props;
 	const { active, activate, deactivate } = useToggle();
 	const size = sizes?.[level - 1];
-	const isLast = level === 4;
+	const isLast = level === stackSizes.length;
 
 	return (
 		<>

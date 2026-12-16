@@ -1,15 +1,6 @@
 "use client";
 
-import {
-	createContext,
-	useCallback,
-	useContext,
-	useEffect,
-	useMemo,
-	useState,
-	useRef,
-	type FC,
-} from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useRef, type FC } from "react";
 import { classNames } from "@reshaped/utilities";
 
 import Overlay, { type OverlayInstance } from "@/components/Overlay";
@@ -19,7 +10,7 @@ import useResponsiveClientValue from "@/hooks/useResponsiveClientValue";
 import { responsiveClassNames, responsiveVariables } from "@/utilities/props";
 import type * as T from "./Modal.types";
 import useModalDrag from "./useModalDrag";
-import useModalStack, { setModalStackDragging } from "./useModalStack";
+import useModalStack, { setModalStackDragging, STACKABLE_POSITIONS } from "./useModalStack";
 import s from "./Modal.module.css";
 
 const Context = createContext<T.Context>({
@@ -97,7 +88,7 @@ const Modal: FC<T.Props> = (props) => {
 	const shouldBeContained = containerRef && contained !== false;
 	// Modals attached to the screen edges on touch devices animate like the native sheets
 	const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
-	const sheet = touch && ["bottom", "start", "end"].includes(clientPosition);
+	const sheet = touch && STACKABLE_POSITIONS.includes(clientPosition);
 	const stack = useModalStack({
 		id,
 		active,
@@ -105,21 +96,8 @@ const Modal: FC<T.Props> = (props) => {
 		container: (shouldBeContained && containerRef.current) || null,
 		rootRef,
 	});
-
-	const stackRef = stack.ref;
-	const handleRootRef = useCallback(
-		(el: HTMLDivElement | null) => {
-			(rootRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
-			stackRef(el);
-		},
-		[rootRef, stackRef]
-	);
-
-	// Modals stacked behind this modal follow its swipe gesture
-	const handleDraggingChange = useCallback(
-		(dragging: boolean) => setModalStackDragging(id, dragging),
-		[id]
-	);
+	// Modal stacked in front of another modal slides in over the overlay of the modal behind it
+	const blurred = blurredOverlay && !stack.nested;
 	const { dragging, handleTouchStart, handleTransitionEnd } = useModalDrag({
 		position: clientPosition,
 		rootRef,
@@ -130,7 +108,8 @@ const Modal: FC<T.Props> = (props) => {
 		transparentOverlay,
 		disabled: disableSwipeGesture,
 		onClose,
-		onDraggingChange: handleDraggingChange,
+		// Modals stacked behind this modal follow its swipe gesture
+		onDraggingChange: (dragging) => setModalStackDragging(id, dragging),
 	});
 
 	const value = useMemo(
@@ -153,13 +132,12 @@ const Modal: FC<T.Props> = (props) => {
 			disableCloseOnClick={disableCloseOnOutsideClick}
 			active={active}
 			transparent={transparentOverlay}
-			// Modal stacked in front of another modal slides in over the overlay of the modal behind it
-			blurred={blurredOverlay && !stack.nested}
+			blurred={blurred}
 			overflow={clientPosition === "center" ? "auto" : "hidden"}
 			className={[
 				// Modal stays opaque while it's moving and only the backdrop fades,
 				// except for the blur that is applied to the overlay itself
-				sheet && (blurredOverlay ? s["overlay--sheet-fade"] : s["overlay--sheet"]),
+				sheet && (blurred ? s["overlay--sheet-fade"] : s["overlay--sheet"]),
 				stack.nested && s["overlay--nested"],
 				overlayClassName,
 			]}
@@ -206,7 +184,7 @@ const Modal: FC<T.Props> = (props) => {
 							// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
 							role="dialog"
 							tabIndex={!autoFocus ? -1 : undefined}
-							ref={handleRootRef}
+							ref={stack.ref}
 							onTransitionEnd={handleTransitionEnd}
 						>
 							{children}

@@ -27,8 +27,6 @@ const KEEP_OPEN_TIMEOUT = 100;
 /** Time window in ms used for measuring the release velocity */
 const VELOCITY_WINDOW = 100;
 const VELOCITY_SAMPLES = 10;
-/** Touch events already handled by a modal */
-const claimedEvents = new WeakSet<Event>();
 
 /**
  * Gesture state, all distances are measured on the drag axis
@@ -114,6 +112,19 @@ export const getRenderedOffset = (
 };
 
 /**
+ * Axis the modal is dragged on and the direction it closes in on that axis.
+ * Drawers attached to the left side close towards the negative coordinates,
+ * full-screen modals close towards the end side
+ */
+export const getDragAxis = (position: T.Position, rtl: boolean) => {
+	const leftSide = rtl ? position === "end" || position === "full-screen" : position === "start";
+	return {
+		axis: position === "bottom" ? ("y" as const) : ("x" as const),
+		closingSign: leftSide ? -1 : 1,
+	};
+};
+
+/**
  * Distance in px the modal travels to its closed position, including its offset from the container edge
  */
 export const getClosingSize = (
@@ -180,7 +191,7 @@ const useModalDrag = (args: {
 	transparentOverlay?: boolean;
 	containerRef?: T.Props["containerRef"];
 	onClose?: T.Props["onClose"];
-	/** Called when the finger touches the modal and when it's released */
+	/** Called when the swipe gesture starts and when the modal is released */
 	onDraggingChange?: (dragging: boolean) => void;
 }) => {
 	const {
@@ -201,11 +212,7 @@ const useModalDrag = (args: {
 	const keepOpenTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 	activeRef.current = active;
 	const [rtl] = useRTL();
-	const axis: "x" | "y" = position === "bottom" ? "y" : "x";
-	// Drawers attached to the left side close towards the negative coordinates,
-	// full-screen modals close towards the end side
-	const leftSide = rtl ? position === "end" || position === "full-screen" : position === "start";
-	const closingSign = leftSide ? -1 : 1;
+	const { axis, closingSign } = getDragAxis(position, rtl);
 
 	const render = useCallback(() => {
 		const rootEl = rootRef.current;
@@ -271,12 +278,10 @@ const useModalDrag = (args: {
 	}, [rootRef]);
 
 	const handleTouchStart = (e: React.TouchEvent) => {
-		// Touch events of the modals opened from this modal bubble through their portals,
-		// so the modal on top claims the event and the modals behind it ignore it
-		if (claimedEvents.has(e.nativeEvent)) return;
-		claimedEvents.add(e.nativeEvent);
-
 		if (disabled || position === "center") return;
+		// Touch events of the overlays opened from this modal bubble through their portals,
+		// so only the overlay on top handles them
+		if (!overlayRef.current?.isDismissible()) return;
 		// Modal released towards its closed position is already closing, so it can't be caught again
 		if (!active) return;
 		// Prevent swipe to close from happening when user is working with text selection
@@ -332,7 +337,6 @@ const useModalDrag = (args: {
 		render();
 
 		if (containerRef?.current) disableScroll();
-		onDraggingChangeRef.current?.(true);
 		setDragging(true);
 	};
 
@@ -375,6 +379,7 @@ const useModalDrag = (args: {
 				if (Math.max(travel, oppositeTravel) < DIRECTION_THRESHOLD) return;
 
 				state.intent = travel > oppositeTravel ? "swipe" : "scroll";
+				if (state.intent === "swipe") onDraggingChangeRef.current?.(true);
 			}
 
 			if (state.intent === "scroll") return;
