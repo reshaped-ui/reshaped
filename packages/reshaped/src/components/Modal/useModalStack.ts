@@ -15,8 +15,6 @@ import { getClosingSize, getDragAxis, getRenderedOffset } from "./useModalDrag";
  * Sizes and the position of the front modal are applied to the stacked elements directly, so they don't re-render the modals
  */
 
-type Size = { width: number; height: number };
-
 type Entry = {
 	id: string;
 	position: T.Position;
@@ -24,14 +22,13 @@ type Entry = {
 	container: Element | null;
 	el: HTMLElement;
 	/** Size of the modal measured while it's not stacked behind another modal */
-	size: Size;
+	size: { width: number; height: number };
 	/** Modal is closed and stays in the stack until it slides out, so the modals behind it follow it */
 	leaving: boolean;
-	/** Modal is swiped and can move on any frame */
-	dragging: boolean;
 	/**
-	 * Frames the modal has been in the same position for,
-	 * starts below 0 to wait for the modal transition to start after it was opened, closed or released
+	 * Frames the modal has been in the same position for.
+	 * Starts below 0 to wait for the modal transition to start after it was opened, closed or released,
+	 * and stays at -Infinity while it's swiped, since it can move on any frame
 	 */
 	idleFrames: number;
 };
@@ -56,7 +53,6 @@ const STACKED = 2;
 
 let stack: Entry[] = [];
 const listeners = new Set<() => void>();
-let observer: ResizeObserver | undefined;
 let frame: number | undefined;
 
 const subscribe = (listener: () => void) => {
@@ -86,14 +82,12 @@ const getGroup = (index: number) => {
 	return { start, end };
 };
 
-const locate = (predicate: (entry: Entry) => boolean) => {
-	const index = stack.findIndex(predicate);
+const locateOpen = (id: string) => {
+	const index = stack.findIndex((entry) => entry.id === id && !entry.leaving);
 	if (index === -1) return;
 
 	return { index, entry: stack[index], ...getGroup(index) };
 };
-
-const locateOpen = (id: string) => locate((entry) => entry.id === id && !entry.leaving);
 
 /** Calls the callback for every stack with the range of its entries */
 const forEachGroup = (cb: (start: number, end: number) => void) => {
@@ -119,6 +113,26 @@ const clearStackStyles = (el: HTMLElement) => {
 	SIZE_PROPERTIES.forEach((property) => el.style.removeProperty(property));
 	el.style.removeProperty(PROGRESS_PROPERTY);
 	el.removeAttribute(TRACKING_ATTRIBUTE);
+};
+
+/**
+ * Modals stacked behind another modal get the size of the modal in front of them,
+ * so their own size is only measured while they're in front of the stack
+ */
+const measure = () => {
+	let changed = false;
+
+	forEachGroup((_, end) => {
+		const entry = stack[end];
+		const width = entry.el.offsetWidth;
+		const height = entry.el.offsetHeight;
+		if (entry.leaving || (width === entry.size.width && height === entry.size.height)) return;
+
+		entry.size = { width, height };
+		changed = true;
+	});
+
+	return changed;
 };
 
 /**
@@ -150,7 +164,15 @@ const applyStackStyles = () => {
 	});
 };
 
+const observer =
+	typeof ResizeObserver === "undefined"
+		? undefined
+		: new ResizeObserver(() => {
+				if (measure()) applyStackStyles();
+			});
+
 const update = () => {
+	measure();
 	applyStackStyles();
 	listeners.forEach((listener) => listener());
 };
@@ -172,16 +194,13 @@ const getOpenFraction = (entry: Entry) => {
 };
 
 const isMoving = (entry: Entry) => {
-	if (!entry.el.isConnected) return false;
-	if (entry.dragging) return true;
-
 	return entry.el.getAnimations?.().some((animation) => {
 		return animation instanceof CSSTransition && animation.transitionProperty === "transform";
 	});
 };
 
 const remove = (entry: Entry) => {
-	getObserver()?.unobserve(entry.el);
+	observer?.unobserve(entry.el);
 	stack = stack.filter((item) => item !== entry);
 	clearStackStyles(entry.el);
 };
@@ -194,42 +213,37 @@ const track = () => {
 	if (frame !== undefined) cancelAnimationFrame(frame);
 	frame = undefined;
 
-	// Rendered positions are read before the styles are updated, so they don't trigger extra style recalculations
-	const updates: Array<{ front: Entry; behind: Entry[]; progress: number; settled: boolean }> = [];
 	const slidOut: Entry[] = [];
+	let moving = false;
 
 	forEachGroup((start, end) => {
 		const front = stack[end];
-		const behind = stack.slice(start, end);
 
 		// Modals behind the closed modal were closed too
-		if (!behind.length) {
+		if (start === end) {
 			if (front.leaving) slidOut.push(front);
 			return;
 		}
 
 		front.idleFrames = isMoving(front) ? Math.min(front.idleFrames + 1, 0) : front.idleFrames + 1;
 
-		updates.push({
-			front,
-			behind,
-			progress: 1 - getOpenFraction(front),
-			// Transitions are enabled after the final position was rendered for a frame,
-			// so the last frame of the front modal transition doesn't start a transition of the modals behind it
-			settled: front.idleFrames > 1,
-		});
-	});
+		// Transitions are enabled after the final position was rendered for a frame,
+		// so the last frame of the front modal transition doesn't start a transition of the modals behind it
+		const settled = front.idleFrames > 1;
+		const progress = 1 - getOpenFraction(front);
 
-	updates.forEach(({ front, behind, progress, settled }) => {
-		behind.forEach(({ el }) => {
+		for (let index = start; index < end; index++) {
+			const { el } = stack[index];
+
 			if (progress) el.style.setProperty(PROGRESS_PROPERTY, String(progress));
 			else el.style.removeProperty(PROGRESS_PROPERTY);
 
 			if (settled) el.removeAttribute(TRACKING_ATTRIBUTE);
 			else el.setAttribute(TRACKING_ATTRIBUTE, "");
-		});
+		}
 
-		if (settled && front.leaving) slidOut.push(front);
+		if (!settled) moving = true;
+		else if (front.leaving) slidOut.push(front);
 	});
 
 	// Modals behind the closed modal are at the position they have without it,
@@ -241,46 +255,13 @@ const track = () => {
 		return;
 	}
 
-	if (updates.some(({ settled }) => !settled)) frame = requestAnimationFrame(track);
+	if (moving) frame = requestAnimationFrame(track);
 };
 
 /** Starts tracking the front modal after its state has changed, until it stops moving */
-const startTracking = (entry: Entry) => {
-	entry.idleFrames = -PENDING_FRAMES;
+const startTracking = (entry: Entry, idleFrames = -PENDING_FRAMES) => {
+	entry.idleFrames = idleFrames;
 	track();
-};
-
-/**
- * Modals stacked behind another modal get the size of the modal in front of them,
- * so their own size is only measured while they're in front of the stack
- */
-const measure = (located: NonNullable<ReturnType<typeof locate>>) => {
-	const { index, entry, start, end } = located;
-	if (end !== index || entry.leaving) return false;
-
-	const size = { width: entry.el.offsetWidth, height: entry.el.offsetHeight };
-	if (size.width === entry.size.width && size.height === entry.size.height) return false;
-
-	entry.size = size;
-	// Size of a modal that is not stacked with other modals doesn't affect any other modal
-	return start !== end;
-};
-
-const getObserver = () => {
-	if (observer || typeof ResizeObserver === "undefined") return observer;
-
-	observer = new ResizeObserver((records) => {
-		let changed = false;
-
-		records.forEach((record) => {
-			const located = locate((entry) => entry.el === record.target);
-			if (located && measure(located)) changed = true;
-		});
-
-		if (changed) applyStackStyles();
-	});
-
-	return observer;
 };
 
 /** Modals behind the dragged modal follow the finger */
@@ -288,8 +269,7 @@ export const setModalStackDragging = (id: string, dragging: boolean) => {
 	const located = locateOpen(id);
 	if (!located || located.start === located.index) return;
 
-	located.entry.dragging = dragging;
-	startTracking(located.entry);
+	startTracking(located.entry, dragging ? -Infinity : -PENDING_FRAMES);
 };
 
 /**
@@ -299,7 +279,6 @@ export const setModalStackDragging = (id: string, dragging: boolean) => {
 const sync = (id: string, data: Pick<Entry, "position" | "container" | "el">) => {
 	const { el } = data;
 	const entry = locateOpen(id)?.entry;
-	const observer = getObserver();
 
 	if (entry?.el === el && isSamePlacement(data, entry)) return;
 
@@ -318,15 +297,13 @@ const sync = (id: string, data: Pick<Entry, "position" | "container" | "el">) =>
 			...data,
 			size: { width: 0, height: 0 },
 			leaving: false,
-			dragging: false,
 			idleFrames: 0,
 		});
 		observer?.observe(el);
 	}
 
-	const located = locateOpen(id)!;
-	measure(located);
 	update();
+	const located = locateOpen(id)!;
 
 	// Modals behind it start following it from its closed position, before its transition starts
 	if (located.start !== located.index) startTracking(located.entry);
@@ -341,7 +318,6 @@ const unregister = (id: string) => {
 	// Front modal stays in the stack while it slides out, so the modals behind it follow it
 	if (index === end && start !== end) {
 		entry.leaving = true;
-		entry.dragging = false;
 		startTracking(entry);
 		return;
 	}

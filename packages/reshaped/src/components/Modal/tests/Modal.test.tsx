@@ -174,6 +174,10 @@ const openStackDemo = async (props: React.ComponentProps<typeof StackDemo> = {})
 	const nested = page.getByRole("dialog", { name: "Nested" });
 	await expect.element(nested).toBeInTheDocument();
 	await waitForAnimations(nested.element());
+	// Modal behind follows the nested modal until the frame after its animation ends
+	await expect
+		.poll(() => parent.element().hasAttribute("data-rs-modal-stack-tracking"))
+		.toBe(false);
 
 	return { parent, nested };
 };
