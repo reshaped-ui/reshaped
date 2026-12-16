@@ -391,7 +391,11 @@
 	--rs-modal-stack-index: calc(var(--rs-modal-stack-depth) - var(--rs-modal-stack-progress));
 	--rs-modal-stack-scale: calc(1 - var(--rs-modal-stack-index) * 0.05);
 
-	/* Only 2 modals peek out from behind the modal in front of the stack, the rest are covered by them */
+	/**
+	 * Only the modal right behind the modal in front of the stack peeks out,
+	 * the next one fades out while it moves further back
+	 */
+	--rs-modal-stack-opacity: clamp(0, 2 - var(--rs-modal-stack-index), 1);
 	--rs-modal-stack-lift: calc(var(--rs-modal-stack-gap) * min(var(--rs-modal-stack-depth), 2));
 	--rs-modal-stack-prev-lift: calc(
 		var(--rs-modal-stack-gap) * min(var(--rs-modal-stack-depth) - 1, 2)
@@ -406,6 +410,7 @@
 }
 
 .--active.--stacked {
+	opacity: var(--rs-modal-stack-opacity);
 	overflow: hidden;
 }
 

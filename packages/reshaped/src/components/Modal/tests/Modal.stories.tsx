@@ -238,7 +238,7 @@ const StackDemo: React.FC<{
 					<Placeholder h={level % 2 ? 80 : 240} />
 					<View gap={2} direction="row">
 						{!isLast && <StackDemo position={position} level={level + 1} sizes={sizes} />}
-						{level === 1 && <Demo position={position === "center" ? "bottom" : "center"} />}
+						<Demo position={position === "center" ? "bottom" : "center"} />
 					</View>
 				</View>
 			</Modal>

@@ -592,6 +592,22 @@ describe("Components/Modal", () => {
 			).toBe("");
 		});
 
+		test("nested modal with a different position opens over the modal behind it with its own overlay", async () => {
+			const { parent, nested } = await openStackDemo({
+				nestedPosition: "center",
+				onClose: vi.fn(),
+				onNestedClose: vi.fn(),
+			});
+			const getBackdrop = (el: Element) =>
+				el.closest('[role="presentation"]')!.previousElementSibling as HTMLElement;
+
+			await expect.element(parent).toBeVisible();
+			await expect.element(getBackdrop(nested.element())).toBeVisible();
+			expect(
+				(parent.element() as HTMLElement).style.getPropertyValue("--rs-modal-stack-depth")
+			).toBe("");
+		});
+
 		test("swiping a nested modal with a different position doesn't drag the modal behind it", async () => {
 			const { parent, nested } = await openStackDemo({
 				nestedPosition: "center",
