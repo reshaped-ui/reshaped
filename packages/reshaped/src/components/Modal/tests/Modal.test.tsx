@@ -608,6 +608,51 @@ describe("Components/Modal", () => {
 			).toBe("");
 		});
 
+		test("overlay of a modal opened from the stack fades out when it closes", async () => {
+			const Demo = () => {
+				const nestedToggle = useToggle();
+				const centerToggle = useToggle(true);
+
+				return (
+					<Modal active position="bottom" ariaLabel="Parent">
+						<Button onClick={nestedToggle.activate}>Open nested dialog</Button>
+						<Modal active={nestedToggle.active} position="bottom" ariaLabel="Nested">
+							<Button onClick={centerToggle.activate}>Open center dialog</Button>
+							<Modal
+								active={nestedToggle.active && centerToggle.active}
+								onClose={centerToggle.deactivate}
+								ariaLabel="Center"
+							>
+								Center content
+							</Modal>
+						</Modal>
+					</Modal>
+				);
+			};
+
+			await render(<Demo />);
+			await userEvent.click(page.getByRole("button", { name: "Open nested dialog" }));
+
+			const center = page.getByRole("dialog", { name: "Center" });
+			await expect.element(center).toBeInTheDocument();
+			await waitForAnimations(center.element());
+
+			const backdrop = center.element().closest('[role="presentation"]')!.previousElementSibling!;
+			await userEvent.keyboard("{Escape}");
+
+			// The nested bottom modal slides in without fading its overlay, which doesn't apply to the overlays opened from it
+			await expect
+				.poll(
+					() => {
+						const opacity = Number(getComputedStyle(backdrop).opacity);
+						return opacity > 0 && opacity < 1;
+					},
+					{ interval: 10 }
+				)
+				.toBe(true);
+			await expect.element(center).not.toBeInTheDocument();
+		});
+
 		test("swiping a nested modal with a different position doesn't drag the modal behind it", async () => {
 			const { parent, nested } = await openStackDemo({
 				nestedPosition: "center",

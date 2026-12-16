@@ -1,3 +1,23 @@
+/**
+ * Overlay transition is customized by the components rendering their content in the overlay.
+ * Overlays opened from another overlay are rendered inside it, so these properties are not inherited
+ * to keep the transition of one overlay from applying to the overlays opened from it
+ */
+@property --rs-overlay-duration {
+	syntax: "*";
+	inherits: false;
+}
+
+@property --rs-overlay-easing-open {
+	syntax: "*";
+	inherits: false;
+}
+
+@property --rs-overlay-easing-close {
+	syntax: "*";
+	inherits: false;
+}
+
 .root {
 	/* Add an offset in case overlay is rendered inside a scrolled container */
 	--rs-overlay-offset-y: 0px;
