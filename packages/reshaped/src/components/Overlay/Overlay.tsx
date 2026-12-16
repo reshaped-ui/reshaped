@@ -252,8 +252,9 @@ const Overlay: React.FC<T.Props> = (props) => {
 				// Applied directly to the backdrop element to keep the style recalculation scoped to it
 				backdropRef.current?.style.setProperty("--rs-overlay-backdrop-opacity", `${value}`);
 			},
+			isDismissible,
 		}),
-		[transparent]
+		[transparent, isDismissible]
 	);
 
 	if (!rendered || !mounted) return null;

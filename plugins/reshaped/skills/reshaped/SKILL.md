@@ -141,7 +141,7 @@ Upgrading from v3? Use the `reshaped-v3-v4` skill instead of this one.
   </Tooltip>
   ```
 
-- `Modal` is controlled: pass `active` and `onClose`. Keep it mounted and toggle `active` instead of rendering it conditionally, otherwise its close animation doesn't run. `useToggle()` returns `{ active, activate, deactivate, toggle }` for this. Use `Modal.Title` and `Modal.Subtitle` so the dialog is labelled for screen readers.
+- `Modal` is controlled: pass `active` and `onClose`. Keep it mounted and toggle `active` instead of rendering it conditionally, otherwise its close animation doesn't run. `useToggle()` returns `{ active, activate, deactivate, toggle }` for this. Use `Modal.Title` and `Modal.Subtitle` so the dialog is labelled for screen readers. A `bottom`, `start` or `end` `Modal` opened from another `Modal` with the same `position` stacks on top of it and they close one by one, so render nested steps as separate modals instead of swapping the content of one.
 - `Popover`, `DropdownMenu` and `Tooltip` manage their own state. Passing `active` makes them controlled – they then only open and close when you update it in `onOpen` / `onClose`. To keep one from opening, pass `disabled` instead of `active={false}`.
 - `Tooltip` describes its trigger only while it's shown and doesn't open on touch, so it doesn't replace an `aria-label` and shouldn't hold information that isn't available elsewhere. With an empty `text` it renders just the trigger, so conditional tooltips don't need branching.
 - Pressing a `DropdownMenu.Item` closes the menu. `ContextMenu` has no trigger: everything rendered inside it except `ContextMenu.Content` is the right-click area.

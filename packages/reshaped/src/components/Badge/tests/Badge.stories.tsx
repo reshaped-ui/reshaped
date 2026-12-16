@@ -1,6 +1,6 @@
 import { StoryObj } from "@storybook/react-vite";
 import React from "react";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import Avatar from "@/components/Avatar";
 import Badge from "@/components/Badge";
@@ -389,7 +389,7 @@ export const truncation: StoryObj = {
 			expect(badge.getBoundingClientRect().width).toBeLessThanOrEqual(200);
 
 			// Badge text is rendered on a single line and gets clipped
-			const text = badge.querySelector("div")!;
+			const text = within(badge).getByText(/Badge with a very long text/);
 
 			expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
 			expect(getComputedStyle(text).textOverflow).toBe("ellipsis");

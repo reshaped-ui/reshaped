@@ -206,6 +206,74 @@ export const flags: StoryObj<{
 	},
 };
 
+const stackSizes = ["400px", "320px", "480px", "360px"];
+
+const StackDemo: React.FC<{
+	position: ModalProps["position"];
+	level?: number;
+	sizes?: string[];
+}> = (props) => {
+	const { position, level = 1, sizes } = props;
+	const { active, activate, deactivate } = useToggle();
+	const size = sizes?.[level - 1];
+	const isLast = level === stackSizes.length;
+
+	return (
+		<>
+			<Button onClick={activate}>{level === 1 ? "Open dialog" : "Open nested dialog"}</Button>
+			<Modal
+				active={active}
+				onClose={deactivate}
+				position={position}
+				size={size}
+				ariaLabel={`Dialog ${level}`}
+			>
+				<View gap={3}>
+					<Dismissible onClose={deactivate} closeAriaLabel="Close modal">
+						<Modal.Title>Dialog {level}</Modal.Title>
+						<Modal.Subtitle>
+							{level % 2 ? "Shorter dialog" : "Taller dialog with more content"}
+						</Modal.Subtitle>
+					</Dismissible>
+					<Placeholder h={level % 2 ? 80 : 240} />
+					<View gap={2} direction="row">
+						{!isLast && <StackDemo position={position} level={level + 1} sizes={sizes} />}
+						<Demo position={position === "center" ? "bottom" : "center"} />
+					</View>
+				</View>
+			</Modal>
+		</>
+	);
+};
+
+export const stacking = {
+	name: "stacking",
+	render: () => (
+		<Example>
+			<Example.Item
+				title={[
+					"position: bottom, modals with different height",
+					"modals with a different position don't stack",
+				]}
+			>
+				<StackDemo position="bottom" />
+			</Example.Item>
+			<Example.Item title="position: start, modals with different width">
+				<StackDemo position="start" sizes={stackSizes} />
+			</Example.Item>
+			<Example.Item title="position: end, modals with different width">
+				<StackDemo position="end" sizes={stackSizes} />
+			</Example.Item>
+			<Example.Item title={["responsive position", "[s] bottom", "[m] end"]}>
+				<StackDemo position={{ s: "bottom", m: "end" }} sizes={stackSizes} />
+			</Example.Item>
+			<Example.Item title="position: center, doesn't stack">
+				<StackDemo position="center" />
+			</Example.Item>
+		</Example>
+	),
+};
+
 export const containerRef = {
 	name: "containerRef",
 	render: () => {

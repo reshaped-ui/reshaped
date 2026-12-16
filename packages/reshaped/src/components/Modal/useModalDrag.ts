@@ -100,7 +100,7 @@ const undampOvershoot = (offset: number) => -(offset ** 2);
  * Resolved from the transform so a gesture can pick up an animation that is still in flight,
  * the dragging class disables transitions and would otherwise snap the modal to the animation target
  */
-const getRenderedOffset = (
+export const getRenderedOffset = (
 	style: CSSStyleDeclaration,
 	args: { axis: "x" | "y"; closingSign: number }
 ) => {
@@ -112,9 +112,22 @@ const getRenderedOffset = (
 };
 
 /**
+ * Axis the modal is dragged on and the direction it closes in on that axis.
+ * Drawers attached to the left side close towards the negative coordinates,
+ * full-screen modals close towards the end side
+ */
+export const getDragAxis = (position: T.Position, rtl: boolean) => {
+	const leftSide = rtl ? position === "end" || position === "full-screen" : position === "start";
+	return {
+		axis: position === "bottom" ? ("y" as const) : ("x" as const),
+		closingSign: leftSide ? -1 : 1,
+	};
+};
+
+/**
  * Distance in px the modal travels to its closed position, including its offset from the container edge
  */
-const getClosingSize = (
+export const getClosingSize = (
 	el: HTMLElement,
 	style: CSSStyleDeclaration,
 	args: { axis: "x" | "y"; closingSign: number }
@@ -178,6 +191,8 @@ const useModalDrag = (args: {
 	transparentOverlay?: boolean;
 	containerRef?: T.Props["containerRef"];
 	onClose?: T.Props["onClose"];
+	/** Called when the swipe gesture starts and when the modal is released */
+	onDraggingChange?: (dragging: boolean) => void;
 }) => {
 	const {
 		position,
@@ -190,17 +205,14 @@ const useModalDrag = (args: {
 		containerRef,
 	} = args;
 	const onCloseRef = useHandlerRef(args.onClose);
+	const onDraggingChangeRef = useHandlerRef(args.onDraggingChange);
 	const [dragging, setDragging] = useState(false);
 	const stateRef = useRef<State>(getInitialState());
 	const activeRef = useRef(active);
 	const keepOpenTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 	activeRef.current = active;
 	const [rtl] = useRTL();
-	const axis: "x" | "y" = position === "bottom" ? "y" : "x";
-	// Drawers attached to the left side close towards the negative coordinates,
-	// full-screen modals close towards the end side
-	const leftSide = rtl ? position === "end" || position === "full-screen" : position === "start";
-	const closingSign = leftSide ? -1 : 1;
+	const { axis, closingSign } = getDragAxis(position, rtl);
 
 	const render = useCallback(() => {
 		const rootEl = rootRef.current;
@@ -267,6 +279,9 @@ const useModalDrag = (args: {
 
 	const handleTouchStart = (e: React.TouchEvent) => {
 		if (disabled || position === "center") return;
+		// Touch events of the overlays opened from this modal bubble through their portals,
+		// so only the overlay on top handles them
+		if (!overlayRef.current?.isDismissible()) return;
 		// Modal released towards its closed position is already closing, so it can't be caught again
 		if (!active) return;
 		// Prevent swipe to close from happening when user is working with text selection
@@ -364,6 +379,7 @@ const useModalDrag = (args: {
 				if (Math.max(travel, oppositeTravel) < DIRECTION_THRESHOLD) return;
 
 				state.intent = travel > oppositeTravel ? "swipe" : "scroll";
+				if (state.intent === "swipe") onDraggingChangeRef.current?.(true);
 			}
 
 			if (state.intent === "scroll") return;
@@ -415,6 +431,8 @@ const useModalDrag = (args: {
 
 			if (containerRef?.current) enableScroll();
 			if (state.returning) setScrollLock(false);
+			// Applied before the modal returns to its open position, so the stacked modals behind it animate too
+			onDraggingChangeRef.current?.(false);
 			setDragging(false);
 
 			if (!state.closing) return;
@@ -449,6 +467,7 @@ const useModalDrag = (args: {
 		containerRef,
 		rootRef,
 		onCloseRef,
+		onDraggingChangeRef,
 		render,
 		reset,
 		setScrollLock,

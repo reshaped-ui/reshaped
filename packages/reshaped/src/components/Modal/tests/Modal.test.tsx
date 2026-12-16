@@ -61,6 +61,20 @@ const getDragOffset = (el: Element) => {
 	return parseFloat((el as HTMLElement).style.getPropertyValue("--rs-modal-drag"));
 };
 
+const getStackProperty = (el: Element, name: "depth" | "progress") => {
+	return (el as HTMLElement).style.getPropertyValue(`--rs-modal-stack-${name}`);
+};
+
+/** Point near the top of the modal where the swipe gesture starts */
+const getSwipeOrigin = (el: Element) => {
+	const rect = el.getBoundingClientRect();
+	return { x: rect.left + 100, y: rect.top + 20 };
+};
+
+const getBackdrop = (el: Element) => {
+	return el.closest('[role="presentation"]')!.previousElementSibling!;
+};
+
 const SwipeDemo = (props: {
 	position?: "bottom" | "end" | "full-screen";
 	onClose: (args: { reason: string }) => void;
@@ -90,6 +104,10 @@ const SwipeDemo = (props: {
 	);
 };
 
+const waitForAnimations = (el: Element) => {
+	return Promise.all(el.getAnimations().map((animation) => animation.finished));
+};
+
 /** Opens the modal and waits for its open animation, so the gesture starts from its open position */
 const openSwipeDemo = async (props: React.ComponentProps<typeof SwipeDemo>) => {
 	await render(<SwipeDemo {...props} />);
@@ -97,17 +115,71 @@ const openSwipeDemo = async (props: React.ComponentProps<typeof SwipeDemo>) => {
 
 	const dialog = page.getByRole("dialog");
 	await expect.element(dialog).toBeInTheDocument();
-	await Promise.all(
-		dialog
-			.element()
-			.getAnimations()
-			.map((animation) => animation.finished)
-	);
+	await waitForAnimations(dialog.element());
 
 	const el = dialog.element();
-	const rect = el.getBoundingClientRect();
 
-	return { dialog, el, from: { x: rect.left + 100, y: rect.top + 20 } };
+	return { dialog, el, from: getSwipeOrigin(el) };
+};
+
+const StackDemo = (props: {
+	position?: "bottom" | "center";
+	nestedPosition?: "bottom" | "center";
+	onClose?: (args: { reason: string }) => void;
+	onNestedClose?: (args: { reason: string }) => void;
+	sizes?: [string, string];
+}) => {
+	const { position = "bottom", nestedPosition = position, sizes } = props;
+	const parentToggle = useToggle();
+	const nestedToggle = useToggle();
+
+	return (
+		<>
+			<Button onClick={parentToggle.activate}>Open dialog</Button>
+			<Modal
+				active={parentToggle.active}
+				position={position}
+				size={sizes?.[0]}
+				ariaLabel="Parent"
+				onClose={(args) => {
+					props.onClose?.(args);
+					parentToggle.deactivate();
+				}}
+			>
+				<Button onClick={nestedToggle.activate}>Open nested dialog</Button>
+				<Modal
+					active={nestedToggle.active}
+					position={nestedPosition}
+					size={sizes?.[1]}
+					ariaLabel="Nested"
+					onClose={(args) => {
+						props.onNestedClose?.(args);
+						nestedToggle.deactivate();
+					}}
+				>
+					Nested content
+				</Modal>
+			</Modal>
+		</>
+	);
+};
+
+/** Opens the parent and the nested modal and waits for their open animations */
+const openStackDemo = async (props: React.ComponentProps<typeof StackDemo> = {}) => {
+	await render(<StackDemo {...props} />);
+	await userEvent.click(page.getByRole("button", { name: "Open dialog" }));
+	await userEvent.click(page.getByRole("button", { name: "Open nested dialog" }));
+
+	const parent = page.getByRole("dialog", { name: "Parent" });
+	const nested = page.getByRole("dialog", { name: "Nested" });
+	await expect.element(nested).toBeInTheDocument();
+	await waitForAnimations(nested.element());
+	// Modal behind follows the nested modal until the frame after its animation ends
+	await expect
+		.poll(() => parent.element().hasAttribute("data-rs-modal-stack-tracking"))
+		.toBe(false);
+
+	return { parent, nested };
 };
 
 describe("Components/Modal", () => {
@@ -389,6 +461,193 @@ describe("Components/Modal", () => {
 			await swipe(el, { from, by: { y: 60 }, release: "touchmove" });
 
 			expect(getDragOffset(el)).toBe(0);
+		});
+	});
+	describe("stacking", () => {
+		test("swiping the nested modal closes only the nested modal", async () => {
+			const handleClose = vi.fn();
+			const handleNestedClose = vi.fn();
+			const { parent, nested } = await openStackDemo({
+				onClose: handleClose,
+				onNestedClose: handleNestedClose,
+			});
+			const nestedEl = nested.element();
+			const parentEl = parent.element();
+			const rect = nestedEl.getBoundingClientRect();
+			const from = getSwipeOrigin(nestedEl);
+
+			await swipe(nestedEl, { from, by: { y: rect.height * 0.4 }, release: "touchmove" });
+
+			// Only the modal on top is dragged and the modal behind it follows the gesture
+			expect(getDragOffset(nestedEl)).toBeGreaterThan(0);
+			expect(getDragOffset(parentEl)).toBe(0);
+			await expect.poll(() => Number(getStackProperty(parentEl, "progress"))).toBeGreaterThan(0);
+
+			const to = { x: from.x, y: from.y + rect.height };
+			fireTouchEvent(document, "touchmove", to);
+			await new Promise((resolve) => setTimeout(resolve, 150));
+			fireTouchEvent(document, "touchend", to);
+
+			expect(handleNestedClose).toHaveBeenCalledWith({ reason: "drag" });
+			expect(handleClose).not.toHaveBeenCalled();
+			await expect.element(nested).not.toBeInTheDocument();
+			await expect.element(parent).toBeInTheDocument();
+			await expect.poll(() => getStackProperty(parentEl, "progress")).toBe("");
+
+			// Modal behind it can be swiped away next
+			await waitForAnimations(parentEl);
+			await swipe(parentEl, {
+				from: getSwipeOrigin(parentEl),
+				by: { y: parentEl.getBoundingClientRect().height },
+			});
+
+			expect(handleClose).toHaveBeenCalledWith({ reason: "drag" });
+			await expect.element(parent).not.toBeInTheDocument();
+		});
+
+		test("returns the modal behind the nested modal released before half of its size", async () => {
+			const { parent, nested } = await openStackDemo();
+			const nestedEl = nested.element();
+			const parentEl = parent.element();
+
+			await swipe(nestedEl, {
+				from: getSwipeOrigin(nestedEl),
+				by: { y: nestedEl.getBoundingClientRect().height * 0.2 },
+			});
+
+			await expect.element(nested).toBeInTheDocument();
+			await expect.poll(() => getStackProperty(parentEl, "progress")).toBe("");
+		});
+
+		test("modal behind a larger modal moves only together with its edge", async () => {
+			const { parent, nested } = await openStackDemo({ sizes: ["200px", "400px"] });
+			const nestedEl = nested.element();
+			const parentEl = parent.element();
+			const getGap = () => {
+				return Math.round(
+					nestedEl.getBoundingClientRect().top - parentEl.getBoundingClientRect().top
+				);
+			};
+			const gap = getGap();
+			const from = getSwipeOrigin(nestedEl);
+
+			// Modal behind peeks out from behind the top side of the modal in front of it
+			expect(gap).toBeGreaterThan(0);
+
+			// Modal behind is pushed by the dragged modal, so it keeps peeking out from behind it
+			await swipe(nestedEl, { from, by: { y: 50 }, release: "touchmove" });
+			await expect.poll(getGap).toBe(gap);
+
+			// Modal behind stops at its own position once the dragged modal moves past it
+			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 260 });
+			await expect
+				.poll(() => Math.round(parentEl.getBoundingClientRect().top))
+				.toBe(window.innerHeight - 200);
+			expect(getGap()).toBeGreaterThan(gap);
+		});
+
+		test("Escape closes the stacked modals one by one", async () => {
+			const handleClose = vi.fn();
+			const handleNestedClose = vi.fn();
+			const { parent, nested } = await openStackDemo({
+				onClose: handleClose,
+				onNestedClose: handleNestedClose,
+			});
+
+			await userEvent.keyboard("{Escape}");
+
+			expect(handleNestedClose).toHaveBeenCalledWith({ reason: "escape-key" });
+			expect(handleClose).not.toHaveBeenCalled();
+			await expect.element(nested).not.toBeInTheDocument();
+			await expect.element(parent).toBeInTheDocument();
+
+			await userEvent.keyboard("{Escape}");
+
+			expect(handleClose).toHaveBeenCalledWith({ reason: "escape-key" });
+			await expect.element(parent).not.toBeInTheDocument();
+		});
+
+		test("stacks the modal behind the nested modal until it closes", async () => {
+			const { parent } = await openStackDemo();
+			const getDepth = () => getStackProperty(parent.element(), "depth");
+
+			expect(getDepth()).toBe("1");
+
+			await userEvent.keyboard("{Escape}");
+			await expect.poll(getDepth).toBe("");
+		});
+
+		test("doesn't stack center modals", async () => {
+			const { parent } = await openStackDemo({ position: "center" });
+
+			expect(getStackProperty(parent.element(), "depth")).toBe("");
+		});
+
+		test("nested modal with a different position opens over the modal behind it with its own overlay", async () => {
+			const { parent, nested } = await openStackDemo({ nestedPosition: "center" });
+
+			await expect.element(parent).toBeVisible();
+			await expect.element(getBackdrop(nested.element()) as HTMLElement).toBeVisible();
+			expect(getStackProperty(parent.element(), "depth")).toBe("");
+		});
+
+		test("overlay of a modal opened from the stack fades out when it closes", async () => {
+			const Demo = () => {
+				const nestedToggle = useToggle();
+				const centerToggle = useToggle(true);
+
+				return (
+					<Modal active position="bottom" ariaLabel="Parent">
+						<Button onClick={nestedToggle.activate}>Open nested dialog</Button>
+						<Modal active={nestedToggle.active} position="bottom" ariaLabel="Nested">
+							<Button onClick={centerToggle.activate}>Open center dialog</Button>
+							<Modal
+								active={nestedToggle.active && centerToggle.active}
+								onClose={centerToggle.deactivate}
+								ariaLabel="Center"
+							>
+								Center content
+							</Modal>
+						</Modal>
+					</Modal>
+				);
+			};
+
+			await render(<Demo />);
+			await userEvent.click(page.getByRole("button", { name: "Open nested dialog" }));
+
+			const center = page.getByRole("dialog", { name: "Center" });
+			await expect.element(center).toBeInTheDocument();
+			await waitForAnimations(center.element());
+
+			const backdrop = getBackdrop(center.element());
+			await userEvent.keyboard("{Escape}");
+
+			// The nested bottom modal slides in without fading its overlay, which doesn't apply to the overlays opened from it
+			await expect
+				.poll(
+					() => {
+						const opacity = Number(getComputedStyle(backdrop).opacity);
+						return opacity > 0 && opacity < 1;
+					},
+					{ interval: 10 }
+				)
+				.toBe(true);
+			await expect.element(center).not.toBeInTheDocument();
+		});
+
+		test("swiping a nested modal with a different position doesn't drag the modal behind it", async () => {
+			const { parent, nested } = await openStackDemo({ nestedPosition: "center" });
+			const nestedEl = nested.element();
+			const rect = nestedEl.getBoundingClientRect();
+
+			await swipe(nestedEl, {
+				from: { x: rect.left + 20, y: rect.top + 10 },
+				by: { y: 60 },
+				release: "touchmove",
+			});
+
+			expect(getDragOffset(parent.element())).toBe(0);
 		});
 	});
 });

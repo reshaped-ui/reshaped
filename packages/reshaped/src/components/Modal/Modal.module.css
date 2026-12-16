@@ -37,8 +37,14 @@
 	--rs-modal-floating-shadow: var(--rs-shadow-overlay);
 	--rs-modal-full-screen-shadow: var(--rs-shadow-overlay);
 
+	/* Distance between the stacked modals peeking out from behind the modal in front of them */
+	--rs-modal-stack-gap: var(--rs-unit-x3);
+
+	/* Part of the modal in front of the stack that is still outside of the screen, set in useModalStack.ts */
+	--rs-modal-stack-progress: 0;
+
 	transition: var(--rs-duration-fast) var(--rs-easing-accelerate);
-	transition-property: transform, opacity;
+	transition-property: transform, opacity, width;
 	background: var(--rs-color-background-elevation-overlay);
 	color: var(--rs-color-foreground-neutral);
 	border: 0 solid var(--rs-color-border-neutral-faded);
@@ -140,6 +146,7 @@
 		inset: 0;
 		inset-block-start: initial;
 		transform: translate(0, 100%);
+		transform-origin: top center;
 		position: absolute;
 
 		/* Sides attached to the screen edges don't need a border */
@@ -152,6 +159,39 @@
 		&.--active,
 		[dir="rtl"] &.--active {
 			transform: translate(0, var(--rs-modal-drag));
+		}
+
+		/**
+		 * Moves to the top side of the modal in front of it instead of changing its height,
+		 * its bottom part stays outside of the screen or behind the modal in front of it.
+		 * Offsets are resolved from its own top position
+		 */
+		&.--active.--stacked,
+		[dir="rtl"] &.--active.--stacked {
+			--rs-modal-stack-from: calc(
+				var(--rs-modal-stack-own-height) - var(--rs-modal-stack-next-height) -
+					var(--rs-modal-stack-prev-lift)
+			);
+			--rs-modal-stack-to: calc(
+				var(--rs-modal-stack-own-height) - var(--rs-modal-stack-height) - var(--rs-modal-stack-lift)
+			);
+
+			/* Top side of the front modal, minus the space the modal peeks out from behind it */
+			--rs-modal-stack-edge: calc(
+				var(--rs-modal-stack-own-height) - var(--rs-modal-stack-height) *
+					var(--rs-modal-stack-open) - var(--rs-modal-stack-lift)
+			);
+
+			transform: translate(
+					0,
+					min(
+						var(--rs-modal-stack-from) +
+							max(0px, var(--rs-modal-stack-to) - var(--rs-modal-stack-from)) *
+							var(--rs-modal-stack-open),
+						var(--rs-modal-stack-edge)
+					)
+				)
+				scale(var(--rs-modal-stack-scale));
 		}
 	}
 
@@ -171,6 +211,7 @@
 		inset-block: var(--rs-modal-inset-top) var(--rs-modal-inset-bottom);
 		inset-inline: var(--rs-modal-inset-start) auto;
 		transform: translate(calc(-100% - var(--rs-modal-inset-start)), 0);
+		transform-origin: right center;
 		position: absolute;
 		border-width: 1px;
 		border-radius: var(--rs-radius-large);
@@ -180,12 +221,39 @@
 
 		[dir="rtl"] & {
 			transform: translate(calc(100% + var(--rs-modal-inset-start)), 0);
+			transform-origin: left center;
 		}
 
 		/* Drag offset is resolved with the screen side the drawer is attached to */
 		&.--active,
 		[dir="rtl"] &.--active {
 			transform: translate(var(--rs-modal-drag), 0);
+		}
+
+		/**
+		 * Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge.
+		 * Width includes the space it peeks out, so it's resolved from its own position
+		 */
+		&.--active.--stacked,
+		[dir="rtl"] &.--active.--stacked {
+			--rs-modal-stack-from: calc(
+				var(--rs-modal-stack-next-width) + var(--rs-modal-stack-prev-lift)
+			);
+			--rs-modal-stack-to: calc(var(--rs-modal-stack-width) + var(--rs-modal-stack-lift));
+
+			/* Far side of the front modal, plus the space the modal peeks out from behind it */
+			--rs-modal-stack-edge: calc(
+				(var(--rs-modal-stack-width) + var(--rs-modal-inset-start)) * var(--rs-modal-stack-open) -
+					var(--rs-modal-inset-start) + var(--rs-modal-stack-lift)
+			);
+
+			width: max(
+				var(--rs-modal-stack-from) -
+					max(0px, var(--rs-modal-stack-from) - var(--rs-modal-stack-to)) *
+					var(--rs-modal-stack-open),
+				var(--rs-modal-stack-edge)
+			);
+			transform: scale(var(--rs-modal-stack-scale));
 		}
 	}
 
@@ -205,6 +273,7 @@
 		inset-block: var(--rs-modal-inset-top) var(--rs-modal-inset-bottom);
 		inset-inline: auto var(--rs-modal-inset-end);
 		transform: translate(calc(100% + var(--rs-modal-inset-end)), 0);
+		transform-origin: left center;
 		position: absolute;
 		border-width: 1px;
 		border-radius: var(--rs-radius-large);
@@ -214,12 +283,39 @@
 
 		[dir="rtl"] & {
 			transform: translate(calc(-100% - var(--rs-modal-inset-end)), 0);
+			transform-origin: right center;
 		}
 
 		/* Drag offset is resolved with the screen side the drawer is attached to */
 		&.--active,
 		[dir="rtl"] &.--active {
 			transform: translate(var(--rs-modal-drag), 0);
+		}
+
+		/**
+		 * Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge.
+		 * Width includes the space it peeks out, so it's resolved from its own position
+		 */
+		&.--active.--stacked,
+		[dir="rtl"] &.--active.--stacked {
+			--rs-modal-stack-from: calc(
+				var(--rs-modal-stack-next-width) + var(--rs-modal-stack-prev-lift)
+			);
+			--rs-modal-stack-to: calc(var(--rs-modal-stack-width) + var(--rs-modal-stack-lift));
+
+			/* Far side of the front modal, plus the space the modal peeks out from behind it */
+			--rs-modal-stack-edge: calc(
+				(var(--rs-modal-stack-width) + var(--rs-modal-inset-end)) * var(--rs-modal-stack-open) -
+					var(--rs-modal-inset-end) + var(--rs-modal-stack-lift)
+			);
+
+			width: max(
+				var(--rs-modal-stack-from) -
+					max(0px, var(--rs-modal-stack-from) - var(--rs-modal-stack-to)) *
+					var(--rs-modal-stack-open),
+				var(--rs-modal-stack-edge)
+			);
+			transform: scale(var(--rs-modal-stack-scale));
 		}
 	}
 
@@ -270,18 +366,47 @@
 	transition-timing-function: var(--rs-easing-decelerate);
 }
 
-/* Similar to the animation of the native iOS sheets */
-.--sheet {
-	transition-duration: 500ms;
-	transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
-
-	&.--active {
-		transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
-	}
+/* Modals attached to the screen edges on touch devices animate slower, like the native sheets */
+.--sheet,
+.--sheet.--active {
+	transition-duration: var(--rs-duration-slow);
+	transition-timing-function: var(--rs-easing-standard);
 }
 
 .--dragging {
 	transition: none;
+}
+
+/**
+ * Modal stacked behind other modals opened after it with the same position, sizes are applied in useModalStack.ts.
+ * Its position follows the rendered position of the front modal with the open fraction of the front modal:
+ * it moves from the position it has without the front modal to its stacked position,
+ * and when the front modal is larger, it stays in place until the front modal pushes it with its edge
+ */
+.--stacked {
+	--rs-modal-stack-open: calc(1 - var(--rs-modal-stack-progress));
+	--rs-modal-stack-index: calc(var(--rs-modal-stack-depth) - var(--rs-modal-stack-progress));
+	--rs-modal-stack-scale: calc(1 - var(--rs-modal-stack-index) * 0.05);
+	--rs-modal-stack-lift: calc(var(--rs-modal-stack-gap) * min(var(--rs-modal-stack-depth), 2));
+	--rs-modal-stack-prev-lift: calc(
+		var(--rs-modal-stack-gap) * min(var(--rs-modal-stack-depth) - 1, 2)
+	);
+
+	pointer-events: none;
+
+	/* Follows the front modal on every frame while it's moving */
+	&[data-rs-modal-stack-tracking] {
+		transition: none;
+	}
+}
+
+/**
+ * Only the modal right behind the modal in front of the stack peeks out,
+ * the next one fades out while it moves further back
+ */
+.--active.--stacked {
+	opacity: clamp(0, 2 - var(--rs-modal-stack-index), 1);
+	overflow: hidden;
 }
 
 /**
@@ -290,9 +415,9 @@
  */
 .overlay--sheet,
 .overlay--sheet-fade {
-	--rs-overlay-duration: 500ms;
-	--rs-overlay-easing-open: cubic-bezier(0.32, 0.72, 0, 1);
-	--rs-overlay-easing-close: cubic-bezier(0.32, 0.72, 0, 1);
+	--rs-overlay-duration: var(--rs-duration-slow);
+	--rs-overlay-easing-open: var(--rs-easing-standard);
+	--rs-overlay-easing-close: var(--rs-easing-standard);
 }
 
 .overlay--sheet {
@@ -300,6 +425,16 @@
 	--rs-overlay-duration: 600ms;
 	--rs-overlay-easing-open: step-start;
 	--rs-overlay-easing-close: step-end;
+}
+
+/* Modal stacked in front of another modal only slides in over the overlay of the modal behind it */
+.overlay--nested {
+	--rs-overlay-easing-open: step-start;
+	--rs-overlay-easing-close: step-end;
+}
+
+.backdrop--nested {
+	visibility: hidden;
 }
 
 .--overflow-visible {

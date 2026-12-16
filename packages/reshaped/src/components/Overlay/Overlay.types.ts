@@ -8,6 +8,8 @@ export type CloseReason = "overlay-click" | "escape-key";
 export type Instance = {
 	/** Set the opacity of the overlay backdrop with a value from 0 to 1, ignored for transparent overlays */
 	setOpacity: (value: number) => void;
+	/** Check if the overlay is the latest opened overlay that can be dismissed */
+	isDismissible: () => boolean;
 } | null;
 
 export type Props = {
