@@ -19,7 +19,7 @@ import useResponsiveClientValue from "@/hooks/useResponsiveClientValue";
 import { responsiveClassNames, responsiveVariables } from "@/utilities/props";
 import type * as T from "./Modal.types";
 import useModalDrag from "./useModalDrag";
-import useModalStack, { setModalStackDragging, setModalStackProgress } from "./useModalStack";
+import useModalStack, { setModalStackDragging } from "./useModalStack";
 import s from "./Modal.module.css";
 
 const Context = createContext<T.Context>({
@@ -116,10 +116,6 @@ const Modal: FC<T.Props> = (props) => {
 	);
 
 	// Modals stacked behind this modal follow its swipe gesture
-	const handleDragProgress = useCallback(
-		(progress: number) => setModalStackProgress(id, progress),
-		[id]
-	);
 	const handleDraggingChange = useCallback(
 		(dragging: boolean) => setModalStackDragging(id, dragging),
 		[id]
@@ -134,7 +130,6 @@ const Modal: FC<T.Props> = (props) => {
 		transparentOverlay,
 		disabled: disableSwipeGesture,
 		onClose,
-		onProgress: handleDragProgress,
 		onDraggingChange: handleDraggingChange,
 	});
 

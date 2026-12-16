@@ -40,7 +40,7 @@
 	/* Distance between the stacked modals peeking out from behind the modal in front of them */
 	--rs-modal-stack-gap: var(--rs-unit-x3);
 
-	/* Swipe progress of the modal in front of the stack, set in useModalStack.ts */
+	/* Part of the modal in front of the stack that is still outside of the screen, set in useModalStack.ts */
 	--rs-modal-stack-progress: 0;
 
 	transition: var(--rs-duration-fast) var(--rs-easing-accelerate);
@@ -163,15 +163,32 @@
 
 		/**
 		 * Moves to the top side of the modal in front of it instead of changing its height,
-		 * its bottom part stays outside of the screen or behind the modal in front of it
+		 * its bottom part stays outside of the screen or behind the modal in front of it.
+		 * Offsets are resolved from its own top position
 		 */
 		&.--active.--stacked,
 		[dir="rtl"] &.--active.--stacked {
+			--rs-modal-stack-from: calc(
+				var(--rs-modal-stack-own-height) - var(--rs-modal-stack-next-height) -
+					var(--rs-modal-stack-prev-lift)
+			);
+			--rs-modal-stack-to: calc(
+				var(--rs-modal-stack-own-height) - var(--rs-modal-stack-height) - var(--rs-modal-stack-lift)
+			);
+
+			/* Top side of the front modal, minus the space the modal peeks out from behind it */
+			--rs-modal-stack-edge: calc(
+				var(--rs-modal-stack-own-height) - var(--rs-modal-stack-height) *
+					var(--rs-modal-stack-open) - var(--rs-modal-stack-lift)
+			);
+
 			transform: translate(
 					0,
-					calc(
-						var(--rs-modal-stack-own-height) - var(--rs-modal-stack-front-height) -
-							var(--rs-modal-stack-lift)
+					min(
+						var(--rs-modal-stack-from) +
+							max(0px, var(--rs-modal-stack-to) - var(--rs-modal-stack-from)) *
+							var(--rs-modal-stack-open),
+						var(--rs-modal-stack-edge)
 					)
 				)
 				scale(var(--rs-modal-stack-scale));
@@ -181,9 +198,6 @@
 	@value start {
 		--rs-modal-size-s: calc(var(--rs-unit-x1) * 100);
 		--rs-modal-safe: 0;
-
-		/* Stacked drawers peek out towards the end side */
-		--rs-modal-stack-side: 1;
 
 		box-shadow: var(--rs-modal-floating-shadow);
 		width: var(--rs-modal-size);
@@ -206,8 +220,6 @@
 		opacity: 1;
 
 		[dir="rtl"] & {
-			--rs-modal-stack-side: -1;
-
 			transform: translate(calc(100% + var(--rs-modal-inset-start)), 0);
 			transform-origin: left center;
 		}
@@ -218,21 +230,36 @@
 			transform: translate(var(--rs-modal-drag), 0);
 		}
 
-		/* Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge */
+		/**
+		 * Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge.
+		 * Width includes the space it peeks out, so it's resolved from its own position
+		 */
 		&.--active.--stacked,
 		[dir="rtl"] &.--active.--stacked {
-			width: var(--rs-modal-stack-front-width);
-			transform: translate(calc(var(--rs-modal-stack-lift) * var(--rs-modal-stack-side)), 0)
-				scale(var(--rs-modal-stack-scale));
+			--rs-modal-stack-from: calc(
+				var(--rs-modal-stack-next-width) + var(--rs-modal-stack-prev-lift)
+			);
+			--rs-modal-stack-to: calc(var(--rs-modal-stack-width) + var(--rs-modal-stack-lift));
+
+			/* Far side of the front modal, plus the space the modal peeks out from behind it */
+			--rs-modal-stack-edge: calc(
+				(var(--rs-modal-stack-width) + var(--rs-modal-inset-start)) * var(--rs-modal-stack-open) -
+					var(--rs-modal-inset-start) + var(--rs-modal-stack-lift)
+			);
+
+			width: max(
+				var(--rs-modal-stack-from) -
+					max(0px, var(--rs-modal-stack-from) - var(--rs-modal-stack-to)) *
+					var(--rs-modal-stack-open),
+				var(--rs-modal-stack-edge)
+			);
+			transform: scale(var(--rs-modal-stack-scale));
 		}
 	}
 
 	@value end {
 		--rs-modal-size-s: calc(var(--rs-unit-x1) * 100);
 		--rs-modal-safe: 0;
-
-		/* Stacked drawers peek out towards the start side */
-		--rs-modal-stack-side: -1;
 
 		box-shadow: var(--rs-modal-floating-shadow);
 		width: var(--rs-modal-size);
@@ -255,8 +282,6 @@
 		opacity: 1;
 
 		[dir="rtl"] & {
-			--rs-modal-stack-side: 1;
-
 			transform: translate(calc(-100% - var(--rs-modal-inset-end)), 0);
 			transform-origin: right center;
 		}
@@ -267,12 +292,30 @@
 			transform: translate(var(--rs-modal-drag), 0);
 		}
 
-		/* Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge */
+		/**
+		 * Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge.
+		 * Width includes the space it peeks out, so it's resolved from its own position
+		 */
 		&.--active.--stacked,
 		[dir="rtl"] &.--active.--stacked {
-			width: var(--rs-modal-stack-front-width);
-			transform: translate(calc(var(--rs-modal-stack-lift) * var(--rs-modal-stack-side)), 0)
-				scale(var(--rs-modal-stack-scale));
+			--rs-modal-stack-from: calc(
+				var(--rs-modal-stack-next-width) + var(--rs-modal-stack-prev-lift)
+			);
+			--rs-modal-stack-to: calc(var(--rs-modal-stack-width) + var(--rs-modal-stack-lift));
+
+			/* Far side of the front modal, plus the space the modal peeks out from behind it */
+			--rs-modal-stack-edge: calc(
+				(var(--rs-modal-stack-width) + var(--rs-modal-inset-end)) * var(--rs-modal-stack-open) -
+					var(--rs-modal-inset-end) + var(--rs-modal-stack-lift)
+			);
+
+			width: max(
+				var(--rs-modal-stack-from) -
+					max(0px, var(--rs-modal-stack-from) - var(--rs-modal-stack-to)) *
+					var(--rs-modal-stack-open),
+				var(--rs-modal-stack-edge)
+			);
+			transform: scale(var(--rs-modal-stack-scale));
 		}
 	}
 
@@ -339,29 +382,25 @@
 
 /**
  * Modal stacked behind other modals opened after it with the same position, sizes are applied in useModalStack.ts.
- * Values are interpolated with the swipe progress of the modal in front of the stack,
- * so they reach the values the modal gets after that modal is closed
+ * Its position follows the rendered position of the front modal with the open fraction of the front modal:
+ * it moves from the position it has without the front modal to its stacked position,
+ * and when the front modal is larger, it stays in place until the front modal pushes it with its edge
  */
 .--stacked {
+	--rs-modal-stack-open: calc(1 - var(--rs-modal-stack-progress));
 	--rs-modal-stack-index: calc(var(--rs-modal-stack-depth) - var(--rs-modal-stack-progress));
 	--rs-modal-stack-scale: calc(1 - var(--rs-modal-stack-index) * 0.05);
 
 	/* Only 2 modals peek out from behind the modal in front of the stack, the rest are covered by them */
-	--rs-modal-stack-lift: calc(var(--rs-modal-stack-gap) * min(var(--rs-modal-stack-index), 2));
-	--rs-modal-stack-front-width: calc(
-		var(--rs-modal-stack-width) + (var(--rs-modal-stack-next-width) - var(--rs-modal-stack-width)) *
-			var(--rs-modal-stack-progress)
-	);
-	--rs-modal-stack-front-height: calc(
-		var(--rs-modal-stack-height) +
-			(var(--rs-modal-stack-next-height) - var(--rs-modal-stack-height)) *
-			var(--rs-modal-stack-progress)
+	--rs-modal-stack-lift: calc(var(--rs-modal-stack-gap) * min(var(--rs-modal-stack-depth), 2));
+	--rs-modal-stack-prev-lift: calc(
+		var(--rs-modal-stack-gap) * min(var(--rs-modal-stack-depth) - 1, 2)
 	);
 
 	pointer-events: none;
 
-	/* Follows the finger while the modal in front of it is dragged */
-	&[data-rs-modal-stack-dragging] {
+	/* Follows the front modal on every frame while it's moving */
+	&[data-rs-modal-stack-tracking] {
 		transition: none;
 	}
 }

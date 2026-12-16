@@ -114,8 +114,9 @@ const StackDemo = (props: {
 	nestedPosition?: "bottom" | "center";
 	onClose: (args: { reason: string }) => void;
 	onNestedClose: (args: { reason: string }) => void;
+	sizes?: [string, string];
 }) => {
-	const { position = "bottom", nestedPosition = position } = props;
+	const { position = "bottom", nestedPosition = position, sizes } = props;
 	const parentToggle = useToggle();
 	const nestedToggle = useToggle();
 
@@ -125,6 +126,7 @@ const StackDemo = (props: {
 			<Modal
 				active={parentToggle.active}
 				position={position}
+				size={sizes?.[0]}
 				ariaLabel="Parent"
 				onClose={(args) => {
 					props.onClose(args);
@@ -135,6 +137,7 @@ const StackDemo = (props: {
 				<Modal
 					active={nestedToggle.active}
 					position={nestedPosition}
+					size={sizes?.[1]}
 					ariaLabel="Nested"
 					onClose={(args) => {
 						props.onNestedClose(args);
@@ -461,9 +464,9 @@ describe("Components/Modal", () => {
 			// Only the modal on top is dragged and the modal behind it follows the gesture
 			expect(getDragOffset(nestedEl)).toBeGreaterThan(0);
 			expect(getDragOffset(parentEl)).toBe(0);
-			expect(Number(parentEl.style.getPropertyValue("--rs-modal-stack-progress"))).toBeGreaterThan(
-				0
-			);
+			await expect
+				.poll(() => Number(parentEl.style.getPropertyValue("--rs-modal-stack-progress")))
+				.toBeGreaterThan(0);
 
 			const to = { x: from.x, y: from.y + rect.height };
 			fireTouchEvent(document, "touchmove", to);
@@ -474,7 +477,9 @@ describe("Components/Modal", () => {
 			expect(handleClose).not.toHaveBeenCalled();
 			await expect.element(nested).not.toBeInTheDocument();
 			await expect.element(parent).toBeInTheDocument();
-			expect(parentEl.style.getPropertyValue("--rs-modal-stack-progress")).toBe("");
+			await expect
+				.poll(() => parentEl.style.getPropertyValue("--rs-modal-stack-progress"))
+				.toBe("");
 
 			// Modal behind it can be swiped away next
 			await waitForAnimations(parentEl);
@@ -506,6 +511,40 @@ describe("Components/Modal", () => {
 			await expect
 				.poll(() => parentEl.style.getPropertyValue("--rs-modal-stack-progress"))
 				.toBe("");
+		});
+
+		test("modal behind a larger modal moves only together with its edge", async () => {
+			const { parent, nested } = await openStackDemo({
+				sizes: ["200px", "400px"],
+				onClose: vi.fn(),
+				onNestedClose: vi.fn(),
+			});
+			const nestedEl = nested.element();
+			const parentEl = parent.element();
+			const getGap = () => {
+				return Math.round(
+					nestedEl.getBoundingClientRect().top - parentEl.getBoundingClientRect().top
+				);
+			};
+			const gap = getGap();
+			const from = {
+				x: nestedEl.getBoundingClientRect().left + 100,
+				y: nestedEl.getBoundingClientRect().top + 20,
+			};
+
+			// Modal behind peeks out from behind the top side of the modal in front of it
+			expect(gap).toBeGreaterThan(0);
+
+			// Modal behind is pushed by the dragged modal, so it keeps peeking out from behind it
+			await swipe(nestedEl, { from, by: { y: 50 }, release: "touchmove" });
+			await expect.poll(getGap).toBe(gap);
+
+			// Modal behind stops at its own position once the dragged modal moves past it
+			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 260 });
+			await expect
+				.poll(() => Math.round(parentEl.getBoundingClientRect().top))
+				.toBe(window.innerHeight - 200);
+			expect(getGap()).toBeGreaterThan(gap);
 		});
 
 		test("Escape closes the stacked modals one by one", async () => {

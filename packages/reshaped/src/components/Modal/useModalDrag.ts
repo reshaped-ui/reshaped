@@ -102,7 +102,7 @@ const undampOvershoot = (offset: number) => -(offset ** 2);
  * Resolved from the transform so a gesture can pick up an animation that is still in flight,
  * the dragging class disables transitions and would otherwise snap the modal to the animation target
  */
-const getRenderedOffset = (
+export const getRenderedOffset = (
 	style: CSSStyleDeclaration,
 	args: { axis: "x" | "y"; closingSign: number }
 ) => {
@@ -116,7 +116,7 @@ const getRenderedOffset = (
 /**
  * Distance in px the modal travels to its closed position, including its offset from the container edge
  */
-const getClosingSize = (
+export const getClosingSize = (
 	el: HTMLElement,
 	style: CSSStyleDeclaration,
 	args: { axis: "x" | "y"; closingSign: number }
@@ -180,8 +180,6 @@ const useModalDrag = (args: {
 	transparentOverlay?: boolean;
 	containerRef?: T.Props["containerRef"];
 	onClose?: T.Props["onClose"];
-	/** Called on every frame of the gesture with the closing progress from 0 to 1 */
-	onProgress?: (progress: number) => void;
 	/** Called when the finger touches the modal and when it's released */
 	onDraggingChange?: (dragging: boolean) => void;
 }) => {
@@ -196,7 +194,6 @@ const useModalDrag = (args: {
 		containerRef,
 	} = args;
 	const onCloseRef = useHandlerRef(args.onClose);
-	const onProgressRef = useHandlerRef(args.onProgress);
 	const onDraggingChangeRef = useHandlerRef(args.onDraggingChange);
 	const [dragging, setDragging] = useState(false);
 	const stateRef = useRef<State>(getInitialState());
@@ -221,12 +218,11 @@ const useModalDrag = (args: {
 		rootEl.style.setProperty("--rs-modal-drag", `${state.offset * closingSign}px`);
 		edgeRef.current?.style.setProperty("transform", `translateY(${Math.max(0, state.offset)}px)`);
 
-		const progress = Math.min(1, Math.max(0, state.offset) / state.size);
-		onProgressRef.current?.(progress);
-
 		if (transparentOverlay) return;
+
+		const progress = Math.min(1, Math.max(0, state.offset) / state.size);
 		overlayRef.current?.setOpacity(1 - progress);
-	}, [closingSign, transparentOverlay, rootRef, overlayRef, edgeRef, onProgressRef]);
+	}, [closingSign, transparentOverlay, rootRef, overlayRef, edgeRef]);
 
 	const reset = useCallback(() => {
 		stateRef.current = getInitialState();
