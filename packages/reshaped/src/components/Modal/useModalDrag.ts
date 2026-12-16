@@ -27,6 +27,8 @@ const KEEP_OPEN_TIMEOUT = 100;
 /** Time window in ms used for measuring the release velocity */
 const VELOCITY_WINDOW = 100;
 const VELOCITY_SAMPLES = 10;
+/** Touch events already handled by a modal */
+const claimedEvents = new WeakSet<Event>();
 
 /**
  * Gesture state, all distances are measured on the drag axis
@@ -178,6 +180,10 @@ const useModalDrag = (args: {
 	transparentOverlay?: boolean;
 	containerRef?: T.Props["containerRef"];
 	onClose?: T.Props["onClose"];
+	/** Called on every frame of the gesture with the closing progress from 0 to 1 */
+	onProgress?: (progress: number) => void;
+	/** Called when the finger touches the modal and when it's released */
+	onDraggingChange?: (dragging: boolean) => void;
 }) => {
 	const {
 		position,
@@ -190,6 +196,8 @@ const useModalDrag = (args: {
 		containerRef,
 	} = args;
 	const onCloseRef = useHandlerRef(args.onClose);
+	const onProgressRef = useHandlerRef(args.onProgress);
+	const onDraggingChangeRef = useHandlerRef(args.onDraggingChange);
 	const [dragging, setDragging] = useState(false);
 	const stateRef = useRef<State>(getInitialState());
 	const activeRef = useRef(active);
@@ -213,11 +221,12 @@ const useModalDrag = (args: {
 		rootEl.style.setProperty("--rs-modal-drag", `${state.offset * closingSign}px`);
 		edgeRef.current?.style.setProperty("transform", `translateY(${Math.max(0, state.offset)}px)`);
 
-		if (transparentOverlay) return;
-
 		const progress = Math.min(1, Math.max(0, state.offset) / state.size);
+		onProgressRef.current?.(progress);
+
+		if (transparentOverlay) return;
 		overlayRef.current?.setOpacity(1 - progress);
-	}, [closingSign, transparentOverlay, rootRef, overlayRef, edgeRef]);
+	}, [closingSign, transparentOverlay, rootRef, overlayRef, edgeRef, onProgressRef]);
 
 	const reset = useCallback(() => {
 		stateRef.current = getInitialState();
@@ -266,6 +275,11 @@ const useModalDrag = (args: {
 	}, [rootRef]);
 
 	const handleTouchStart = (e: React.TouchEvent) => {
+		// Touch events of the modals opened from this modal bubble through their portals,
+		// so the modal on top claims the event and the modals behind it ignore it
+		if (claimedEvents.has(e.nativeEvent)) return;
+		claimedEvents.add(e.nativeEvent);
+
 		if (disabled || position === "center") return;
 		// Modal released towards its closed position is already closing, so it can't be caught again
 		if (!active) return;
@@ -322,6 +336,7 @@ const useModalDrag = (args: {
 		render();
 
 		if (containerRef?.current) disableScroll();
+		onDraggingChangeRef.current?.(true);
 		setDragging(true);
 	};
 
@@ -415,6 +430,8 @@ const useModalDrag = (args: {
 
 			if (containerRef?.current) enableScroll();
 			if (state.returning) setScrollLock(false);
+			// Applied before the modal returns to its open position, so the stacked modals behind it animate too
+			onDraggingChangeRef.current?.(false);
 			setDragging(false);
 
 			if (!state.closing) return;
@@ -449,6 +466,7 @@ const useModalDrag = (args: {
 		containerRef,
 		rootRef,
 		onCloseRef,
+		onDraggingChangeRef,
 		render,
 		reset,
 		setScrollLock,

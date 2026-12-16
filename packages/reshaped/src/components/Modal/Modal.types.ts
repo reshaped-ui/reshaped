@@ -28,7 +28,9 @@ export type SubtitleProps = {
 export type Props = {
 	/** Node for inserting children */
 	children?: React.ReactNode;
-	/** Component position on the screen, "start" and "end" render it as a side drawer and "bottom" as a bottom sheet
+	/** Component position on the screen, "start" and "end" render it as a side drawer and "bottom" as a bottom sheet.
+	 * Modals opened one after another with the same position stack on top of each other,
+	 * the modals behind the last one peek out from behind it and are closed one by one
 	 * @default "center"
 	 */
 	position?: G.Responsive<Position>;

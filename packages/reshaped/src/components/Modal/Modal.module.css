@@ -37,8 +37,14 @@
 	--rs-modal-floating-shadow: var(--rs-shadow-overlay);
 	--rs-modal-full-screen-shadow: var(--rs-shadow-overlay);
 
+	/* Distance between the stacked modals peeking out from behind the modal in front of them */
+	--rs-modal-stack-gap: var(--rs-unit-x3);
+
+	/* Swipe progress of the modal in front of the stack, set in useModalStack.ts */
+	--rs-modal-stack-progress: 0;
+
 	transition: var(--rs-duration-fast) var(--rs-easing-accelerate);
-	transition-property: transform, opacity;
+	transition-property: transform, opacity, width, height;
 	background: var(--rs-color-background-elevation-overlay);
 	color: var(--rs-color-foreground-neutral);
 	border: 0 solid var(--rs-color-border-neutral-faded);
@@ -110,11 +116,21 @@
 		overscroll-behavior: auto;
 		opacity: 0;
 		transform: translate(0, var(--rs-unit-x4));
+		transform-origin: top center;
 
 		&.--active,
 		[dir="rtl"] &.--active {
 			transform: translate(0, 0);
 			opacity: 1;
+		}
+
+		/* Gets the size of the modal in front of it and peeks out from behind its top side, its height is applied in Modal.tsx */
+		&.--active.--stacked,
+		[dir="rtl"] &.--active.--stacked {
+			width: var(--rs-modal-stack-front-width);
+			transform: translate(0, calc(var(--rs-modal-stack-lift) * -1))
+				scale(var(--rs-modal-stack-scale));
+			opacity: var(--rs-modal-stack-opacity);
 		}
 	}
 
@@ -140,6 +156,7 @@
 		inset: 0;
 		inset-block-start: initial;
 		transform: translate(0, 100%);
+		transform-origin: top center;
 		position: absolute;
 
 		/* Sides attached to the screen edges don't need a border */
@@ -152,6 +169,24 @@
 		&.--active,
 		[dir="rtl"] &.--active {
 			transform: translate(0, var(--rs-modal-drag));
+		}
+
+		/**
+		 * Moves to the top side of the modal in front of it instead of changing its height,
+		 * its bottom part stays outside of the screen or behind the modal in front of it
+		 */
+		&.--active.--stacked,
+		[dir="rtl"] &.--active.--stacked {
+			overflow: hidden;
+			transform: translate(
+					0,
+					calc(
+						var(--rs-modal-stack-own-height) - var(--rs-modal-stack-front-height) -
+							var(--rs-modal-stack-lift)
+					)
+				)
+				scale(var(--rs-modal-stack-scale));
+			opacity: var(--rs-modal-stack-opacity);
 		}
 	}
 
@@ -171,6 +206,7 @@
 		inset-block: var(--rs-modal-inset-top) var(--rs-modal-inset-bottom);
 		inset-inline: var(--rs-modal-inset-start) auto;
 		transform: translate(calc(-100% - var(--rs-modal-inset-start)), 0);
+		transform-origin: right center;
 		position: absolute;
 		border-width: 1px;
 		border-radius: var(--rs-radius-large);
@@ -180,12 +216,26 @@
 
 		[dir="rtl"] & {
 			transform: translate(calc(100% + var(--rs-modal-inset-start)), 0);
+			transform-origin: left center;
 		}
 
 		/* Drag offset is resolved with the screen side the drawer is attached to */
 		&.--active,
 		[dir="rtl"] &.--active {
 			transform: translate(var(--rs-modal-drag), 0);
+		}
+
+		/* Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge */
+		&.--active.--stacked {
+			overflow: hidden;
+			width: var(--rs-modal-stack-front-width);
+			transform: translate(var(--rs-modal-stack-lift), 0) scale(var(--rs-modal-stack-scale));
+			opacity: var(--rs-modal-stack-opacity);
+		}
+
+		[dir="rtl"] &.--active.--stacked {
+			transform: translate(calc(var(--rs-modal-stack-lift) * -1), 0)
+				scale(var(--rs-modal-stack-scale));
 		}
 	}
 
@@ -205,6 +255,7 @@
 		inset-block: var(--rs-modal-inset-top) var(--rs-modal-inset-bottom);
 		inset-inline: auto var(--rs-modal-inset-end);
 		transform: translate(calc(100% + var(--rs-modal-inset-end)), 0);
+		transform-origin: left center;
 		position: absolute;
 		border-width: 1px;
 		border-radius: var(--rs-radius-large);
@@ -214,12 +265,26 @@
 
 		[dir="rtl"] & {
 			transform: translate(calc(-100% - var(--rs-modal-inset-end)), 0);
+			transform-origin: right center;
 		}
 
 		/* Drag offset is resolved with the screen side the drawer is attached to */
 		&.--active,
 		[dir="rtl"] &.--active {
 			transform: translate(var(--rs-modal-drag), 0);
+		}
+
+		/* Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge */
+		&.--active.--stacked {
+			overflow: hidden;
+			width: var(--rs-modal-stack-front-width);
+			transform: translate(calc(var(--rs-modal-stack-lift) * -1), 0)
+				scale(var(--rs-modal-stack-scale));
+			opacity: var(--rs-modal-stack-opacity);
+		}
+
+		[dir="rtl"] &.--active.--stacked {
+			transform: translate(var(--rs-modal-stack-lift), 0) scale(var(--rs-modal-stack-scale));
 		}
 	}
 
@@ -247,6 +312,14 @@
 		[dir="rtl"] &.--active {
 			transform: translate(var(--rs-modal-drag), 0);
 			opacity: 1;
+		}
+
+		/* Covered by the modal in front of it and revealed while that modal is swiped away */
+		&.--active.--stacked,
+		[dir="rtl"] &.--active.--stacked {
+			overflow: hidden;
+			transform: scale(var(--rs-modal-stack-scale));
+			opacity: var(--rs-modal-stack-opacity);
 		}
 	}
 }
@@ -285,6 +358,48 @@
 }
 
 /**
+ * Modal stacked behind other modals opened after it with the same position.
+ * Values are interpolated with the swipe progress of the modal in front of the stack,
+ * so they reach the values the modal gets after that modal is closed
+ */
+.--stacked {
+	--rs-modal-stack-index: calc(var(--rs-modal-stack-depth) - var(--rs-modal-stack-progress));
+	--rs-modal-stack-scale: calc(1 - var(--rs-modal-stack-index) * 0.05);
+	--rs-modal-stack-lift: calc(var(--rs-modal-stack-gap) * var(--rs-modal-stack-index));
+	--rs-modal-stack-front-width: calc(
+		var(--rs-modal-stack-width) + (var(--rs-modal-stack-next-width) - var(--rs-modal-stack-width)) *
+			var(--rs-modal-stack-progress)
+	);
+	--rs-modal-stack-front-height: calc(
+		var(--rs-modal-stack-height) +
+			(var(--rs-modal-stack-next-height) - var(--rs-modal-stack-height)) *
+			var(--rs-modal-stack-progress)
+	);
+
+	/* Only 2 modals are visible behind the modal in front of the stack */
+	--rs-modal-stack-opacity: clamp(0, 3 - var(--rs-modal-stack-index), 1);
+
+	pointer-events: none;
+
+	/**
+	 * Content is hidden while the modal is stacked and is revealed while the modal in front of it is swiped away.
+	 * Only the modal right behind the swiped modal reveals its content
+	 */
+	& > * {
+		opacity: clamp(0, (var(--rs-modal-stack-progress) - var(--rs-modal-stack-depth) + 1) * 100, 1);
+	}
+
+	/* Follows the finger while the modal in front of it is dragged */
+	&[data-rs-modal-stack-dragging] {
+		transition: none;
+	}
+}
+
+.--stack-parent > * {
+	transition: opacity var(--rs-duration-medium) var(--rs-easing-standard);
+}
+
+/**
  * Overlay is displayed until the modal animation ends, including the release animation after the swipe gesture.
  * Its content doesn't fade, so the modal stays opaque while it's moving and only the backdrop is animated
  */
@@ -300,6 +415,10 @@
 	--rs-overlay-duration: 600ms;
 	--rs-overlay-easing-open: step-start;
 	--rs-overlay-easing-close: step-end;
+}
+
+.overlay--nested {
+	visibility: hidden;
 }
 
 .--overflow-visible {

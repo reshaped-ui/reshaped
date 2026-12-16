@@ -206,6 +206,76 @@ export const flags: StoryObj<{
 	},
 };
 
+const StackDemo: React.FC<{
+	position: ModalProps["position"];
+	level?: number;
+	sizes?: string[];
+}> = (props) => {
+	const { position, level = 1, sizes } = props;
+	const { active, activate, deactivate } = useToggle();
+	const size = sizes?.[level - 1];
+	const isLast = level === 4;
+
+	return (
+		<>
+			<Button onClick={activate}>{level === 1 ? "Open dialog" : "Open nested dialog"}</Button>
+			<Modal
+				active={active}
+				onClose={deactivate}
+				position={position}
+				size={size}
+				ariaLabel={`Dialog ${level}`}
+			>
+				<View gap={3}>
+					<Dismissible onClose={deactivate} closeAriaLabel="Close modal">
+						<Modal.Title>Dialog {level}</Modal.Title>
+						<Modal.Subtitle>
+							{level % 2 ? "Shorter dialog" : "Taller dialog with more content"}
+						</Modal.Subtitle>
+					</Dismissible>
+					<Placeholder h={level % 2 ? 80 : 240} />
+					<View gap={2} direction="row">
+						{!isLast && <StackDemo position={position} level={level + 1} sizes={sizes} />}
+						{level === 1 && <Demo position={position === "center" ? "bottom" : "center"} />}
+					</View>
+				</View>
+			</Modal>
+		</>
+	);
+};
+
+export const stacking = {
+	name: "stacking",
+	render: () => (
+		<Example>
+			<Example.Item
+				title={[
+					"position: center",
+					"modals opened from each other with the same position stack on the top side",
+					"modals with a different position don't stack",
+				]}
+			>
+				<StackDemo position="center" sizes={["400px", "320px", "480px", "360px"]} />
+			</Example.Item>
+			<Example.Item title="position: bottom, modals with different height">
+				<StackDemo position="bottom" />
+			</Example.Item>
+			<Example.Item title="position: start, modals with different width">
+				<StackDemo position="start" sizes={["400px", "320px", "480px", "360px"]} />
+			</Example.Item>
+			<Example.Item title="position: end, modals with different width">
+				<StackDemo position="end" sizes={["400px", "320px", "480px", "360px"]} />
+			</Example.Item>
+			<Example.Item title="position: full-screen">
+				<StackDemo position="full-screen" />
+			</Example.Item>
+			<Example.Item title={["responsive position", "[s] bottom", "[m] center"]}>
+				<StackDemo position={{ s: "bottom", m: "center" }} />
+			</Example.Item>
+		</Example>
+	),
+};
+
 export const containerRef = {
 	name: "containerRef",
 	render: () => {
