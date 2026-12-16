@@ -2,12 +2,14 @@
   "mode": "exit",
   "tag": "canary",
   "initialVersions": {
-    "reshaped": "4.4.0-canary.6",
-    "@reshaped/theming": "4.4.0-canary.6",
-    "@reshaped/utilities": "4.4.0-canary.6"
+    "reshaped": "4.4.0-canary.7",
+    "@reshaped/theming": "4.4.0-canary.7",
+    "@reshaped/utilities": "4.4.0-canary.7"
   },
   "changesets": [
     "agent-skills-package",
+    "badge-text-span",
+    "calendar-height-animation",
     "carousel-scroll-rendering",
     "dropdown-menu-submenu-click",
     "expandable-duration",
@@ -17,9 +19,12 @@
     "flyout-nested-outside-click",
     "flyout-scroll-area-fade",
     "keyboard-mode-autofill",
+    "keyboard-mode-modifier-keys",
     "keyboard-mode-text-fields",
+    "keyboard-pan-handover",
     "loader-xsmall-size",
     "menu-item-border-radius",
+    "modal-stacking",
     "modal-swipe-gesture",
     "modal-swipe-rubber-band",
     "native-keyboard-reveal",
@@ -30,6 +35,7 @@
     "quiet-apples-wait",
     "reviewed-prop-docs",
     "select-type-ahead-text-fields",
+    "slate-semibold-headlines",
     "toast-provider-container-ref",
     "toast-stacking-redesign",
     "touch-cancel-gestures",

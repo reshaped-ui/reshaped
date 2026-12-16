@@ -1,5 +1,31 @@
 # reshaped
 
+## 4.4.0-canary.8
+
+### Minor Changes
+
+- [#745](https://github.com/reshaped-ui/reshaped/pull/745) [`bf520ab`](https://github.com/reshaped-ui/reshaped/commit/bf520aba2d2a4518a110bb0a29d12f2a5ba2b950) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Modal` stacks the `bottom`, `start` and `end` modals opened one after another with the same position. The last modal slides in over the overlay of the modal behind it without adding another backdrop, and the modal right behind it scales down and peeks out from behind it: above its top side for the bottom position and past its side far from the screen edge for the side drawers. Modals further back fade out while they move back. Modals behind it get its size, so the stack looks the same for modals with different heights or widths. The modals behind follow the position of the front modal while it opens, closes or is swiped: when it's larger, they stay in place until its edge reaches them and then move together with it. The swipe gesture closes the stacked modals one by one. A modal with another position opened from a stacked modal renders on top of the stack with its own overlay.
+
+  Swiping a modal, or touching a flyout opened from a modal, no longer drags the modal behind it. `Overlay` instance exposes `isDismissible` to check if it's the latest opened overlay. Overlays opened from another overlay no longer inherit its transition, so a dialog opened from a bottom sheet fades its overlay out when it closes.
+
+  `bottom`, `start` and `end` modals and their overlay on touch devices animate with the `--rs-duration-slow` and `--rs-easing-standard` theme tokens instead of a fixed duration and easing.
+
+### Patch Changes
+
+- [#744](https://github.com/reshaped-ui/reshaped/pull/744) [`8e0301d`](https://github.com/reshaped-ui/reshaped/commit/8e0301d2076a21496ed3738819ef2c0011c67a50) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Badge` now renders its label as a `<span>` instead of a `<div>`, so it no longer produces invalid HTML when used inside a paragraph or other phrasing content.
+
+- [#741](https://github.com/reshaped-ui/reshaped/pull/741) [`6d95f2f`](https://github.com/reshaped-ui/reshaped/commit/6d95f2f8916c62bb5a3d5710669fc991b2268daa) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Calendar` animates its height when the displayed month has more or fewer week rows than the previous one. Switching to the month selection and back isn't animated, and the animation is skipped when the user prefers reduced motion
+
+- [#743](https://github.com/reshaped-ui/reshaped/pull/743) [`f580236`](https://github.com/reshaped-ui/reshaped/commit/f580236912d234258f5a200550fad7a65bad477c) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Keyboard mode no longer turns on when Shift is pressed on its own, so holding Shift before a click doesn't show focus rings
+
+- [#730](https://github.com/reshaped-ui/reshaped/pull/730) [`b0aad57`](https://github.com/reshaped-ui/reshaped/commit/b0aad573146b4cdbe432cca45725487a37f61271) Thanks [@blvdmitry](https://github.com/blvdmitry)! - On iOS, a pan Safari leaves on a page the user can't scroll is handed over to the scrollable container of the focused field. When a field is focused near the end of a scrolled container, Safari pans the whole page to reveal it, which moved the top of the page or of an open modal off screen with no way to scroll back while the keyboard was open. That happened under the page scroll lock and on pages that scroll inside their own container with `overflow: hidden` on the document. Once Safari is done panning, the container is scrolled by the same distance and the page is scrolled back in the same frame, with room added at the end of the container while the keyboard is open. The `Reshaped` provider runs this automatically. Focusing fields and revealing them is still left to Safari, and pages the user can scroll are left alone
+
+- [#742](https://github.com/reshaped-ui/reshaped/pull/742) [`3312b35`](https://github.com/reshaped-ui/reshaped/commit/3312b35b0e34197da5c156cdd0b39a67a9055629) Thanks [@blvdmitry](https://github.com/blvdmitry)! - The default slate theme now uses the semibold font weight instead of bold for the headline typography tokens (`headline-1`, `headline-2`, `headline-3`), matching the featured tokens. To keep the previous look, set `fontWeightToken: "bold"` for these tokens in a custom theme definition.
+
+- Updated dependencies [[`f580236`](https://github.com/reshaped-ui/reshaped/commit/f580236912d234258f5a200550fad7a65bad477c), [`b0aad57`](https://github.com/reshaped-ui/reshaped/commit/b0aad573146b4cdbe432cca45725487a37f61271), [`3312b35`](https://github.com/reshaped-ui/reshaped/commit/3312b35b0e34197da5c156cdd0b39a67a9055629)]:
+  - @reshaped/utilities@4.4.0-canary.8
+  - @reshaped/theming@4.4.0-canary.8
+
 ## 4.4.0-canary.7
 
 ### Minor Changes

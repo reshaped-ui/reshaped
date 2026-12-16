@@ -1,5 +1,11 @@
 # @reshaped/theming
 
+## 4.4.0-canary.8
+
+### Patch Changes
+
+- [#742](https://github.com/reshaped-ui/reshaped/pull/742) [`3312b35`](https://github.com/reshaped-ui/reshaped/commit/3312b35b0e34197da5c156cdd0b39a67a9055629) Thanks [@blvdmitry](https://github.com/blvdmitry)! - The default slate theme now uses the semibold font weight instead of bold for the headline typography tokens (`headline-1`, `headline-2`, `headline-3`), matching the featured tokens. To keep the previous look, set `fontWeightToken: "bold"` for these tokens in a custom theme definition.
+
 ## 4.4.0-canary.7
 
 ## 4.4.0-canary.6

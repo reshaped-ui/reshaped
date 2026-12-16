@@ -1,5 +1,13 @@
 # @reshaped/utilities
 
+## 4.4.0-canary.8
+
+### Patch Changes
+
+- [#743](https://github.com/reshaped-ui/reshaped/pull/743) [`f580236`](https://github.com/reshaped-ui/reshaped/commit/f580236912d234258f5a200550fad7a65bad477c) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Keyboard mode no longer turns on when Shift is pressed on its own, so holding Shift before a click doesn't show focus rings
+
+- [#730](https://github.com/reshaped-ui/reshaped/pull/730) [`b0aad57`](https://github.com/reshaped-ui/reshaped/commit/b0aad573146b4cdbe432cca45725487a37f61271) Thanks [@blvdmitry](https://github.com/blvdmitry)! - On iOS, a pan Safari leaves on a page the user can't scroll is handed over to the scrollable container of the focused field. When a field is focused near the end of a scrolled container, Safari pans the whole page to reveal it, which moved the top of the page or of an open modal off screen with no way to scroll back while the keyboard was open. That happened under the page scroll lock and on pages that scroll inside their own container with `overflow: hidden` on the document. Once Safari is done panning, the container is scrolled by the same distance and the page is scrolled back in the same frame, with room added at the end of the container while the keyboard is open. The `Reshaped` provider runs this automatically. Focusing fields and revealing them is still left to Safari, and pages the user can scroll are left alone
+
 ## 4.4.0-canary.7
 
 ### Patch Changes
