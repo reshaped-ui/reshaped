@@ -6,4 +6,4 @@
 
 Swiping a modal opened from another modal no longer drags the modal behind it.
 
-`Modal` and its overlay animate with the `--rs-duration-slow` and `--rs-easing-standard` theme tokens for every position, the same on desktop and touch devices, instead of the fixed timing touch devices used for the modals attached to the screen edges.
+`bottom`, `start` and `end` modals and their overlay on touch devices animate with the `--rs-duration-slow` and `--rs-easing-standard` theme tokens instead of a fixed duration and easing.
