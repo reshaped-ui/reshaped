@@ -95,7 +95,7 @@ const Modal: FC<T.Props> = (props) => {
 	const overlayRef = useRef<OverlayInstance>(null);
 	const edgeRef = useRef<HTMLDivElement>(null);
 	const shouldBeContained = containerRef && contained !== false;
-	// Modals attached to the screen edges on touch devices animate like the native sheets
+	// Modals attached to the screen edges on touch devices can be swiped and keep their content opaque while moving
 	const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
 	const sheet = touch && ["bottom", "start", "end"].includes(clientPosition);
 	const stack = useModalStack({
@@ -157,13 +157,14 @@ const Modal: FC<T.Props> = (props) => {
 			blurred={blurredOverlay && !stack.nested}
 			overflow={clientPosition === "center" ? "auto" : "hidden"}
 			className={[
+				s.overlay,
 				// Modal stays opaque while it's moving and only the backdrop fades,
 				// except for the blur that is applied to the overlay itself
-				sheet && (blurredOverlay ? s["overlay--sheet-fade"] : s["overlay--sheet"]),
+				sheet && !blurredOverlay && s["overlay--sheet"],
 				stack.nested && s["overlay--nested"],
 				overlayClassName,
 			]}
-			backdropClassName={[sheet && s["overlay--sheet-fade"], stack.nested && s["backdrop--nested"]]}
+			backdropClassName={[s.overlay, stack.nested && s["backdrop--nested"]]}
 			contained={contained}
 			containerRef={containerRef}
 			attributes={{
@@ -175,7 +176,6 @@ const Modal: FC<T.Props> = (props) => {
 					s.root,
 					className,
 					active && s["--active"],
-					sheet && s["--sheet"],
 					dragging && s["--dragging"],
 					stack.stacked && s["--stacked"],
 					overflow && s[`--overflow-${overflow}`],

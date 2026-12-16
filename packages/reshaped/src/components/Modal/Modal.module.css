@@ -43,7 +43,7 @@
 	/* Part of the modal in front of the stack that is still outside of the screen, set in useModalStack.ts */
 	--rs-modal-stack-progress: 0;
 
-	transition: var(--rs-duration-fast) var(--rs-easing-accelerate);
+	transition: var(--rs-duration-slow) var(--rs-easing-standard);
 	transition-property: transform, opacity, width;
 	background: var(--rs-color-background-elevation-overlay);
 	color: var(--rs-color-foreground-neutral);
@@ -361,21 +361,6 @@
 	pointer-events: none;
 }
 
-.--active,
-[dir="rtl"] .--active {
-	transition-timing-function: var(--rs-easing-decelerate);
-}
-
-/* Similar to the animation of the native iOS sheets */
-.--sheet {
-	transition-duration: 500ms;
-	transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
-
-	&.--active {
-		transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
-	}
-}
-
 .--dragging {
 	transition: none;
 }
@@ -414,17 +399,17 @@
 	overflow: hidden;
 }
 
+/* Overlay animates together with the modal */
+.overlay {
+	--rs-overlay-duration: var(--rs-duration-slow);
+	--rs-overlay-easing-open: var(--rs-easing-standard);
+	--rs-overlay-easing-close: var(--rs-easing-standard);
+}
+
 /**
  * Overlay is displayed until the modal animation ends, including the release animation after the swipe gesture.
  * Its content doesn't fade, so the modal stays opaque while it's moving and only the backdrop is animated
  */
-.overlay--sheet,
-.overlay--sheet-fade {
-	--rs-overlay-duration: 500ms;
-	--rs-overlay-easing-open: cubic-bezier(0.32, 0.72, 0, 1);
-	--rs-overlay-easing-close: cubic-bezier(0.32, 0.72, 0, 1);
-}
-
 .overlay--sheet {
 	/* Covers the longest release animation of the swipe gesture */
 	--rs-overlay-duration: 600ms;
