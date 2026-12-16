@@ -24,7 +24,7 @@
 	/* GPU for container positioning */
 	backface-visibility: hidden;
 	transition: var(--rs-duration-medium) var(--rs-easing-standard);
-	transition-property: transform, opacity, box-shadow, background-color;
+	transition-property: transform, opacity, box-shadow, background-color, color;
 }
 
 .root.--empty {
@@ -63,6 +63,18 @@
 
 	&:only-child {
 		margin-inline: calc(var(--rs-unit-x1) * -1);
+	}
+}
+
+/*
+ * Text and Icon have their own shorter color transition for parents changing their color.
+ * Disable it here so the content inherits the root color transition and stays in sync with the background.
+ */
+.text,
+.icon,
+.dismissIcon {
+	.root & {
+		transition: none;
 	}
 }
 
