@@ -206,6 +206,8 @@ export const flags: StoryObj<{
 	},
 };
 
+const stackSizes = ["400px", "320px", "480px", "360px"];
+
 const StackDemo: React.FC<{
 	position: ModalProps["position"];
 	level?: number;
@@ -250,27 +252,23 @@ export const stacking = {
 		<Example>
 			<Example.Item
 				title={[
-					"position: center",
-					"modals opened from each other with the same position stack on the top side",
+					"position: bottom, modals with different height",
 					"modals with a different position don't stack",
 				]}
 			>
-				<StackDemo position="center" sizes={["400px", "320px", "480px", "360px"]} />
-			</Example.Item>
-			<Example.Item title="position: bottom, modals with different height">
 				<StackDemo position="bottom" />
 			</Example.Item>
 			<Example.Item title="position: start, modals with different width">
-				<StackDemo position="start" sizes={["400px", "320px", "480px", "360px"]} />
+				<StackDemo position="start" sizes={stackSizes} />
 			</Example.Item>
 			<Example.Item title="position: end, modals with different width">
-				<StackDemo position="end" sizes={["400px", "320px", "480px", "360px"]} />
+				<StackDemo position="end" sizes={stackSizes} />
 			</Example.Item>
-			<Example.Item title="position: full-screen">
-				<StackDemo position="full-screen" />
+			<Example.Item title={["responsive position", "[s] bottom", "[m] end"]}>
+				<StackDemo position={{ s: "bottom", m: "end" }} sizes={stackSizes} />
 			</Example.Item>
-			<Example.Item title={["responsive position", "[s] bottom", "[m] center"]}>
-				<StackDemo position={{ s: "bottom", m: "center" }} />
+			<Example.Item title="position: center, doesn't stack">
+				<StackDemo position="center" />
 			</Example.Item>
 		</Example>
 	),

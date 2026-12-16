@@ -44,7 +44,7 @@
 	--rs-modal-stack-progress: 0;
 
 	transition: var(--rs-duration-fast) var(--rs-easing-accelerate);
-	transition-property: transform, opacity, width, height;
+	transition-property: transform, opacity, width;
 	background: var(--rs-color-background-elevation-overlay);
 	color: var(--rs-color-foreground-neutral);
 	border: 0 solid var(--rs-color-border-neutral-faded);
@@ -116,21 +116,11 @@
 		overscroll-behavior: auto;
 		opacity: 0;
 		transform: translate(0, var(--rs-unit-x4));
-		transform-origin: top center;
 
 		&.--active,
 		[dir="rtl"] &.--active {
 			transform: translate(0, 0);
 			opacity: 1;
-		}
-
-		/* Gets the size of the modal in front of it and peeks out from behind its top side, its height is applied in Modal.tsx */
-		&.--active.--stacked,
-		[dir="rtl"] &.--active.--stacked {
-			width: var(--rs-modal-stack-front-width);
-			transform: translate(0, calc(var(--rs-modal-stack-lift) * -1))
-				scale(var(--rs-modal-stack-scale));
-			opacity: var(--rs-modal-stack-opacity);
 		}
 	}
 
@@ -177,7 +167,6 @@
 		 */
 		&.--active.--stacked,
 		[dir="rtl"] &.--active.--stacked {
-			overflow: hidden;
 			transform: translate(
 					0,
 					calc(
@@ -186,13 +175,15 @@
 					)
 				)
 				scale(var(--rs-modal-stack-scale));
-			opacity: var(--rs-modal-stack-opacity);
 		}
 	}
 
 	@value start {
 		--rs-modal-size-s: calc(var(--rs-unit-x1) * 100);
 		--rs-modal-safe: 0;
+
+		/* Stacked drawers peek out towards the end side */
+		--rs-modal-stack-side: 1;
 
 		box-shadow: var(--rs-modal-floating-shadow);
 		width: var(--rs-modal-size);
@@ -215,6 +206,8 @@
 		opacity: 1;
 
 		[dir="rtl"] & {
+			--rs-modal-stack-side: -1;
+
 			transform: translate(calc(100% + var(--rs-modal-inset-start)), 0);
 			transform-origin: left center;
 		}
@@ -226,15 +219,10 @@
 		}
 
 		/* Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge */
-		&.--active.--stacked {
-			overflow: hidden;
-			width: var(--rs-modal-stack-front-width);
-			transform: translate(var(--rs-modal-stack-lift), 0) scale(var(--rs-modal-stack-scale));
-			opacity: var(--rs-modal-stack-opacity);
-		}
-
+		&.--active.--stacked,
 		[dir="rtl"] &.--active.--stacked {
-			transform: translate(calc(var(--rs-modal-stack-lift) * -1), 0)
+			width: var(--rs-modal-stack-front-width);
+			transform: translate(calc(var(--rs-modal-stack-lift) * var(--rs-modal-stack-side)), 0)
 				scale(var(--rs-modal-stack-scale));
 		}
 	}
@@ -242,6 +230,9 @@
 	@value end {
 		--rs-modal-size-s: calc(var(--rs-unit-x1) * 100);
 		--rs-modal-safe: 0;
+
+		/* Stacked drawers peek out towards the start side */
+		--rs-modal-stack-side: -1;
 
 		box-shadow: var(--rs-modal-floating-shadow);
 		width: var(--rs-modal-size);
@@ -264,6 +255,8 @@
 		opacity: 1;
 
 		[dir="rtl"] & {
+			--rs-modal-stack-side: 1;
+
 			transform: translate(calc(-100% - var(--rs-modal-inset-end)), 0);
 			transform-origin: right center;
 		}
@@ -275,16 +268,11 @@
 		}
 
 		/* Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge */
-		&.--active.--stacked {
-			overflow: hidden;
-			width: var(--rs-modal-stack-front-width);
-			transform: translate(calc(var(--rs-modal-stack-lift) * -1), 0)
-				scale(var(--rs-modal-stack-scale));
-			opacity: var(--rs-modal-stack-opacity);
-		}
-
+		&.--active.--stacked,
 		[dir="rtl"] &.--active.--stacked {
-			transform: translate(var(--rs-modal-stack-lift), 0) scale(var(--rs-modal-stack-scale));
+			width: var(--rs-modal-stack-front-width);
+			transform: translate(calc(var(--rs-modal-stack-lift) * var(--rs-modal-stack-side)), 0)
+				scale(var(--rs-modal-stack-scale));
 		}
 	}
 
@@ -312,14 +300,6 @@
 		[dir="rtl"] &.--active {
 			transform: translate(var(--rs-modal-drag), 0);
 			opacity: 1;
-		}
-
-		/* Covered by the modal in front of it and revealed while that modal is swiped away */
-		&.--active.--stacked,
-		[dir="rtl"] &.--active.--stacked {
-			overflow: hidden;
-			transform: scale(var(--rs-modal-stack-scale));
-			opacity: var(--rs-modal-stack-opacity);
 		}
 	}
 }
@@ -358,14 +338,16 @@
 }
 
 /**
- * Modal stacked behind other modals opened after it with the same position.
+ * Modal stacked behind other modals opened after it with the same position, sizes are applied in useModalStack.ts.
  * Values are interpolated with the swipe progress of the modal in front of the stack,
  * so they reach the values the modal gets after that modal is closed
  */
 .--stacked {
 	--rs-modal-stack-index: calc(var(--rs-modal-stack-depth) - var(--rs-modal-stack-progress));
 	--rs-modal-stack-scale: calc(1 - var(--rs-modal-stack-index) * 0.05);
-	--rs-modal-stack-lift: calc(var(--rs-modal-stack-gap) * var(--rs-modal-stack-index));
+
+	/* Only 2 modals peek out from behind the modal in front of the stack, the rest are covered by them */
+	--rs-modal-stack-lift: calc(var(--rs-modal-stack-gap) * min(var(--rs-modal-stack-index), 2));
 	--rs-modal-stack-front-width: calc(
 		var(--rs-modal-stack-width) + (var(--rs-modal-stack-next-width) - var(--rs-modal-stack-width)) *
 			var(--rs-modal-stack-progress)
@@ -376,18 +358,7 @@
 			var(--rs-modal-stack-progress)
 	);
 
-	/* Only 2 modals are visible behind the modal in front of the stack */
-	--rs-modal-stack-opacity: clamp(0, 3 - var(--rs-modal-stack-index), 1);
-
 	pointer-events: none;
-
-	/**
-	 * Content is hidden while the modal is stacked and is revealed while the modal in front of it is swiped away.
-	 * Only the modal right behind the swiped modal reveals its content
-	 */
-	& > * {
-		opacity: clamp(0, (var(--rs-modal-stack-progress) - var(--rs-modal-stack-depth) + 1) * 100, 1);
-	}
 
 	/* Follows the finger while the modal in front of it is dragged */
 	&[data-rs-modal-stack-dragging] {
@@ -395,8 +366,8 @@
 	}
 }
 
-.--stack-parent > * {
-	transition: opacity var(--rs-duration-medium) var(--rs-easing-standard);
+.--active.--stacked {
+	overflow: hidden;
 }
 
 /**
@@ -417,7 +388,13 @@
 	--rs-overlay-easing-close: step-end;
 }
 
+/* Modal stacked in front of another modal only slides in over the overlay of the modal behind it */
 .overlay--nested {
+	--rs-overlay-easing-open: step-start;
+	--rs-overlay-easing-close: step-end;
+}
+
+.backdrop--nested {
 	visibility: hidden;
 }
 

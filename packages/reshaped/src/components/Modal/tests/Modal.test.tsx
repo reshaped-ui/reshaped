@@ -90,6 +90,10 @@ const SwipeDemo = (props: {
 	);
 };
 
+const waitForAnimations = (el: Element) => {
+	return Promise.all(el.getAnimations().map((animation) => animation.finished));
+};
+
 /** Opens the modal and waits for its open animation, so the gesture starts from its open position */
 const openSwipeDemo = async (props: React.ComponentProps<typeof SwipeDemo>) => {
 	await render(<SwipeDemo {...props} />);
@@ -97,12 +101,7 @@ const openSwipeDemo = async (props: React.ComponentProps<typeof SwipeDemo>) => {
 
 	const dialog = page.getByRole("dialog");
 	await expect.element(dialog).toBeInTheDocument();
-	await Promise.all(
-		dialog
-			.element()
-			.getAnimations()
-			.map((animation) => animation.finished)
-	);
+	await waitForAnimations(dialog.element());
 
 	const el = dialog.element();
 	const rect = el.getBoundingClientRect();
@@ -147,10 +146,6 @@ const StackDemo = (props: {
 			</Modal>
 		</>
 	);
-};
-
-const waitForAnimations = (el: Element) => {
-	return Promise.all(el.getAnimations().map((animation) => animation.finished));
 };
 
 /** Opens the parent and the nested modal and waits for their open animations */
@@ -517,7 +512,6 @@ describe("Components/Modal", () => {
 			const handleClose = vi.fn();
 			const handleNestedClose = vi.fn();
 			const { parent, nested } = await openStackDemo({
-				position: "center",
 				onClose: handleClose,
 				onNestedClose: handleNestedClose,
 			});
@@ -533,6 +527,30 @@ describe("Components/Modal", () => {
 
 			expect(handleClose).toHaveBeenCalledWith({ reason: "escape-key" });
 			await expect.element(parent).not.toBeInTheDocument();
+		});
+
+		test("stacks the modal behind the nested modal until it closes", async () => {
+			const { parent } = await openStackDemo({ onClose: vi.fn(), onNestedClose: vi.fn() });
+			const getDepth = () => {
+				return (parent.element() as HTMLElement).style.getPropertyValue("--rs-modal-stack-depth");
+			};
+
+			expect(getDepth()).toBe("1");
+
+			await userEvent.keyboard("{Escape}");
+			await expect.poll(getDepth).toBe("");
+		});
+
+		test("doesn't stack center modals", async () => {
+			const { parent } = await openStackDemo({
+				position: "center",
+				onClose: vi.fn(),
+				onNestedClose: vi.fn(),
+			});
+
+			expect(
+				(parent.element() as HTMLElement).style.getPropertyValue("--rs-modal-stack-depth")
+			).toBe("");
 		});
 
 		test("swiping a nested modal with a different position doesn't drag the modal behind it", async () => {
