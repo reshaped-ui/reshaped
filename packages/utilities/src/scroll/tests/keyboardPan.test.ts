@@ -146,26 +146,4 @@ describe("scroll/handOverKeyboardPan", () => {
 		expect(window.scrollY).toBe(120);
 		expect(scrollEl.scrollTop).toBe(endScrollTop);
 	});
-
-	test("keeps handing over until everything using it releases it", async () => {
-		const { scrollEl, endScrollTop } = render();
-		const releaseFirst = handOverKeyboardPan();
-		release = handOverKeyboardPan();
-		releaseFirst();
-		releaseFirst();
-		resize(window.innerHeight - 300);
-
-		window.scrollTo(0, 120);
-
-		await expect.poll(() => window.scrollY).toBe(0);
-		expect(scrollEl.scrollTop).toBe(endScrollTop + 120);
-
-		release();
-		release = undefined;
-		window.scrollTo(0, 120);
-		await wait(400);
-
-		expect(window.scrollY).toBe(120);
-		expect(scrollEl.style.paddingBottom).toBe("");
-	});
 });

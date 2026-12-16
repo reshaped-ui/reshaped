@@ -1,6 +1,7 @@
 import { findClosestScrollableContainer } from "@/dom";
 import { isIOS } from "@/platform";
 import { getVirtualKeyboardHeight, subscribeVirtualKeyboard } from "@/viewport";
+import { getViewportScroller } from "./lockSafari";
 
 /** Input types that don't open the on-screen keyboard */
 const NON_TEXT_INPUT_TYPES = new Set([
@@ -28,18 +29,6 @@ const isKeyboardField = (el: Element | null): el is HTMLElement => {
 	return el instanceof HTMLElement && el.isContentEditable;
 };
 
-/**
- * Viewport overflow comes from <html> when it has its own overflow value,
- * and propagates from <body> otherwise, so an overflow style on the other element doesn't lock the page.
- */
-export const getViewportScroller = () => {
-	const html = document.documentElement;
-	const { overflowX, overflowY } = window.getComputedStyle(html);
-	const htmlHasOverflow = overflowX !== "visible" || overflowY !== "visible";
-
-	return htmlHasOverflow ? html : document.body;
-};
-
 /** Page the user can't scroll, locked by Reshaped or by the app itself, e.g. a layout scrolling inside its own container */
 const isPageScrollLocked = () =>
 	/hidden|clip/.test(window.getComputedStyle(getViewportScroller()).overflowY);
@@ -57,7 +46,7 @@ const isPageScrollLocked = () =>
  * Revealing the field is still left to Safari: focus isn't taken over and nothing moves while it's panning.
  * Pages the user can scroll are left alone, since the user can scroll the pan back.
  */
-const install = () => {
+export const handOverKeyboardPan = () => {
 	const viewport = window.visualViewport;
 	if (!viewport) return () => {};
 
@@ -66,8 +55,7 @@ const install = () => {
 	let restY = window.scrollY;
 	let timeout: ReturnType<typeof setTimeout> | undefined;
 	let touching = false;
-	let slack: { el: HTMLElement; paddingBottom: string; basePadding: number; value: number } | null =
-		null;
+	let slack: { el: HTMLElement; paddingBottom: string } | null = null;
 
 	const resetSlack = () => {
 		if (!slack) return;
@@ -79,16 +67,11 @@ const install = () => {
 	const addSlack = (el: HTMLElement, value: number) => {
 		if (slack?.el !== el) {
 			resetSlack();
-			slack = {
-				el,
-				paddingBottom: el.style.paddingBottom,
-				basePadding: parseFloat(window.getComputedStyle(el).paddingBottom) || 0,
-				value: 0,
-			};
+			slack = { el, paddingBottom: el.style.paddingBottom };
 		}
 
-		slack.value += Math.ceil(value);
-		el.style.paddingBottom = `${slack.basePadding + slack.value}px`;
+		const padding = parseFloat(window.getComputedStyle(el).paddingBottom) || 0;
+		el.style.paddingBottom = `${padding + Math.ceil(value)}px`;
 	};
 
 	/**
@@ -173,23 +156,5 @@ const install = () => {
 	};
 };
 
-let count = 0;
-let uninstall: (() => void) | null = null;
-
-/** Starts handing over the keyboard pan, shared by everything that needs it and stopped once all of them release it */
-export const handOverKeyboardPan = () => {
-	if (!count++) uninstall = install();
-
-	let released = false;
-	return () => {
-		if (released) return;
-		released = true;
-
-		if (--count) return;
-		uninstall?.();
-		uninstall = null;
-	};
-};
-
-/** Same as handOverKeyboardPan, only on iOS where the keyboard pans the page */
+/** Started by the Reshaped provider, only on iOS where the keyboard pans the page */
 export const handOverIOSKeyboardPan = () => (isIOS() ? handOverKeyboardPan() : () => {});
