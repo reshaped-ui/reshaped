@@ -123,8 +123,8 @@ const openSwipeDemo = async (props: React.ComponentProps<typeof SwipeDemo>) => {
 };
 
 const StackDemo = (props: {
-	position?: "bottom" | "center";
-	nestedPosition?: "bottom" | "center";
+	position?: "bottom" | "center" | "start" | "end";
+	nestedPosition?: "bottom" | "center" | "start" | "end";
 	onClose?: (args: { reason: string }) => void;
 	onNestedClose?: (args: { reason: string }) => void;
 	sizes?: [string, string];
@@ -544,6 +544,35 @@ describe("Components/Modal", () => {
 				.poll(() => Math.round(parentEl.getBoundingClientRect().top))
 				.toBe(window.innerHeight - 200);
 			expect(getGap()).toBeGreaterThan(gap);
+		});
+
+		test("side modal behind a modal of the same size keeps its width", async () => {
+			const { parent, nested } = await openStackDemo({
+				position: "end",
+				sizes: ["300px", "300px"],
+			});
+			const parentEl = parent.element() as HTMLElement;
+			const nestedEl = nested.element();
+
+			// Modal behind peeks out from behind the far side of the front modal without resizing its content
+			expect(parentEl.offsetWidth).toBe(300);
+			expect(parentEl.getBoundingClientRect().left).toBeLessThan(
+				nestedEl.getBoundingClientRect().left
+			);
+		});
+
+		test("side modal behind a larger modal gets its width", async () => {
+			const { parent, nested } = await openStackDemo({
+				position: "end",
+				sizes: ["200px", "300px"],
+			});
+			const parentEl = parent.element() as HTMLElement;
+			const nestedEl = nested.element();
+
+			expect(parentEl.offsetWidth).toBe(300);
+			expect(parentEl.getBoundingClientRect().left).toBeLessThan(
+				nestedEl.getBoundingClientRect().left
+			);
 		});
 
 		test("Escape closes the stacked modals one by one", async () => {
