@@ -1,57 +1,14 @@
-import React from "react";
 import ReactDOM from "react-dom";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import Button from "@/components/Button";
 import Overlay from "@/components/Overlay";
-import { useTheme } from "@/components/Theme";
 import View from "@/components/View";
 import useToggle from "@/hooks/useToggle";
-import { checkPausedTransitions } from "@/utilities/animation";
 import { render } from "@/tests/render";
 
-/**
- * Overlay rendered as active from its first render, recording the active state passed to its render prop.
- * Mounted on the first color mode change so the tests can mount it while the transitions are paused
- */
-const MountedOverlay = (props: {
-	onAfterOpen: () => void;
-	onMount?: () => void;
-	renderStates: boolean[];
-}) => {
-	const { colorMode, invertColorMode } = useTheme();
-	const [mounted, setMounted] = React.useState(false);
-	const { onMount } = props;
-
-	React.useEffect(() => {
-		if (colorMode !== "dark") return;
-		onMount?.();
-		setMounted(true);
-	}, [colorMode, onMount]);
-
-	return (
-		<>
-			<Button onClick={invertColorMode}>Change color mode</Button>
-			<Button onClick={() => setMounted(true)}>Mount overlay</Button>
-			{mounted && (
-				<Overlay active onAfterOpen={props.onAfterOpen}>
-					{(args) => {
-						props.renderStates.push(args.active);
-						return "Content";
-					}}
-				</Overlay>
-			)}
-		</>
-	);
-};
-
 describe("Utility components/Overlay", () => {
-	// Color mode is changed in some of the tests and is written to <html>
-	afterEach(() => {
-		document.documentElement.removeAttribute("data-rs-color-mode");
-	});
-
 	test("children, render props", async () => {
 		await render(<Overlay active>{(args) => (args.active ? "Opened" : "Closed")}</Overlay>);
 
@@ -138,12 +95,18 @@ describe("Utility components/Overlay", () => {
 		});
 	});
 
-	test("mounted as active, animates in", async () => {
+	test("mounted as active together with the provider, animates in", async () => {
 		const handleAfterOpen = vi.fn();
 		const renderStates: boolean[] = [];
 
-		await render(<MountedOverlay onAfterOpen={handleAfterOpen} renderStates={renderStates} />);
-		await userEvent.click(page.getByRole("button", { name: "Mount overlay" }));
+		await render(
+			<Overlay active onAfterOpen={handleAfterOpen}>
+				{(args) => {
+					renderStates.push(args.active);
+					return "Content";
+				}}
+			</Overlay>
+		);
 
 		// onAfterOpen is called only after the open transition ends
 		await vi.waitFor(() => expect(handleAfterOpen).toHaveBeenCalledTimes(1));
@@ -151,22 +114,32 @@ describe("Utility components/Overlay", () => {
 		expect(renderStates.at(-1)).toBe(true);
 	});
 
-	test("mounted as active, animates in while transitions are paused", async () => {
+	test("mounted as active, animates in", async () => {
 		const handleAfterOpen = vi.fn();
 		const renderStates: boolean[] = [];
-		let pausedOnMount = false;
+		const Component = () => {
+			const overlayToggle = useToggle();
 
-		await render(
-			<MountedOverlay
-				onAfterOpen={handleAfterOpen}
-				onMount={() => (pausedOnMount = checkPausedTransitions())}
-				renderStates={renderStates}
-			/>
-		);
-		await userEvent.click(page.getByRole("button", { name: "Change color mode" }));
+			return (
+				<>
+					<Button onClick={overlayToggle.activate}>Mount overlay</Button>
+					{overlayToggle.active && (
+						<Overlay active onAfterOpen={handleAfterOpen}>
+							{(args) => {
+								renderStates.push(args.active);
+								return "Content";
+							}}
+						</Overlay>
+					)}
+				</>
+			);
+		};
 
+		await render(<Component />);
+		await userEvent.click(page.getByRole("button", { name: "Mount overlay" }));
+
+		// onAfterOpen is called only after the open transition ends
 		await vi.waitFor(() => expect(handleAfterOpen).toHaveBeenCalledTimes(1));
-		expect(pausedOnMount).toBe(true);
 		expect(renderStates[0]).toBe(false);
 		expect(renderStates.at(-1)).toBe(true);
 	});

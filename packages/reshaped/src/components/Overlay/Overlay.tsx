@@ -11,7 +11,7 @@ import useIsDismissible from "@/hooks/useIsDismissible";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useScrollLock from "@/hooks/useScrollLock";
 import useToggle from "@/hooks/useToggle";
-import { onNextFrame, checkTransitions, checkPausedTransitions } from "@/utilities/animation";
+import { checkTransitions } from "@/utilities/animation";
 import type * as T from "./Overlay.types";
 import s from "./Overlay.module.css";
 
@@ -47,9 +47,6 @@ const Overlay: React.FC<T.Props> = (props) => {
 	const scopeRef = React.useRef<HTMLDivElement>(null);
 	const contentRef = React.useRef<HTMLDivElement>(null);
 	const { lockScroll, unlockScroll } = useScrollLock({ containerRef });
-
-	const activeRef = React.useRef(active);
-	activeRef.current = active;
 
 	// Store overflow value in case we override it when rendering inside containerRef
 	const originalOverflowRef = React.useRef<string | null>(null);
@@ -186,18 +183,6 @@ const Overlay: React.FC<T.Props> = (props) => {
 	useIsomorphicLayoutEffect(() => {
 		if (!rendered || !mounted) return;
 		if (!transparent) lockScroll();
-
-		// Overlay rendered while the transitions are paused waits for them to still animate
-		if (checkPausedTransitions()) {
-			onNextFrame(() => {
-				// Overlay could have been closed while waiting
-				if (!activeRef.current) return;
-				// Transitions were paused when the overlay got rendered, so the animation is enabled only now
-				if (checkTransitions()) setAnimated(true);
-				show();
-			});
-			return;
-		}
 
 		// Resolving the layout applies the hidden styles of the rendered overlay,
 		// so its transition starts in the same frame instead of waiting for the next ones
