@@ -231,20 +231,20 @@
 		}
 
 		/**
-		 * Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge.
-		 * Width includes the space it peeks out, so it's resolved from its own position
+		 * Gets the width of the modal in front of it, so its width only changes when their sizes are different.
+		 * When the front modal is wider, it keeps its width until the front modal pushes it with its far side.
+		 * It peeks out from behind the far side of the front modal by moving towards it while it scales down,
+		 * so the modals of the same size don't resize their content
 		 */
 		&.--active.--stacked,
 		[dir="rtl"] &.--active.--stacked {
-			--rs-modal-stack-from: calc(
-				var(--rs-modal-stack-next-width) + var(--rs-modal-stack-prev-lift)
-			);
-			--rs-modal-stack-to: calc(var(--rs-modal-stack-width) + var(--rs-modal-stack-lift));
+			--rs-modal-stack-from: var(--rs-modal-stack-next-width);
+			--rs-modal-stack-to: var(--rs-modal-stack-width);
 
-			/* Far side of the front modal, plus the space the modal peeks out from behind it */
+			/* Far side of the front modal */
 			--rs-modal-stack-edge: calc(
 				(var(--rs-modal-stack-width) + var(--rs-modal-inset-start)) * var(--rs-modal-stack-open) -
-					var(--rs-modal-inset-start) + var(--rs-modal-stack-lift)
+					var(--rs-modal-inset-start)
 			);
 
 			width: max(
@@ -253,7 +253,12 @@
 					var(--rs-modal-stack-open),
 				var(--rs-modal-stack-edge)
 			);
-			transform: scale(var(--rs-modal-stack-scale));
+			transform: translate(var(--rs-modal-stack-shift), 0) scale(var(--rs-modal-stack-scale));
+		}
+
+		[dir="rtl"] &.--active.--stacked {
+			transform: translate(calc(-1 * var(--rs-modal-stack-shift)), 0)
+				scale(var(--rs-modal-stack-scale));
 		}
 	}
 
@@ -293,20 +298,20 @@
 		}
 
 		/**
-		 * Gets the width of the modal in front of it and peeks out from behind its side far from the screen edge.
-		 * Width includes the space it peeks out, so it's resolved from its own position
+		 * Gets the width of the modal in front of it, so its width only changes when their sizes are different.
+		 * When the front modal is wider, it keeps its width until the front modal pushes it with its far side.
+		 * It peeks out from behind the far side of the front modal by moving towards it while it scales down,
+		 * so the modals of the same size don't resize their content
 		 */
 		&.--active.--stacked,
 		[dir="rtl"] &.--active.--stacked {
-			--rs-modal-stack-from: calc(
-				var(--rs-modal-stack-next-width) + var(--rs-modal-stack-prev-lift)
-			);
-			--rs-modal-stack-to: calc(var(--rs-modal-stack-width) + var(--rs-modal-stack-lift));
+			--rs-modal-stack-from: var(--rs-modal-stack-next-width);
+			--rs-modal-stack-to: var(--rs-modal-stack-width);
 
-			/* Far side of the front modal, plus the space the modal peeks out from behind it */
+			/* Far side of the front modal */
 			--rs-modal-stack-edge: calc(
 				(var(--rs-modal-stack-width) + var(--rs-modal-inset-end)) * var(--rs-modal-stack-open) -
-					var(--rs-modal-inset-end) + var(--rs-modal-stack-lift)
+					var(--rs-modal-inset-end)
 			);
 
 			width: max(
@@ -315,7 +320,12 @@
 					var(--rs-modal-stack-open),
 				var(--rs-modal-stack-edge)
 			);
-			transform: scale(var(--rs-modal-stack-scale));
+			transform: translate(calc(-1 * var(--rs-modal-stack-shift)), 0)
+				scale(var(--rs-modal-stack-scale));
+		}
+
+		[dir="rtl"] &.--active.--stacked {
+			transform: translate(var(--rs-modal-stack-shift), 0) scale(var(--rs-modal-stack-scale));
 		}
 	}
 
@@ -390,6 +400,12 @@
 	--rs-modal-stack-lift: calc(var(--rs-modal-stack-gap) * min(var(--rs-modal-stack-depth), 2));
 	--rs-modal-stack-prev-lift: calc(
 		var(--rs-modal-stack-gap) * min(var(--rs-modal-stack-depth) - 1, 2)
+	);
+
+	/* Space the modal peeks out from behind the front modal, moving from its position without the front modal */
+	--rs-modal-stack-shift: calc(
+		var(--rs-modal-stack-prev-lift) +
+			(var(--rs-modal-stack-lift) - var(--rs-modal-stack-prev-lift)) * var(--rs-modal-stack-open)
 	);
 
 	pointer-events: none;
