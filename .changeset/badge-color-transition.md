@@ -2,4 +2,4 @@
 "reshaped": patch
 ---
 
-`Badge` now animates its text and icon color together with the background when `color` or `variant` changes, instead of the content switching on a shorter separate timing.
+`Badge` now animates its background and border color with the same duration as its text and icons when `color` or `variant` changes, so the content no longer finishes changing color before the background.

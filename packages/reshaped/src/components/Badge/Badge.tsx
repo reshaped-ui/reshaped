@@ -118,7 +118,7 @@ const Badge = forwardRef<ActionableRef, T.Props>((props, ref) => {
 						attributes={{ "aria-label": dismissAriaLabel }}
 						touchHitbox
 					>
-						<Icon svg={IconClose} size={iconSize} className={s.dismissIcon} />
+						<Icon svg={IconClose} size={iconSize} />
 					</Actionable>
 				)}
 			</span>
