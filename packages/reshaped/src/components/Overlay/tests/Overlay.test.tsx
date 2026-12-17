@@ -8,14 +8,6 @@ import View from "@/components/View";
 import useToggle from "@/hooks/useToggle";
 import { render } from "@/tests/render";
 
-/**
- * Transitions are paused for a couple of frames after the theme is mounted,
- * overlays opened during that time wait for them instead of animating right away
- */
-const waitForTransitions = () => {
-	return expect.element(document.documentElement).not.toHaveAttribute("data-rs-no-transition");
-};
-
 describe("Utility components/Overlay", () => {
 	test("children, render props", async () => {
 		await render(<Overlay active>{(args) => (args.active ? "Opened" : "Closed")}</Overlay>);
@@ -101,6 +93,55 @@ describe("Utility components/Overlay", () => {
 			expect(handleAfterClose).toHaveBeenCalledTimes(3);
 			expect(handleAfterClose).toHaveBeenLastCalledWith();
 		});
+	});
+
+	test("mounted as active together with the provider, animates in", async () => {
+		const handleAfterOpen = vi.fn();
+		const renderStates: boolean[] = [];
+
+		await render(
+			<Overlay active onAfterOpen={handleAfterOpen}>
+				{(args) => {
+					renderStates.push(args.active);
+					return "Content";
+				}}
+			</Overlay>
+		);
+
+		// onAfterOpen is called only after the open transition ends
+		await vi.waitFor(() => expect(handleAfterOpen).toHaveBeenCalledTimes(1));
+		expect(renderStates[0]).toBe(false);
+		expect(renderStates.at(-1)).toBe(true);
+	});
+
+	test("mounted as active, animates in", async () => {
+		const handleAfterOpen = vi.fn();
+		const renderStates: boolean[] = [];
+		const Component = () => {
+			const overlayToggle = useToggle();
+
+			return (
+				<>
+					<Button onClick={overlayToggle.activate}>Mount overlay</Button>
+					{overlayToggle.active && (
+						<Overlay active onAfterOpen={handleAfterOpen}>
+							{(args) => {
+								renderStates.push(args.active);
+								return "Content";
+							}}
+						</Overlay>
+					)}
+				</>
+			);
+		};
+
+		await render(<Component />);
+		await userEvent.click(page.getByRole("button", { name: "Mount overlay" }));
+
+		// onAfterOpen is called only after the open transition ends
+		await vi.waitFor(() => expect(handleAfterOpen).toHaveBeenCalledTimes(1));
+		expect(renderStates[0]).toBe(false);
+		expect(renderStates.at(-1)).toBe(true);
 	});
 
 	test("disableCloseOnClick", async () => {
@@ -204,7 +245,6 @@ describe("Utility components/Overlay", () => {
 			);
 		};
 		await render(<Component />);
-		await waitForTransitions();
 
 		// Clicked programmatically to check the overlay in the frame following the click
 		(page.getByRole("button", { name: "Open overlay" }).element() as HTMLElement).click();
@@ -243,7 +283,6 @@ describe("Utility components/Overlay", () => {
 			);
 		};
 		await render(<Component />);
-		await waitForTransitions();
 
 		const openTrigger = page.getByRole("button", { name: "Open overlay" }).element() as HTMLElement;
 		const closeTrigger = page

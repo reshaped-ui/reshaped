@@ -11,7 +11,7 @@ import useIsDismissible from "@/hooks/useIsDismissible";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useScrollLock from "@/hooks/useScrollLock";
 import useToggle from "@/hooks/useToggle";
-import { onNextFrame, checkTransitions, checkPausedTransitions } from "@/utilities/animation";
+import { checkTransitions } from "@/utilities/animation";
 import type * as T from "./Overlay.types";
 import s from "./Overlay.module.css";
 
@@ -48,18 +48,18 @@ const Overlay: React.FC<T.Props> = (props) => {
 	const contentRef = React.useRef<HTMLDivElement>(null);
 	const { lockScroll, unlockScroll } = useScrollLock({ containerRef });
 
-	const activeRef = React.useRef(active);
-	activeRef.current = active;
-
 	// Store overflow value in case we override it when rendering inside containerRef
 	const originalOverflowRef = React.useRef<string | null>(null);
 
 	// Store mouseDown clicks that should close the overlay to then use it in mouseUp
 	const isMouseDownValidRef = React.useRef(false);
 
-	// Separating rendered and visible states to make sure animation is triggered only once overlay was added to the dom
+	/**
+	 * Separating rendered and visible states to make sure animation is triggered only once overlay was added to the dom.
+	 * Overlay mounted as active always starts hidden, so it animates in the same way as when it's opened later
+	 */
 	const { active: rendered, activate: render, deactivate: remove } = useToggle(active || false);
-	const { active: visible, activate: show, deactivate: hide } = useToggle(active || false);
+	const { active: visible, activate: show, deactivate: hide } = useToggle(false);
 	const isDismissible = useIsDismissible({ active, contentRef });
 	const shouldBeContained = containerRef && contained !== false;
 
@@ -183,15 +183,6 @@ const Overlay: React.FC<T.Props> = (props) => {
 	useIsomorphicLayoutEffect(() => {
 		if (!rendered || !mounted) return;
 		if (!transparent) lockScroll();
-
-		// Overlay rendered while the transitions are paused waits for them to still animate
-		if (checkPausedTransitions()) {
-			onNextFrame(() => {
-				// Overlay could have been closed while waiting
-				if (activeRef.current) show();
-			});
-			return;
-		}
 
 		// Resolving the layout applies the hidden styles of the rendered overlay,
 		// so its transition starts in the same frame instead of waiting for the next ones

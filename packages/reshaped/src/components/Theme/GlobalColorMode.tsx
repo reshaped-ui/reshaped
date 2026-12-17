@@ -28,13 +28,29 @@ const GlobalColorMode: React.FC<T.GlobalColorModeProps> = (props) => {
 		[scopeRef, parentGlobalColorMode]
 	);
 
+	const mountedRef = React.useRef(false);
+
+	/**
+	 * Transitions are paused while the color mode changes, so the colors are swapped instantly instead of animating.
+	 * Page is rendered with its initial color mode already applied, so there is nothing to pause on mount
+	 */
 	useIsomorphicLayoutEffect(() => {
+		if (!mountedRef.current) return;
+
 		disableTransitions();
 
 		onNextFrame(() => {
 			enableTransitions();
 		});
 	}, [mode, passedMode]);
+
+	// Resetting on unmount keeps the StrictMode effect re-run from counting as a change
+	useIsomorphicLayoutEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
 
 	/**
 	 * In case color mode was set in html but was not provided to the provider - hydrate the state
