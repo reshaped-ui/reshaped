@@ -11,7 +11,12 @@ import useIsDismissible from "@/hooks/useIsDismissible";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useScrollLock from "@/hooks/useScrollLock";
 import useToggle from "@/hooks/useToggle";
-import { onNextFrame, checkTransitions, checkPausedTransitions } from "@/utilities/animation";
+import {
+	onNextFrame,
+	checkTransitions,
+	checkPausedTransitions,
+	checkReducedMotion,
+} from "@/utilities/animation";
 import type * as T from "./Overlay.types";
 import s from "./Overlay.module.css";
 
@@ -57,9 +62,12 @@ const Overlay: React.FC<T.Props> = (props) => {
 	// Store mouseDown clicks that should close the overlay to then use it in mouseUp
 	const isMouseDownValidRef = React.useRef(false);
 
-	// Separating rendered and visible states to make sure animation is triggered only once overlay was added to the dom
+	/**
+	 * Separating rendered and visible states to make sure animation is triggered only once overlay was added to the dom.
+	 * Overlay mounted as active is rendered right away but always starts hidden, so it animates in the same way
+	 */
 	const { active: rendered, activate: render, deactivate: remove } = useToggle(active || false);
-	const { active: visible, activate: show, deactivate: hide } = useToggle(active || false);
+	const { active: visible, activate: show, deactivate: hide } = useToggle(false);
 	const isDismissible = useIsDismissible({ active, contentRef });
 	const shouldBeContained = containerRef && contained !== false;
 
@@ -188,7 +196,10 @@ const Overlay: React.FC<T.Props> = (props) => {
 		if (checkPausedTransitions()) {
 			onNextFrame(() => {
 				// Overlay could have been closed while waiting
-				if (activeRef.current) show();
+				if (!activeRef.current) return;
+				// Transitions were paused when the overlay got rendered, so the animation is enabled only now
+				if (!checkReducedMotion()) setAnimated(true);
+				show();
 			});
 			return;
 		}

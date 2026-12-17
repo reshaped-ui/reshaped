@@ -103,6 +103,56 @@ describe("Utility components/Overlay", () => {
 		});
 	});
 
+	test("mounted as active, animates in while transitions are paused", async () => {
+		const handleAfterOpen = vi.fn();
+		const renderStates: boolean[] = [];
+
+		// Rendered together with the provider, which pauses the transitions on mount
+		await render(
+			<Overlay active onAfterOpen={handleAfterOpen}>
+				{(args) => {
+					renderStates.push(args.active);
+					return "Content";
+				}}
+			</Overlay>
+		);
+
+		// onAfterOpen is called only after the open transition ends
+		await vi.waitFor(() => expect(handleAfterOpen).toHaveBeenCalledTimes(1));
+		expect(renderStates[0]).toBe(false);
+		expect(renderStates.at(-1)).toBe(true);
+	});
+
+	test("mounted as active, animates in", async () => {
+		const handleAfterOpen = vi.fn();
+		const renderStates: boolean[] = [];
+		const Component = () => {
+			const overlayToggle = useToggle();
+
+			return (
+				<>
+					<Button onClick={() => overlayToggle.activate()}>Mount overlay</Button>
+					{overlayToggle.active && (
+						<Overlay active onAfterOpen={handleAfterOpen}>
+							{(args) => {
+								renderStates.push(args.active);
+								return "Content";
+							}}
+						</Overlay>
+					)}
+				</>
+			);
+		};
+
+		await render(<Component />);
+		await waitForTransitions();
+		await userEvent.click(page.getByRole("button", { name: "Mount overlay" }));
+
+		await vi.waitFor(() => expect(handleAfterOpen).toHaveBeenCalledTimes(1));
+		expect(renderStates[0]).toBe(false);
+		expect(renderStates.at(-1)).toBe(true);
+	});
+
 	test("disableCloseOnClick", async () => {
 		const handleClose = vi.fn();
 		await render(
