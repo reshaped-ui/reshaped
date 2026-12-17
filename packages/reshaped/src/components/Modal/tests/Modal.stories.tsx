@@ -264,6 +264,9 @@ export const stacking = {
 			<Example.Item title="position: end, modals with different width">
 				<StackDemo position="end" sizes={stackSizes} />
 			</Example.Item>
+			<Example.Item title="position: end, modals with the same width">
+				<StackDemo position="end" />
+			</Example.Item>
 			<Example.Item title={["responsive position", "[s] bottom", "[m] end"]}>
 				<StackDemo position={{ s: "bottom", m: "end" }} sizes={stackSizes} />
 			</Example.Item>
