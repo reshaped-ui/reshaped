@@ -2,6 +2,7 @@
 
 import React from "react";
 
+import usePrevious from "@/hooks/_internal/usePrevious";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import { disableTransitions, enableTransitions, onNextFrame } from "@/utilities/animation";
 import type * as G from "@/types/global";
@@ -28,24 +29,24 @@ const GlobalColorMode: React.FC<T.GlobalColorModeProps> = (props) => {
 		[scopeRef, parentGlobalColorMode]
 	);
 
-	const prevModeRef = React.useRef({ mode, passedMode });
+	// Updated after the layout effects, so the effect below still compares with the values of the previous commit
+	const prevMode = usePrevious(mode);
+	const prevPassedMode = usePrevious(passedMode);
 
 	/**
 	 * Transitions are paused while the color mode changes, so the colors are swapped instantly instead of animating.
 	 * Mount is skipped since the colors are applied there for the first time and there is nothing to animate from.
-	 * Comparing with the previous values instead of a mounted flag keeps the StrictMode double effect run from pausing them
+	 * Comparing the values instead of using a mounted flag keeps the StrictMode double effect run from pausing them
 	 */
 	useIsomorphicLayoutEffect(() => {
-		const prevMode = prevModeRef.current;
-		if (prevMode.mode === mode && prevMode.passedMode === passedMode) return;
+		if (prevMode === mode && prevPassedMode === passedMode) return;
 
-		prevModeRef.current = { mode, passedMode };
 		disableTransitions();
 
 		onNextFrame(() => {
 			enableTransitions();
 		});
-	}, [mode, passedMode]);
+	}, [mode, passedMode, prevMode, prevPassedMode]);
 
 	/**
 	 * In case color mode was set in html but was not provided to the provider - hydrate the state

@@ -23,18 +23,11 @@ export const checkPausedTransitions = () => {
 	return document.documentElement.hasAttribute(transitionAttribute);
 };
 
-/**
- * Reduced motion preference of the user, transitions are not used while it's enabled.
- * Environments without matchMedia are treated as reduced motion since they can't run the transitions reliably
- */
-export const checkReducedMotion = () => {
-	if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
-	return window.matchMedia(reducedMotionMediaQuery).matches;
-};
-
 export const checkTransitions = () => {
 	if (document.documentElement.hasAttribute(transitionAttribute)) return false;
-	return !checkReducedMotion();
+
+	if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+	return !window.matchMedia(reducedMotionMediaQuery).matches;
 };
 
 /**

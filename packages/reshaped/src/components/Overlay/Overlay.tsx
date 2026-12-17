@@ -11,12 +11,7 @@ import useIsDismissible from "@/hooks/useIsDismissible";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useScrollLock from "@/hooks/useScrollLock";
 import useToggle from "@/hooks/useToggle";
-import {
-	onNextFrame,
-	checkTransitions,
-	checkPausedTransitions,
-	checkReducedMotion,
-} from "@/utilities/animation";
+import { onNextFrame, checkTransitions, checkPausedTransitions } from "@/utilities/animation";
 import type * as T from "./Overlay.types";
 import s from "./Overlay.module.css";
 
@@ -64,7 +59,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 
 	/**
 	 * Separating rendered and visible states to make sure animation is triggered only once overlay was added to the dom.
-	 * Overlay mounted as active is rendered right away but always starts hidden, so it animates in the same way
+	 * Overlay mounted as active always starts hidden, so it animates in the same way as when it's opened later
 	 */
 	const { active: rendered, activate: render, deactivate: remove } = useToggle(active || false);
 	const { active: visible, activate: show, deactivate: hide } = useToggle(false);
@@ -198,7 +193,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 				// Overlay could have been closed while waiting
 				if (!activeRef.current) return;
 				// Transitions were paused when the overlay got rendered, so the animation is enabled only now
-				if (!checkReducedMotion()) setAnimated(true);
+				if (checkTransitions()) setAnimated(true);
 				show();
 			});
 			return;

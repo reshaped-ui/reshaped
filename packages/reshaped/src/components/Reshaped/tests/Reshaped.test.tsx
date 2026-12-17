@@ -1,5 +1,5 @@
 import React from "react";
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import Button from "@/components/Button";
@@ -28,29 +28,17 @@ const ControlledMode = () => {
  * Counts how many times transitions get paused on <html>,
  * since the pause lasts only a couple of frames and could be missed by asserting on the attribute
  */
-const observeTransitionPauses = () => {
-	let count = 0;
-	// The attribute had no previous value when it gets added
-	const handleRecords = (records: MutationRecord[]) => {
-		records.forEach((record) => {
-			if (record.oldValue === null) count += 1;
-		});
-	};
-	const observer = new MutationObserver(handleRecords);
-
-	observer.observe(html, {
-		attributes: true,
-		attributeFilter: ["data-rs-no-transition"],
-		attributeOldValue: true,
+let transitionPauses = 0;
+// The attribute had no previous value when it gets added
+const countTransitionPauses = (records: MutationRecord[]) => {
+	records.forEach((record) => {
+		if (record.oldValue === null) transitionPauses += 1;
 	});
-
-	return {
-		getCount: () => {
-			handleRecords(observer.takeRecords());
-			return count;
-		},
-		disconnect: () => observer.disconnect(),
-	};
+};
+const transitionObserver = new MutationObserver(countTransitionPauses);
+const getTransitionPauses = () => {
+	countTransitionPauses(transitionObserver.takeRecords());
+	return transitionPauses;
 };
 
 const ScopedComponent = () => {
@@ -65,6 +53,17 @@ describe("Utility components/Reshaped", () => {
 		["data-rs-theme", "data-rs-color-mode", "data-rs-keyboard", "dir"].forEach((attribute) => {
 			html.removeAttribute(attribute);
 		});
+
+		transitionPauses = 0;
+		transitionObserver.observe(html, {
+			attributes: true,
+			attributeFilter: ["data-rs-no-transition"],
+			attributeOldValue: true,
+		});
+	});
+
+	afterEach(() => {
+		transitionObserver.disconnect();
 	});
 
 	test("colorMode, controlled", async () => {
@@ -159,37 +158,31 @@ describe("Utility components/Reshaped", () => {
 	});
 
 	test("transitions aren't paused on mount", async () => {
-		const pauses = observeTransitionPauses();
-
 		await renderBare(<Reshaped theme="slate">Hello</Reshaped>);
 		await expect.element(html).toHaveAttribute("data-rs-color-mode", "light");
 
-		expect(pauses.getCount()).toBe(0);
-		pauses.disconnect();
+		expect(getTransitionPauses()).toBe(0);
 	});
 
 	test("transitions are paused while color mode changes", async () => {
 		await renderBare(<ControlledMode />);
 		await expect.element(html).toHaveAttribute("data-rs-color-mode", "dark");
 
-		const pauses = observeTransitionPauses();
+		const pausesBefore = getTransitionPauses();
 		await userEvent.click(page.getByRole("button", { name: "Toggle color mode" }));
 
 		await expect.element(html).toHaveAttribute("data-rs-color-mode", "light");
-		expect(pauses.getCount()).toBe(1);
+		expect(getTransitionPauses()).toBe(pausesBefore + 1);
 		// Transitions are enabled back after a couple of frames
 		await expect.element(html).not.toHaveAttribute("data-rs-no-transition");
-		pauses.disconnect();
 	});
 
 	test("transitions are paused when color mode is hydrated from html", async () => {
 		html.setAttribute("data-rs-color-mode", "dark");
-		const pauses = observeTransitionPauses();
 
 		await renderBare(<Reshaped theme="slate">Hello</Reshaped>);
 
 		await expect.element(html).toHaveAttribute("data-rs-color-mode", "dark");
-		expect(pauses.getCount()).toBe(1);
-		pauses.disconnect();
+		expect(getTransitionPauses()).toBe(1);
 	});
 });

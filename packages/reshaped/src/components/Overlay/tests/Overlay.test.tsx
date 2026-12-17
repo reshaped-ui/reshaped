@@ -12,11 +12,38 @@ import { checkPausedTransitions } from "@/utilities/animation";
 import { render } from "@/tests/render";
 
 /**
- * Transitions are paused for a couple of frames when the color mode changes,
- * overlays opened during that time wait for them instead of animating right away
+ * Overlay rendered as active from its first render, recording the active state passed to its render prop.
+ * Mounted on the first color mode change so the tests can mount it while the transitions are paused
  */
-const waitForTransitions = () => {
-	return expect.element(document.documentElement).not.toHaveAttribute("data-rs-no-transition");
+const MountedOverlay = (props: {
+	onAfterOpen: () => void;
+	onMount?: () => void;
+	renderStates: boolean[];
+}) => {
+	const { colorMode, invertColorMode } = useTheme();
+	const [mounted, setMounted] = React.useState(false);
+	const { onMount } = props;
+
+	React.useEffect(() => {
+		if (colorMode !== "dark") return;
+		onMount?.();
+		setMounted(true);
+	}, [colorMode, onMount]);
+
+	return (
+		<>
+			<Button onClick={invertColorMode}>Change color mode</Button>
+			<Button onClick={() => setMounted(true)}>Mount overlay</Button>
+			{mounted && (
+				<Overlay active onAfterOpen={props.onAfterOpen}>
+					{(args) => {
+						props.renderStates.push(args.active);
+						return "Content";
+					}}
+				</Overlay>
+			)}
+		</>
+	);
 };
 
 describe("Utility components/Overlay", () => {
@@ -111,74 +138,35 @@ describe("Utility components/Overlay", () => {
 		});
 	});
 
-	test("mounted as active, animates in while transitions are paused", async () => {
+	test("mounted as active, animates in", async () => {
 		const handleAfterOpen = vi.fn();
 		const renderStates: boolean[] = [];
-		let pausedOnMount = false;
-		const Component = () => {
-			const { colorMode, invertColorMode } = useTheme();
-			const overlayToggle = useToggle();
-			const { activate } = overlayToggle;
 
-			// Mounted right after the color mode change, while the transitions are paused
-			React.useEffect(() => {
-				if (colorMode !== "dark") return;
-				pausedOnMount = checkPausedTransitions();
-				activate();
-			}, [colorMode, activate]);
-
-			return (
-				<>
-					<Button onClick={invertColorMode}>Change color mode</Button>
-					{overlayToggle.active && (
-						<Overlay active onAfterOpen={handleAfterOpen}>
-							{(args) => {
-								renderStates.push(args.active);
-								return "Content";
-							}}
-						</Overlay>
-					)}
-				</>
-			);
-		};
-
-		await render(<Component />);
-		await waitForTransitions();
-		await userEvent.click(page.getByRole("button", { name: "Change color mode" }));
+		await render(<MountedOverlay onAfterOpen={handleAfterOpen} renderStates={renderStates} />);
+		await userEvent.click(page.getByRole("button", { name: "Mount overlay" }));
 
 		// onAfterOpen is called only after the open transition ends
 		await vi.waitFor(() => expect(handleAfterOpen).toHaveBeenCalledTimes(1));
-		expect(pausedOnMount).toBe(true);
 		expect(renderStates[0]).toBe(false);
 		expect(renderStates.at(-1)).toBe(true);
 	});
 
-	test("mounted as active, animates in", async () => {
+	test("mounted as active, animates in while transitions are paused", async () => {
 		const handleAfterOpen = vi.fn();
 		const renderStates: boolean[] = [];
-		const Component = () => {
-			const overlayToggle = useToggle();
+		let pausedOnMount = false;
 
-			return (
-				<>
-					<Button onClick={() => overlayToggle.activate()}>Mount overlay</Button>
-					{overlayToggle.active && (
-						<Overlay active onAfterOpen={handleAfterOpen}>
-							{(args) => {
-								renderStates.push(args.active);
-								return "Content";
-							}}
-						</Overlay>
-					)}
-				</>
-			);
-		};
-
-		await render(<Component />);
-		await waitForTransitions();
-		await userEvent.click(page.getByRole("button", { name: "Mount overlay" }));
+		await render(
+			<MountedOverlay
+				onAfterOpen={handleAfterOpen}
+				onMount={() => (pausedOnMount = checkPausedTransitions())}
+				renderStates={renderStates}
+			/>
+		);
+		await userEvent.click(page.getByRole("button", { name: "Change color mode" }));
 
 		await vi.waitFor(() => expect(handleAfterOpen).toHaveBeenCalledTimes(1));
+		expect(pausedOnMount).toBe(true);
 		expect(renderStates[0]).toBe(false);
 		expect(renderStates.at(-1)).toBe(true);
 	});
@@ -284,7 +272,6 @@ describe("Utility components/Overlay", () => {
 			);
 		};
 		await render(<Component />);
-		await waitForTransitions();
 
 		// Clicked programmatically to check the overlay in the frame following the click
 		(page.getByRole("button", { name: "Open overlay" }).element() as HTMLElement).click();
@@ -323,7 +310,6 @@ describe("Utility components/Overlay", () => {
 			);
 		};
 		await render(<Component />);
-		await waitForTransitions();
 
 		const openTrigger = page.getByRole("button", { name: "Open overlay" }).element() as HTMLElement;
 		const closeTrigger = page
