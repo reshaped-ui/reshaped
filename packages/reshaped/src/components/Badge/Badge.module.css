@@ -23,8 +23,13 @@
 
 	/* GPU for container positioning */
 	backface-visibility: hidden;
-	transition: var(--rs-duration-medium) var(--rs-easing-standard);
-	transition-property: transform, opacity, box-shadow, background-color;
+
+	/* Colors use the same duration as the color transition of Text and Icon in the content */
+	transition:
+		transform var(--rs-duration-medium) var(--rs-easing-standard),
+		opacity var(--rs-duration-medium) var(--rs-easing-standard),
+		box-shadow var(--rs-duration-fast) var(--rs-easing-standard),
+		background-color var(--rs-duration-fast) var(--rs-easing-standard);
 }
 
 .root.--empty {
