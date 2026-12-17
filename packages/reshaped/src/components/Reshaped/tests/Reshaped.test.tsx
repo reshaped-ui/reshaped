@@ -24,6 +24,35 @@ const ControlledMode = () => {
 	);
 };
 
+/**
+ * Counts how many times transitions get paused on <html>,
+ * since the pause lasts only a couple of frames and could be missed by asserting on the attribute
+ */
+const observeTransitionPauses = () => {
+	let count = 0;
+	// The attribute had no previous value when it gets added
+	const handleRecords = (records: MutationRecord[]) => {
+		records.forEach((record) => {
+			if (record.oldValue === null) count += 1;
+		});
+	};
+	const observer = new MutationObserver(handleRecords);
+
+	observer.observe(html, {
+		attributes: true,
+		attributeFilter: ["data-rs-no-transition"],
+		attributeOldValue: true,
+	});
+
+	return {
+		getCount: () => {
+			handleRecords(observer.takeRecords());
+			return count;
+		},
+		disconnect: () => observer.disconnect(),
+	};
+};
+
 const ScopedComponent = () => {
 	const { invertColorMode } = useTheme();
 
@@ -127,5 +156,40 @@ describe("Utility components/Reshaped", () => {
 
 		await userEvent.click(document.body);
 		await expect.element(html).not.toHaveAttribute(attribute);
+	});
+
+	test("transitions aren't paused on mount", async () => {
+		const pauses = observeTransitionPauses();
+
+		await renderBare(<Reshaped theme="slate">Hello</Reshaped>);
+		await expect.element(html).toHaveAttribute("data-rs-color-mode", "light");
+
+		expect(pauses.getCount()).toBe(0);
+		pauses.disconnect();
+	});
+
+	test("transitions are paused while color mode changes", async () => {
+		await renderBare(<ControlledMode />);
+		await expect.element(html).toHaveAttribute("data-rs-color-mode", "dark");
+
+		const pauses = observeTransitionPauses();
+		await userEvent.click(page.getByRole("button", { name: "Toggle color mode" }));
+
+		await expect.element(html).toHaveAttribute("data-rs-color-mode", "light");
+		expect(pauses.getCount()).toBe(1);
+		// Transitions are enabled back after a couple of frames
+		await expect.element(html).not.toHaveAttribute("data-rs-no-transition");
+		pauses.disconnect();
+	});
+
+	test("transitions are paused when color mode is hydrated from html", async () => {
+		html.setAttribute("data-rs-color-mode", "dark");
+		const pauses = observeTransitionPauses();
+
+		await renderBare(<Reshaped theme="slate">Hello</Reshaped>);
+
+		await expect.element(html).toHaveAttribute("data-rs-color-mode", "dark");
+		expect(pauses.getCount()).toBe(1);
+		pauses.disconnect();
 	});
 });

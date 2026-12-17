@@ -1,15 +1,18 @@
+import React from "react";
 import ReactDOM from "react-dom";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import Button from "@/components/Button";
 import Overlay from "@/components/Overlay";
+import { useTheme } from "@/components/Theme";
 import View from "@/components/View";
 import useToggle from "@/hooks/useToggle";
+import { checkPausedTransitions } from "@/utilities/animation";
 import { render } from "@/tests/render";
 
 /**
- * Transitions are paused for a couple of frames after the theme is mounted,
+ * Transitions are paused for a couple of frames when the color mode changes,
  * overlays opened during that time wait for them instead of animating right away
  */
 const waitForTransitions = () => {
@@ -17,6 +20,11 @@ const waitForTransitions = () => {
 };
 
 describe("Utility components/Overlay", () => {
+	// Color mode is changed in some of the tests and is written to <html>
+	afterEach(() => {
+		document.documentElement.removeAttribute("data-rs-color-mode");
+	});
+
 	test("children, render props", async () => {
 		await render(<Overlay active>{(args) => (args.active ? "Opened" : "Closed")}</Overlay>);
 
@@ -106,19 +114,41 @@ describe("Utility components/Overlay", () => {
 	test("mounted as active, animates in while transitions are paused", async () => {
 		const handleAfterOpen = vi.fn();
 		const renderStates: boolean[] = [];
+		let pausedOnMount = false;
+		const Component = () => {
+			const { colorMode, invertColorMode } = useTheme();
+			const overlayToggle = useToggle();
+			const { activate } = overlayToggle;
 
-		// Rendered together with the provider, which pauses the transitions on mount
-		await render(
-			<Overlay active onAfterOpen={handleAfterOpen}>
-				{(args) => {
-					renderStates.push(args.active);
-					return "Content";
-				}}
-			</Overlay>
-		);
+			// Mounted right after the color mode change, while the transitions are paused
+			React.useEffect(() => {
+				if (colorMode !== "dark") return;
+				pausedOnMount = checkPausedTransitions();
+				activate();
+			}, [colorMode, activate]);
+
+			return (
+				<>
+					<Button onClick={invertColorMode}>Change color mode</Button>
+					{overlayToggle.active && (
+						<Overlay active onAfterOpen={handleAfterOpen}>
+							{(args) => {
+								renderStates.push(args.active);
+								return "Content";
+							}}
+						</Overlay>
+					)}
+				</>
+			);
+		};
+
+		await render(<Component />);
+		await waitForTransitions();
+		await userEvent.click(page.getByRole("button", { name: "Change color mode" }));
 
 		// onAfterOpen is called only after the open transition ends
 		await vi.waitFor(() => expect(handleAfterOpen).toHaveBeenCalledTimes(1));
+		expect(pausedOnMount).toBe(true);
 		expect(renderStates[0]).toBe(false);
 		expect(renderStates.at(-1)).toBe(true);
 	});

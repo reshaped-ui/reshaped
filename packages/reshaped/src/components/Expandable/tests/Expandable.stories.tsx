@@ -5,7 +5,7 @@ import { expect, fn, Mock, userEvent, waitFor } from "storybook/test";
 import Button from "@/components/Button";
 import Expandable from "@/components/Expandable";
 import View from "@/components/View";
-import { checkTransitions } from "@/utilities/animation";
+import { checkTransitions, onNextFrame } from "@/utilities/animation";
 import { Example, Placeholder } from "@/utilities/storybook";
 
 export default {
@@ -114,8 +114,10 @@ export const onAfterClose: StoryObj<{ handleAfterClose: Mock }> = {
 		const trigger = canvas.getByRole("button", { name: "Toggle" });
 		const content = canvas.getByRole("region", { hidden: true });
 
-		// Transitions are locked for a frame while the color mode is applied
+		// Transitions are locked for a couple of frames while the color mode is applied
 		await waitFor(() => expect(checkTransitions()).toBe(true));
+		// Expandable rendered as active starts animating a couple of frames after it mounts
+		await new Promise<void>((resolve) => onNextFrame(resolve));
 
 		expect(handleAfterClose).not.toBeCalled();
 
