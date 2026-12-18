@@ -7,13 +7,16 @@
 	position: absolute;
 	font-size: 16px;
 
-	/* Keep input focusable on ios */
+	/*
+	 * Input stays on top of the items and receives all pointer events, so mobile browsers show the native paste menu on long press.
+	 * It's not hidden with opacity to keep it focusable and interactive on iOS,
+	 * its text, caret and selection are transparent instead and the items render the value
+	 */
 	background: transparent;
 	color: transparent;
 	border: transparent;
 	outline: none;
 	caret-color: transparent;
-	vertical-align: top;
 	inset: 0;
 	width: 100%;
 	height: 100%;
@@ -21,12 +24,6 @@
 	cursor: text;
 	padding: 0;
 	margin: 0;
-
-	/*
-	 * Input stays on top of the items and receives all pointer events,
-	 * so mobile browsers show the native paste menu on long press.
-	 * Its text, caret and selection are transparent and the items render the value instead
-	 */
 	-webkit-tap-highlight-color: transparent;
 
 	/* stylelint-disable-next-line plugin/browser-compat -- iOS Safari uses caret-color for the selection instead */

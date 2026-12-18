@@ -275,6 +275,11 @@ describe("Components/PinField", () => {
 		paste("98 76");
 
 		await expect.element(input).toHaveValue("9876");
+
+		el.setSelectionRange(1, 3);
+		paste("5");
+
+		await expect.element(input).toHaveValue("956");
 	});
 
 	test("paste without focus", async () => {
