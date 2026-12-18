@@ -66,6 +66,7 @@ const PinFieldControlled: React.FC<T.ControlledProps> = (props) => {
 	 */
 	const modeRef = React.useRef<"type" | "edit">(value.length === valueLength ? "edit" : "type");
 	const inputRef = React.useRef<HTMLInputElement>(null);
+	const itemRefs = React.useRef<(HTMLDivElement | null)[]>([]);
 	const nodes = [];
 
 	/**
@@ -151,30 +152,37 @@ const PinFieldControlled: React.FC<T.ControlledProps> = (props) => {
 
 	const handlePaste = (e: React.ClipboardEvent) => {
 		const el = inputRef.current;
-		if (focusedIndex === null || !el) return;
+		if (!el) return;
 
 		/**
-		 * Pasted codes are often formatted with whitespace, e.g. "123 456", so it gets removed before validation
+		 * Paste starts from the selection start, which also covers the whole value being selected with a long press on mobile.
+		 * Focused index is used as a fallback in case the selection is not available
+		 */
+		const startIndex = el.selectionStart ?? focusedIndex ?? 0;
+
+		/**
+		 * Pasted codes are often formatted with whitespace or dashes, e.g. "123 456" or "123-456",
+		 * so they get removed before validation
 		 */
 		const pastedData = e.clipboardData.getData("text");
-		const data = pastedData.replace(/\s/g, "");
+		const data = pastedData.replace(/[\s-]/g, "");
 
 		/**
 		 * Input might not have enough space for pasting the value so we free up space based on the pasted value length
 		 */
-		const updatedValue = value.slice(0, focusedIndex) + value.slice(focusedIndex + data.length);
+		const updatedValue = value.slice(0, startIndex) + value.slice(startIndex + data.length);
 
 		if (data !== pastedData) {
 			/**
-			 * Native paste would insert the whitespace, so the value is inserted manually
+			 * Native paste would insert the removed characters, so the value is inserted manually
 			 * and the input event is triggered to go through the same validation as typing
 			 */
 			e.preventDefault();
 
 			const nextValue = (
-				updatedValue.slice(0, focusedIndex) +
+				updatedValue.slice(0, startIndex) +
 				data +
-				updatedValue.slice(focusedIndex)
+				updatedValue.slice(startIndex)
 			).slice(0, valueLength);
 			const nativeValueSetter = Object.getOwnPropertyDescriptor(
 				window.HTMLInputElement.prototype,
@@ -182,7 +190,7 @@ const PinFieldControlled: React.FC<T.ControlledProps> = (props) => {
 			)!.set!;
 
 			nativeValueSetter.call(el, nextValue);
-			el.setSelectionRange(focusedIndex + data.length, focusedIndex + data.length);
+			el.setSelectionRange(startIndex + data.length, startIndex + data.length);
 			el.dispatchEvent(new Event("input", { bubbles: true }));
 			return;
 		}
@@ -192,7 +200,7 @@ const PinFieldControlled: React.FC<T.ControlledProps> = (props) => {
 		 */
 
 		el.value = updatedValue;
-		el.selectionEnd = focusedIndex;
+		el.selectionEnd = startIndex;
 	};
 
 	const handleInput = (event: React.InputEvent<HTMLInputElement>) => {
@@ -223,12 +231,30 @@ const PinFieldControlled: React.FC<T.ControlledProps> = (props) => {
 	};
 
 	/**
-	 * Manually handle correct caret position when any of the items are clicked
+	 * Input covers all items to keep the native mobile behavior, like showing the paste menu on long press.
+	 * Clicked item is resolved based on the pointer position, falling back to the closest item when clicking the gaps between them
 	 */
-	const handleItemClick = (event: React.MouseEvent | React.TouchEvent, index: number) => {
+	const handleClick = (event: React.MouseEvent<HTMLInputElement>) => {
+		inputAttributes?.onClick?.(event);
+
 		if (!inputRef.current || disabled) return;
 
-		inputRef.current.focus();
+		let index = -1;
+		let minDistance = Infinity;
+
+		itemRefs.current.forEach((el, i) => {
+			if (!el) return;
+
+			const rect = el.getBoundingClientRect();
+			const distance = Math.max(rect.left - event.clientX, 0, event.clientX - rect.right);
+
+			if (distance < minDistance) {
+				minDistance = distance;
+				index = i;
+			}
+		});
+
+		if (index === -1) return;
 
 		modeRef.current = index >= value.length ? "type" : "edit";
 		syncSelection(index);
@@ -258,12 +284,8 @@ const PinFieldControlled: React.FC<T.ControlledProps> = (props) => {
 				attributes={{
 					// Only the input is exposed to assistive technologies, items are a visual representation of its value
 					"aria-hidden": true,
-					onMouseDown: (e) => {
-						e.preventDefault();
-						handleItemClick(e, i);
-					},
-					onTouchStart: (e) => {
-						handleItemClick(e, i);
+					ref: (el: HTMLDivElement | null) => {
+						itemRefs.current[i] = el;
 					},
 				}}
 			>
@@ -291,6 +313,7 @@ const PinFieldControlled: React.FC<T.ControlledProps> = (props) => {
 				onBlur={handleBlur}
 				onPaste={handlePaste}
 				onInput={handleInput}
+				onClick={handleClick}
 				value={value}
 				name={name}
 				maxLength={valueLength}
