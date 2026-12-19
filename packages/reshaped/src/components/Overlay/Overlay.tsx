@@ -6,6 +6,7 @@ import {
 	type FocusableElement,
 	getSafeAreaVariables,
 	getVirtualKeyboard,
+	subscribeVirtualKeyboard,
 	waitForVirtualKeyboardClose,
 } from "@reshaped/utilities/internal";
 
@@ -16,10 +17,12 @@ import useIsDismissible from "@/hooks/useIsDismissible";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useScrollLock from "@/hooks/useScrollLock";
 import useToggle from "@/hooks/useToggle";
-import useVirtualKeyboard from "@/hooks/useVirtualKeyboard";
 import { checkTransitions } from "@/utilities/animation";
 import type * as T from "./Overlay.types";
 import s from "./Overlay.module.css";
+
+const getKeyboardHeight = () => getVirtualKeyboard().height;
+const getServerKeyboardHeight = () => 0;
 
 const Overlay: React.FC<T.Props> = (props) => {
 	const {
@@ -53,7 +56,12 @@ const Overlay: React.FC<T.Props> = (props) => {
 	const scopeRef = React.useRef<HTMLDivElement>(null);
 	const contentRef = React.useRef<HTMLDivElement>(null);
 	const { lockScroll, unlockScroll } = useScrollLock({ containerRef });
-	const keyboard = useVirtualKeyboard();
+	// Only the height is used, so a viewport resize without the keyboard doesn't render the overlay again
+	const keyboardHeight = React.useSyncExternalStore(
+		subscribeVirtualKeyboard,
+		getKeyboardHeight,
+		getServerKeyboardHeight
+	);
 
 	// Store overflow value in case we override it when rendering inside containerRef
 	const originalOverflowRef = React.useRef<string | null>(null);
@@ -281,7 +289,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 	// Safe area of the viewport, covering the on-screen keyboard, for the content to keep clear of
 	const rootStyle = {
 		...offsetStyle,
-		...(shouldBeContained ? undefined : getSafeAreaVariables(keyboard)),
+		...(shouldBeContained ? undefined : getSafeAreaVariables(keyboardHeight)),
 	} as React.CSSProperties;
 
 	return (

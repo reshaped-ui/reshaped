@@ -18,8 +18,7 @@ export const getViewportScroller = () => {
  * iOS uses overlay scrollbars, so the document scroll is locked with overflow only.
  * Body is not moved to a fixed position since that collapses the document height,
  * which makes Safari lose its translucent toolbars and resets the scroll position on unlock.
- * Revealing the focused fields above the on-screen keyboard is left to Safari:
- * taking over its focus handling and panning makes the page jump between the positions both of them resolve
+ * Safari's page pan for the focused fields above the on-screen keyboard is handled in keyboard/keyboardPan
  */
 const lockSafariScroll = () => {
 	const el = getViewportScroller();

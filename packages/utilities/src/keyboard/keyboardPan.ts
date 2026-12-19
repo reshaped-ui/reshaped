@@ -1,14 +1,11 @@
-import { findClosestScrollableContainer } from "@/dom";
+import { StyleCache } from "@/css";
+import { canScrollWithDrag, findClosestScrollableContainer } from "@/dom";
 import { isIOS } from "@/platform";
 import { getViewportScroller } from "@/scroll/lockSafari";
 import { getVirtualKeyboard, isKeyboardField, subscribeVirtualKeyboard } from "./virtualKeyboard";
 
 /** Time the page has to hold still before it's handed over, longer than the pan Safari animates with the keyboard */
 const SETTLE_DELAY = 200;
-
-/** Page the user can't scroll, locked by Reshaped or by the app itself, e.g. a layout scrolling inside its own container */
-const isPageScrollLocked = () =>
-	/hidden|clip/.test(window.getComputedStyle(getViewportScroller()).overflowY);
 
 /** Distance in px a touch moves before its direction is known, small enough to cancel the drag before the page follows it */
 const DRAG_THRESHOLD = 6;
@@ -19,6 +16,12 @@ const TAP_DURATION = 500;
 
 /** Space in px kept between the field and the edge it's revealed at */
 const REVEAL_GAP = 16;
+
+const styleCache = new StyleCache();
+
+/** Page the user can't scroll, locked by Reshaped or by the app itself, e.g. a layout scrolling inside its own container */
+const isPageScrollLocked = () =>
+	/hidden|clip/.test(window.getComputedStyle(getViewportScroller()).overflowY);
 
 type TextControl = HTMLInputElement | HTMLTextAreaElement;
 
@@ -33,18 +36,12 @@ const isTextControl = (el: EventTarget | null | undefined): el is TextControl =>
  * Styles are back before the next paint
  */
 const focusWithoutPan = (field: TextControl) => {
-	const { opacity, transform, transition } = field.style;
-
-	field.style.transition = "none";
-	field.style.opacity = "0";
-	field.style.transform = "translateY(-2000px)";
+	styleCache.set(field, { transition: "none", opacity: "0", transform: "translateY(-2000px)" });
 
 	try {
 		field.focus({ preventScroll: true });
 	} finally {
-		field.style.opacity = opacity;
-		field.style.transform = transform;
-		field.style.transition = transition;
+		styleCache.reset(field);
 	}
 };
 
@@ -56,20 +53,12 @@ const placeCaret = (field: TextControl, x: number, y: number) => {
 	field.setSelectionRange(position.offset, position.offset);
 };
 
-/**
- * Whether a container between the element and the page can still scroll with a vertical drag,
- * distance is positive for a finger moving down, which scrolls towards the top
- */
+/** Whether a container between the element and the page can still scroll with a vertical drag */
 const canScrollVertically = (el: Element | null, distance: number) => {
 	let node = el;
 
 	while (node && node !== document.body && node !== document.documentElement) {
-		const max = node.scrollHeight - node.clientHeight;
-
-		if (max > 0 && /auto|scroll/.test(window.getComputedStyle(node).overflowY)) {
-			if (distance > 0 ? node.scrollTop > 0 : node.scrollTop < max - 1) return true;
-		}
-
+		if (canScrollWithDrag(node, { axis: "y", direction: distance })) return true;
 		node = node.parentElement;
 	}
 
@@ -81,23 +70,13 @@ const canScrollVertically = (el: Element | null, distance: number) => {
  * for example when it's scrolled to its end, and does that even when the page can't be scrolled by the user:
  * while its scroll is locked for a modal, or when the app scrolls its layout inside its own container.
  * Fixed content, like modals, moves up with the page, and nothing can pan it back while the keyboard is open,
- * so the top of the page or the modal stays off screen.
+ * so the top of the page or the modal stays off screen. Safari also pans for a field that is already visible.
  *
- * Safari also pans for a field that is already visible, to bring it closer to the middle of the visible area,
- * which moves a modal that fits above the keyboard away from its place.
+ * - Taps on inputs and textareas are taken over to focus them without the pan, see handleTap
+ * - Pan of a focus moved any other way is scrolled back once Safari is done, see handOver
+ * - Drags that would pan the page while the keyboard is open are canceled, see handleTouchMove
  *
- * Tapping an input or a textarea is where the pan can be avoided: the tap is taken over to focus the field
- * without scrolling, and the field is revealed in its scrollable container once the keyboard is known.
- *
- * Focus moved any other way still pans: by the keyboard arrows, by the app, or by tapping an editor.
- * Once Safari is done panning, the page is scrolled back to where it rested.
- * When the field ends up behind the keyboard there, that part of the pan is handed over to its scrollable container:
- * the container is scrolled by it in the same frame, so the field stays above the keyboard
- * and the rest of the content comes back on screen. Nothing moves while Safari is panning.
  * Pages the user can scroll are left alone, since the user can scroll the pan back.
- *
- * The user can pan the page the same way by dragging it while the keyboard is open,
- * so the drags that have nothing to scroll are canceled.
  */
 export const handOverKeyboardPan = () => {
 	const viewport = window.visualViewport;
@@ -163,9 +142,16 @@ export const handOverKeyboardPan = () => {
 	 */
 	const isPanning = () => isKeyboardField(document.activeElement) && isPageScrollLocked();
 
+	/**
+	 * Page goes back to where it rested, and the part of the pan the field needs to stay above the keyboard
+	 * is handed over to its scrollable container in the same frame, the rest of the content comes back on screen.
+	 * Safari also pans for a field that is already visible, to bring it closer to the middle of the visible area,
+	 * which isn't handed over
+	 */
 	const handOver = () => {
+		const keyboard = getVirtualKeyboard();
 		// Zoomed page and a finger on the screen pan the page themselves
-		if (touching || viewport.scale !== 1 || !getVirtualKeyboard().height || !isPanning()) return;
+		if (touching || viewport.scale !== 1 || !keyboard.height || !isPanning()) return;
 
 		const pan = window.scrollY - restY;
 		const field = document.activeElement as HTMLElement;
@@ -175,9 +161,7 @@ export const handOverKeyboardPan = () => {
 		// whichever of the viewports the browser reports them against while the page is panned
 		scrollPage(restY);
 
-		// Safari also pans for a field that is already visible, to bring it closer to the middle of the visible area.
-		// Only the part of the pan the field needs to stay above the keyboard is handed over to its container
-		const hidden = Math.min(pan, field.getBoundingClientRect().bottom - getVirtualKeyboard().top);
+		const hidden = Math.min(pan, field.getBoundingClientRect().bottom - keyboard.top);
 		if (hidden < 1) return;
 
 		// Part of it the container can't take stays with the page

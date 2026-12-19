@@ -15,9 +15,14 @@ export type VirtualKeyboard = {
 /** Longer than the keyboard takes to slide out, covers the keyboard that stays open after its field is blurred */
 const CLOSE_TIMEOUT = 500;
 
+/** Dynamic and small viewport heights and the bottom safe area, measured with elements of these heights */
+const PROBE_HEIGHTS = ["100dvh", "100svh", "env(safe-area-inset-bottom, 0px)"];
+
 const listeners = new Set<Listener>();
 let state: VirtualKeyboard | undefined;
 let blurredAt = -Infinity;
+
+const getClosedKeyboard = (): VirtualKeyboard => ({ height: 0, top: window.innerHeight });
 
 /** Field that brings up the on-screen keyboard when it's focused */
 export const isKeyboardField = (el: EventTarget | null | undefined): el is HTMLElement => {
@@ -36,17 +41,20 @@ export const isKeyboardField = (el: EventTarget | null | undefined): el is HTMLE
  */
 const measure = (): VirtualKeyboard => {
 	const viewport = window.visualViewport;
-	if (!viewport) return { height: 0, top: window.innerHeight };
+	if (!viewport) return getClosedKeyboard();
 
+	// Probes are added at once, so reading them takes a single layout
 	const probeEl = document.createElement("div");
 	probeEl.style.cssText =
-		"position:fixed;top:0;left:0;width:0;height:100dvh;visibility:hidden;pointer-events:none";
+		"position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none";
+	probeEl.innerHTML = PROBE_HEIGHTS.map((height) => `<div style="height:${height}"></div>`).join(
+		""
+	);
 	document.body.appendChild(probeEl);
-	const dynamicHeight = probeEl.getBoundingClientRect().height;
-	probeEl.style.height = "100svh";
-	const smallHeight = probeEl.getBoundingClientRect().height;
-	probeEl.style.height = "env(safe-area-inset-bottom, 0px)";
-	const safeAreaHeight = probeEl.getBoundingClientRect().height;
+	const [dynamicHeight, smallHeight, safeAreaHeight] = Array.from(
+		probeEl.children,
+		(el) => el.getBoundingClientRect().height
+	);
 	probeEl.remove();
 
 	// Viewport units include the classic scrollbar of the document, which the visual viewport leaves out
@@ -82,7 +90,7 @@ const handleFocusOut = (e: FocusEvent) => {
  * Updated while there is at least one subscriber
  */
 export const getVirtualKeyboard = (): VirtualKeyboard => {
-	state ??= { height: 0, top: window.innerHeight };
+	state ??= getClosedKeyboard();
 
 	return state;
 };
@@ -92,8 +100,8 @@ export const getVirtualKeyboard = (): VirtualKeyboard => {
  * `--rs-safe-area-bottom` is the bottom safe area of the device, or the keyboard when it covers more,
  * resolved by the browser so the safe area isn't read back from css
  */
-export const getSafeAreaVariables = (keyboard: VirtualKeyboard) => ({
-	"--rs-safe-area-bottom": `max(env(safe-area-inset-bottom, 0px), ${keyboard.height}px)`,
+export const getSafeAreaVariables = (keyboardHeight: number) => ({
+	"--rs-safe-area-bottom": `max(env(safe-area-inset-bottom, 0px), ${keyboardHeight}px)`,
 });
 
 export const subscribeVirtualKeyboard = (listener: Listener) => {
@@ -137,7 +145,6 @@ export const waitForVirtualKeyboardClose = (callback: () => void) => {
 		return () => {};
 	}
 
-	let unsubscribe = () => {};
 	const cancel = () => {
 		clearTimeout(timer);
 		unsubscribe();
@@ -154,7 +161,8 @@ export const waitForVirtualKeyboardClose = (callback: () => void) => {
 	const timer = setTimeout(finish, timeout);
 	// Keyboard stays open when another field takes the focus
 	document.addEventListener("focusin", handleChange, true);
-	unsubscribe = subscribeVirtualKeyboard(handleChange);
+	// Listener is only called on later changes, after it's assigned
+	const unsubscribe = subscribeVirtualKeyboard(handleChange);
 
 	return cancel;
 };

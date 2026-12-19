@@ -57,7 +57,7 @@ describe("keyboard/virtualKeyboard", () => {
 	});
 
 	test("getSafeAreaVariables", () => {
-		expect(getSafeAreaVariables({ height: 300, top: 500 })).toEqual({
+		expect(getSafeAreaVariables(300)).toEqual({
 			"--rs-safe-area-bottom": "max(env(safe-area-inset-bottom, 0px), 300px)",
 		});
 	});
@@ -117,6 +117,18 @@ describe("keyboard/virtualKeyboard", () => {
 	});
 
 	describe("waitForVirtualKeyboardClose", () => {
+		beforeEach(() => {
+			unsubscribe = subscribeVirtualKeyboard(() => {});
+		});
+
+		/** Waits until the keyboard isn't treated as closing after the last blur */
+		const waitForBlurToExpire = () =>
+			vi.waitFor(() => {
+				const waiting = vi.fn();
+				waitForVirtualKeyboardClose(waiting)();
+				expect(waiting).toHaveBeenCalled();
+			});
+
 		const renderField = (args?: { readOnly?: boolean }) => {
 			const input = document.createElement("input");
 			input.readOnly = args?.readOnly ?? false;
@@ -127,7 +139,6 @@ describe("keyboard/virtualKeyboard", () => {
 
 		test("calls back right away without the keyboard", () => {
 			const callback = vi.fn();
-			unsubscribe = subscribeVirtualKeyboard(() => {});
 			renderField().blur();
 
 			waitForVirtualKeyboardClose(callback);
@@ -137,7 +148,6 @@ describe("keyboard/virtualKeyboard", () => {
 
 		test("calls back right away while the keyboard is used by a field", () => {
 			const callback = vi.fn();
-			unsubscribe = subscribeVirtualKeyboard(() => {});
 			renderField();
 			resize({ height: window.innerHeight - 300 });
 
@@ -148,7 +158,6 @@ describe("keyboard/virtualKeyboard", () => {
 
 		test("waits for the keyboard to close after its field is blurred", () => {
 			const callback = vi.fn();
-			unsubscribe = subscribeVirtualKeyboard(() => {});
 			const input = renderField();
 			resize({ height: window.innerHeight - 300 });
 			input.blur();
@@ -169,14 +178,9 @@ describe("keyboard/virtualKeyboard", () => {
 
 		test("calls back right away after a field that doesn't bring up the keyboard is blurred", async () => {
 			const callback = vi.fn();
-			unsubscribe = subscribeVirtualKeyboard(() => {});
 			resize({ height: window.innerHeight - 300 });
 			// Lets the blur of the previous test expire
-			await vi.waitFor(() => {
-				const waiting = vi.fn();
-				waitForVirtualKeyboardClose(waiting)();
-				expect(waiting).toHaveBeenCalled();
-			});
+			await waitForBlurToExpire();
 			renderField({ readOnly: true }).blur();
 
 			waitForVirtualKeyboardClose(callback);
@@ -186,7 +190,6 @@ describe("keyboard/virtualKeyboard", () => {
 
 		test("stops waiting when another field takes the focus", () => {
 			const callback = vi.fn();
-			unsubscribe = subscribeVirtualKeyboard(() => {});
 			const input = renderField();
 			resize({ height: window.innerHeight - 300 });
 			input.blur();
@@ -199,7 +202,6 @@ describe("keyboard/virtualKeyboard", () => {
 
 		test("stops waiting for the keyboard that stays open", async () => {
 			const callback = vi.fn();
-			unsubscribe = subscribeVirtualKeyboard(() => {});
 			const input = renderField();
 			resize({ height: window.innerHeight - 300 });
 			input.blur();
@@ -212,15 +214,10 @@ describe("keyboard/virtualKeyboard", () => {
 
 		test("doesn't wait for a covered area reported long after the blur", async () => {
 			const callback = vi.fn();
-			unsubscribe = subscribeVirtualKeyboard(() => {});
 			const input = renderField();
 			resize({ height: window.innerHeight - 300 });
 			input.blur();
-			await vi.waitFor(() => {
-				const waiting = vi.fn();
-				waitForVirtualKeyboardClose(waiting)();
-				expect(waiting).toHaveBeenCalled();
-			});
+			await waitForBlurToExpire();
 
 			waitForVirtualKeyboardClose(callback);
 
@@ -229,7 +226,6 @@ describe("keyboard/virtualKeyboard", () => {
 
 		test("doesn't call back once cancelled", () => {
 			const callback = vi.fn();
-			unsubscribe = subscribeVirtualKeyboard(() => {});
 			const input = renderField();
 			resize({ height: window.innerHeight - 300 });
 			input.blur();
