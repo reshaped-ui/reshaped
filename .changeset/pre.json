@@ -2,9 +2,9 @@
   "mode": "exit",
   "tag": "canary",
   "initialVersions": {
-    "reshaped": "4.4.0-canary.8",
-    "@reshaped/theming": "4.4.0-canary.8",
-    "@reshaped/utilities": "4.4.0-canary.8"
+    "reshaped": "4.4.0-canary.9",
+    "@reshaped/theming": "4.4.0-canary.9",
+    "@reshaped/utilities": "4.4.0-canary.9"
   },
   "changesets": [
     "agent-skills-package",
@@ -38,11 +38,14 @@
     "modal-swipe-rubber-band",
     "native-keyboard-reveal",
     "neutral-track-contrast",
+    "overlay-clip-overflow",
     "overlay-ios-backdrop-scroll",
     "overlay-ios-backdrop",
     "overlay-keyboard-close",
+    "overlay-keyboard-slide-out",
     "overlay-mount-animation",
     "overlay-open-latency",
+    "pin-field-mobile-paste",
     "quiet-apples-wait",
     "reviewed-prop-docs",
     "select-type-ahead-text-fields",
