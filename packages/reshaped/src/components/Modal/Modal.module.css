@@ -30,12 +30,7 @@
 	/* Distance between the side modals and the screen edges, increased to the safe area insets when they're larger */
 	--rs-modal-offset: var(--rs-unit-x2);
 	--rs-modal-inset-top: max(var(--rs-modal-offset), var(--rs-modal-env-top));
-
-	/* Side modals run to the bottom edge of the screen when --rs-modal-side-attached is 1 */
-	--rs-modal-side-attached: 0;
-	--rs-modal-inset-bottom: calc(
-		max(var(--rs-modal-offset), var(--rs-modal-env-bottom)) * (1 - var(--rs-modal-side-attached))
-	);
+	--rs-modal-inset-bottom: max(var(--rs-modal-offset), var(--rs-modal-env-bottom));
 	--rs-modal-inset-start: max(var(--rs-modal-offset), var(--rs-modal-env-start));
 	--rs-modal-inset-end: max(var(--rs-modal-offset), var(--rs-modal-env-end));
 
@@ -57,7 +52,7 @@
 
 	/* Safe area insets are added on the sides attached to the screen edges when --rs-modal-safe is 1 */
 	padding-block: var(--rs-modal-padding)
-		calc(var(--rs-modal-padding) + var(--rs-modal-env-bottom) * var(--rs-modal-safe-bottom));
+		calc(var(--rs-modal-padding) + var(--rs-modal-env-bottom) * var(--rs-modal-safe));
 	padding-inline: calc(var(--rs-modal-padding) + var(--rs-modal-env-start) * var(--rs-modal-safe))
 		calc(var(--rs-modal-padding) + var(--rs-modal-env-end) * var(--rs-modal-safe));
 	will-change: transform, opacity;
@@ -74,16 +69,12 @@
 	}
 
 	/**
-	 * iOS: browser toolbars and the on-screen keyboard float over the page past the area the page can lay out against,
-	 * so a floating side modal ends with a gap above them that it has no value to close.
-	 * Side modals run to the bottom edge instead, like the bottom modal: their background reaches under
-	 * the toolbar, the home indicator and the keyboard, and their content is padded to end above the safe area.
-	 * Safari fills its toolbar area with the background it finds at the middle of the screen edge,
-	 * which is the modal once it reaches the edge. Shadow isn't needed for a modal that fills that area
+	 * iOS 26+: Safari fills its toolbars with the color sampled from the fixed layers a few pixels away from the screen edges.
+	 * Shadow of the side modals reaches that area and turns the toolbar into an opaque bar,
+	 * so it's removed to let Safari render the overlay under the toolbar instead
 	 */
 	@supports (-webkit-touch-callout: none) {
 		&:not(.--contained) {
-			--rs-modal-side-attached: 1;
 			--rs-modal-floating-shadow: none;
 		}
 	}
@@ -108,7 +99,6 @@
 	@value center {
 		--rs-modal-size-s: calc(var(--rs-unit-x1) * 100);
 		--rs-modal-safe: 0;
-		--rs-modal-safe-bottom: 0;
 
 		box-shadow: var(--rs-shadow-overlay);
 		width: var(--rs-modal-size);
@@ -138,7 +128,6 @@
 	@value bottom {
 		--rs-modal-size-s: auto;
 		--rs-modal-safe: 1;
-		--rs-modal-safe-bottom: 1;
 
 		/**
 		 * Modal dragged past its open position moves away from the screen edge,
@@ -210,7 +199,6 @@
 	@value start {
 		--rs-modal-size-s: calc(var(--rs-unit-x1) * 100);
 		--rs-modal-safe: 0;
-		--rs-modal-safe-bottom: var(--rs-modal-side-attached);
 
 		box-shadow: var(--rs-modal-floating-shadow);
 		width: var(--rs-modal-size);
@@ -226,13 +214,8 @@
 		transform: translate(calc(-100% - var(--rs-modal-inset-start)), 0);
 		transform-origin: right center;
 		position: absolute;
-
-		/* Side attached to the bottom edge doesn't need a border and rounded corners */
 		border-width: 1px;
-		border-block-end-width: calc(1px * (1 - var(--rs-modal-side-attached)));
 		border-radius: var(--rs-radius-large);
-		border-end-start-radius: calc(var(--rs-radius-large) * (1 - var(--rs-modal-side-attached)));
-		border-end-end-radius: calc(var(--rs-radius-large) * (1 - var(--rs-modal-side-attached)));
 		overflow: auto;
 		overscroll-behavior: none;
 		opacity: 1;
@@ -283,7 +266,6 @@
 	@value end {
 		--rs-modal-size-s: calc(var(--rs-unit-x1) * 100);
 		--rs-modal-safe: 0;
-		--rs-modal-safe-bottom: var(--rs-modal-side-attached);
 
 		box-shadow: var(--rs-modal-floating-shadow);
 		width: var(--rs-modal-size);
@@ -299,13 +281,8 @@
 		transform: translate(calc(100% + var(--rs-modal-inset-end)), 0);
 		transform-origin: left center;
 		position: absolute;
-
-		/* Side attached to the bottom edge doesn't need a border and rounded corners */
 		border-width: 1px;
-		border-block-end-width: calc(1px * (1 - var(--rs-modal-side-attached)));
 		border-radius: var(--rs-radius-large);
-		border-end-start-radius: calc(var(--rs-radius-large) * (1 - var(--rs-modal-side-attached)));
-		border-end-end-radius: calc(var(--rs-radius-large) * (1 - var(--rs-modal-side-attached)));
 		overflow: auto;
 		overscroll-behavior: none;
 		opacity: 1;
