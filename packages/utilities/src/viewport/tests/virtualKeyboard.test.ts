@@ -1,13 +1,16 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+/// <reference types="@vitest/browser-playwright" />
 
-import { getHomeIndicatorHeight } from "../homeIndicator";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { cdp } from "vitest/browser";
+
 import {
 	getVirtualKeyboardHeight,
 	subscribeVirtualKeyboard,
 	waitForVirtualKeyboardClose,
 } from "../virtualKeyboard";
 
-vi.mock("../homeIndicator", () => ({ getHomeIndicatorHeight: vi.fn(() => 0) }));
+const setSafeAreaBottom = (bottom: number) =>
+	cdp().send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom } });
 
 const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
 let viewport: EventTarget & { height: number; scale: number };
@@ -25,10 +28,10 @@ describe("viewport/virtualKeyboard", () => {
 		Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		unsubscribe?.();
 		unsubscribe = undefined;
-		vi.mocked(getHomeIndicatorHeight).mockReturnValue(0);
+		await setSafeAreaBottom(0);
 		document.body.replaceChildren();
 		// @ts-expect-error Removes the stubbed value from the element itself
 		delete document.documentElement.clientHeight;
@@ -91,8 +94,8 @@ describe("viewport/virtualKeyboard", () => {
 		expect(listener).not.toHaveBeenCalled();
 	});
 
-	test("leaves out the home indicator area of a web app added to the iOS Home Screen", () => {
-		vi.mocked(getHomeIndicatorHeight).mockReturnValue(34);
+	test("counts the bottom safe area covered by the keyboard once", async () => {
+		await setSafeAreaBottom(34);
 		unsubscribe = subscribeVirtualKeyboard(() => {});
 
 		resize({ height: window.innerHeight - 334 });

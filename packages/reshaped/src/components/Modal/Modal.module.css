@@ -23,8 +23,8 @@
 	--rs-modal-env-top: env(safe-area-inset-top, 0px);
 
 	/**
-	 * Overlay ends where the on-screen keyboard starts, and the keyboard covers the home indicator,
-	 * which iOS keeps reporting as the bottom safe area while the keyboard is open
+	 * Overlay ends where the on-screen keyboard starts, and the keyboard covers the bottom safe area,
+	 * which browsers can keep reporting while the keyboard is open
 	 */
 	--rs-modal-env-bottom: max(
 		0px,

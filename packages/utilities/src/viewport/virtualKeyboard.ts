@@ -1,5 +1,4 @@
 import { isTextField } from "@/a11y";
-import { getHomeIndicatorHeight } from "./homeIndicator";
 
 type Listener = () => void;
 
@@ -26,6 +25,8 @@ const measure = () => {
 	const dynamicHeight = probeEl.getBoundingClientRect().height;
 	probeEl.style.height = "100svh";
 	const smallHeight = probeEl.getBoundingClientRect().height;
+	probeEl.style.height = "env(safe-area-inset-bottom, 0px)";
+	const safeAreaHeight = probeEl.getBoundingClientRect().height;
 	probeEl.remove();
 
 	// Viewport units include the classic scrollbar of the document, which the visual viewport leaves out
@@ -35,9 +36,10 @@ const measure = () => {
 
 	// Rounded down to keep the subpixel difference of a zoomed page from being treated as a keyboard
 	const coveredHeight = Math.floor(dynamicHeight - scrollbarHeight - visibleHeight);
-	if (coveredHeight <= 0) return 0;
 
-	return Math.max(0, coveredHeight - getHomeIndicatorHeight());
+	// Keyboard covers the bottom safe area, while browsers that keep reporting the area
+	// leave it out of the visual viewport on top of the keyboard, so it's counted once
+	return Math.max(0, coveredHeight - safeAreaHeight);
 };
 
 const update = () => {
@@ -53,7 +55,7 @@ const handleFocusOut = (e: FocusEvent) => {
 };
 
 /**
- * Height of the area the on-screen keyboard covers at the bottom of the viewport,
+ * Height of the area the on-screen keyboard covers at the bottom of the viewport, beyond the bottom safe area it covers too,
  * 0 when it's closed or when the browser resizes the layout to fit above the keyboard.
  * Updated while there is at least one subscriber
  */
