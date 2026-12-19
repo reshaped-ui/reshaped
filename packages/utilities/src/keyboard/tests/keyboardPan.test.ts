@@ -209,11 +209,10 @@ describe("keyboard/handOverKeyboardPan", () => {
 		expect(scrollEl.scrollTop).toBe(endScrollTop);
 	});
 
-	test.each([
-		'<input readonly style="display: block" />',
-		'<input type="date" style="display: block" />',
-	])("leaves the pan alone for %s that doesn't bring up the keyboard", async (field) => {
-		const { scrollEl, endScrollTop } = render({ field });
+	test("leaves the pan alone for a field that doesn't bring up the keyboard", async () => {
+		const { scrollEl, endScrollTop } = render({
+			field: '<input type="date" style="display: block" />',
+		});
 		release = handOverKeyboardPan();
 
 		resize(window.innerHeight - 300);

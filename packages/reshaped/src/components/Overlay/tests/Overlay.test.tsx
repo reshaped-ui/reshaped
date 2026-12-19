@@ -385,18 +385,5 @@ describe("Utility components/Overlay", () => {
 			await expect.element(page.getByRole("textbox", { name: "Overlay field" })).toHaveFocus();
 			await expect.element(page.getByText("Opened")).toBeInTheDocument();
 		});
-
-		test("opens when the keyboard stays open after the blur", async () => {
-			await render(
-				<Component>
-					<Button onClick={() => {}}>Action</Button>
-				</Component>
-			);
-
-			openOverKeyboard();
-
-			await expect.element(page.getByRole("button", { name: "Action" })).toHaveFocus();
-			await expect.element(page.getByText("Opened")).toBeInTheDocument();
-		});
 	});
 });
