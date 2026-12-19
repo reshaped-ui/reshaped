@@ -1,7 +1,6 @@
 import ReactDOM from "react-dom";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { subscribeVirtualKeyboard } from "@reshaped/utilities/internal";
 
 import Button from "@/components/Button";
 import Overlay from "@/components/Overlay";
@@ -311,28 +310,29 @@ describe("Utility components/Overlay", () => {
 	describe("on-screen keyboard", () => {
 		const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
 		let viewport: EventTarget & { height: number; scale: number };
-		let unsubscribe: () => void;
 
 		const resize = (height: number) => {
 			viewport.height = height;
 			viewport.dispatchEvent(new Event("resize"));
 		};
 
-		const Component = (props: { children: React.ReactNode }) => {
+		const Component = (props: { children: React.ReactNode; mountOnOpen?: boolean }) => {
 			const overlayToggle = useToggle();
 
 			return (
 				<>
 					<input aria-label="Page field" />
 					<Button onClick={() => overlayToggle.activate()}>Open overlay</Button>
-					<Overlay active={overlayToggle.active}>
-						{(args) => (
-							<>
-								{args.active ? "Opened" : "Closed"}
-								{props.children}
-							</>
-						)}
-					</Overlay>
+					{(!props.mountOnOpen || overlayToggle.active) && (
+						<Overlay active={overlayToggle.active}>
+							{(args) => (
+								<>
+									{args.active ? "Opened" : "Closed"}
+									{props.children}
+								</>
+							)}
+						</Overlay>
+					)}
 				</>
 			);
 		};
@@ -347,14 +347,10 @@ describe("Utility components/Overlay", () => {
 		beforeEach(() => {
 			viewport = Object.assign(new EventTarget(), { height: window.innerHeight, scale: 1 });
 			Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
-			unsubscribe = subscribeVirtualKeyboard(() => {});
 		});
 
 		afterEach(() => {
-			unsubscribe();
 			Object.defineProperty(window, "visualViewport", original);
-			Reflect.deleteProperty(navigator, "userAgentData");
-			Reflect.deleteProperty(navigator, "platform");
 		});
 
 		test("waits for the keyboard closed by the overlay taking the focus", async () => {
@@ -375,11 +371,7 @@ describe("Utility components/Overlay", () => {
 			await expect.element(page.getByText("Opened")).toBeInTheDocument();
 		});
 
-		test("waits for the iOS keyboard to slide out after it's reported closed", async () => {
-			// Platform is read from userAgentData first, so it's removed for the platform value to be used
-			Object.defineProperty(navigator, "userAgentData", { configurable: true, value: undefined });
-			Object.defineProperty(navigator, "platform", { configurable: true, value: "iPhone" });
-
+		test("waits for the keyboard to slide out after it's reported closed", async () => {
 			await render(
 				<Component>
 					<Button onClick={() => {}}>Action</Button>
@@ -394,8 +386,29 @@ describe("Utility components/Overlay", () => {
 			(page.getByRole("button", { name: "Open overlay" }).element() as HTMLElement).click();
 
 			await expect.element(page.getByRole("button", { name: "Action" })).toHaveFocus();
-			// iOS reports the final viewport size as the keyboard starts sliding out
+			// iOS web apps report the final viewport size as the keyboard starts sliding out
 			resize(window.innerHeight);
+			await new Promise(requestAnimationFrame);
+			await expect.element(page.getByText("Closed")).toBeInTheDocument();
+
+			await expect.element(page.getByText("Opened")).toBeInTheDocument();
+		});
+
+		test("waits for the keyboard reported closed before it's mounted", async () => {
+			await render(
+				<Component mountOnOpen>
+					<Button onClick={() => {}}>Action</Button>
+				</Component>
+			);
+
+			const field = page.getByRole("textbox", { name: "Page field" }).element() as HTMLElement;
+			field.focus();
+			resize(window.innerHeight - 300);
+			field.blur();
+			// Keyboard is tracked by the provider before the overlay is rendered
+			resize(window.innerHeight);
+			(page.getByRole("button", { name: "Open overlay" }).element() as HTMLElement).click();
+
 			await new Promise(requestAnimationFrame);
 			await expect.element(page.getByText("Closed")).toBeInTheDocument();
 

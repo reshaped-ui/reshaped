@@ -17,12 +17,6 @@ const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
 let viewport: EventTarget & { height: number; scale: number };
 let unsubscribe: (() => void) | undefined;
 
-/** Platform is read from userAgentData first, so it's removed for the platform value to be used */
-const emulateIOS = () => {
-	Object.defineProperty(navigator, "userAgentData", { configurable: true, value: undefined });
-	Object.defineProperty(navigator, "platform", { configurable: true, value: "iPhone" });
-};
-
 const resize = (args: { height: number; scale?: number }) => {
 	viewport.height = args.height;
 	viewport.scale = args.scale ?? 1;
@@ -36,12 +30,14 @@ describe("keyboard/virtualKeyboard", () => {
 	});
 
 	afterEach(async () => {
-		unsubscribe?.();
+		// Lets the keyboard closed in the test slide out, so it isn't treated as closing in the next one
+		unsubscribe ??= subscribeVirtualKeyboard(() => {});
+		resize({ height: window.innerHeight });
+		await vi.waitFor(() => expect(isVirtualKeyboardOnScreen()).toBe(false));
+		unsubscribe();
 		unsubscribe = undefined;
 		await setSafeAreaBottom(0);
 		document.body.replaceChildren();
-		Reflect.deleteProperty(navigator, "userAgentData");
-		Reflect.deleteProperty(navigator, "platform");
 		// @ts-expect-error Removes the stubbed value from the element itself
 		delete document.documentElement.clientHeight;
 		Object.defineProperty(window, "visualViewport", original);
@@ -103,6 +99,18 @@ describe("keyboard/virtualKeyboard", () => {
 		expect(listener).not.toHaveBeenCalled();
 	});
 
+	test("doesn't treat the keyboard closed without subscribers as sliding out", () => {
+		const unsubscribeFirst = subscribeVirtualKeyboard(() => {});
+		resize({ height: window.innerHeight - 300 });
+		unsubscribeFirst();
+
+		viewport.height = window.innerHeight;
+		unsubscribe = subscribeVirtualKeyboard(() => {});
+
+		expect(getVirtualKeyboard().height).toBe(0);
+		expect(isVirtualKeyboardOnScreen()).toBe(false);
+	});
+
 	test("counts the bottom safe area covered by the keyboard once", async () => {
 		await setSafeAreaBottom(34);
 		unsubscribe = subscribeVirtualKeyboard(() => {});
@@ -158,7 +166,7 @@ describe("keyboard/virtualKeyboard", () => {
 			expect(callback).toHaveBeenCalledTimes(1);
 		});
 
-		test("waits for the keyboard to close after its field is blurred", () => {
+		test("waits for the keyboard to close after its field is blurred", async () => {
 			const callback = vi.fn();
 			const input = renderField();
 			resize({ height: window.innerHeight - 300 });
@@ -171,7 +179,7 @@ describe("keyboard/virtualKeyboard", () => {
 			expect(callback).not.toHaveBeenCalled();
 
 			resize({ height: window.innerHeight });
-			expect(callback).toHaveBeenCalledTimes(1);
+			await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
 
 			resize({ height: window.innerHeight - 300 });
 			resize({ height: window.innerHeight });
@@ -226,12 +234,8 @@ describe("keyboard/virtualKeyboard", () => {
 			expect(callback).toHaveBeenCalledTimes(1);
 		});
 
-		describe("iOS", () => {
-			beforeEach(() => {
-				emulateIOS();
-			});
-
-			test("waits for the keyboard reported closed to slide out", async () => {
+		describe("keyboard reported closed", () => {
+			test("waits for the keyboard reported closed as it starts sliding out", async () => {
 				const callback = vi.fn();
 				const input = renderField();
 				resize({ height: window.innerHeight - 300 });
@@ -239,7 +243,7 @@ describe("keyboard/virtualKeyboard", () => {
 				const blurredAt = performance.now();
 
 				waitForVirtualKeyboardClose(callback);
-				// iOS reports the final viewport size as the keyboard starts sliding out
+				// iOS web apps report the final viewport size as the keyboard starts sliding out
 				resize({ height: window.innerHeight });
 
 				expect(callback).not.toHaveBeenCalled();

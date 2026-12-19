@@ -1,5 +1,4 @@
 import { isTextField } from "@/a11y";
-import { isIOS } from "@/platform";
 
 type Listener = () => void;
 
@@ -17,11 +16,12 @@ export type VirtualKeyboard = {
 const CLOSE_TIMEOUT = 500;
 
 /**
- * UIKit keyboard animation duration. iOS reports the closed keyboard as soon as it starts sliding out in web apps
- * and with the Safari address bar at the top, and only once it has gone with the address bar at the bottom,
- * so the slide out is timed from the blur that started it rather than from the report
+ * Time the keyboard takes to slide out, matching the UIKit keyboard animation.
+ * Browsers report the closed keyboard at different points of its slide out: iOS web apps and Safari with the address bar
+ * at the top as soon as it starts, Safari with the address bar at the bottom once it has gone, others possibly during the slide.
+ * It's timed from the blur that started it, so a keyboard reported closed once it has gone isn't waited for again
  */
-const IOS_SLIDE_OUT_DURATION = 250;
+const SLIDE_OUT_DURATION = 250;
 
 /** Dynamic and small viewport heights and the bottom safe area, measured with elements of these heights */
 const PROBE_HEIGHTS = ["100dvh", "100svh", "env(safe-area-inset-bottom, 0px)"];
@@ -122,7 +122,8 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 	if (!listeners.size) {
 		window.visualViewport?.addEventListener("resize", update);
 		document.addEventListener("focusout", handleFocusOut, true);
-		update();
+		// Value kept from the last subscriber may be stale, so a change from it isn't treated as the keyboard closing
+		state = measure();
 	}
 
 	listeners.add(listener);
@@ -136,23 +137,20 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 	};
 };
 
-/** Time left until the iOS keyboard reported closed has slid out of the screen */
-const getSlideOutTimeout = () => {
-	if (!isIOS()) return 0;
-
-	return Math.max(0, slideOutStartedAt + IOS_SLIDE_OUT_DURATION - performance.now());
-};
+/** Time left until the keyboard reported closed has slid out of the screen */
+const getSlideOutTimeout = () =>
+	Math.max(0, slideOutStartedAt + SLIDE_OUT_DURATION - performance.now());
 
 /**
  * Whether the on-screen keyboard covers a part of the screen,
- * including the iOS keyboard that is still sliding out after it was reported closed
+ * including the keyboard that is still sliding out after it was reported closed
  */
 export const isVirtualKeyboardOnScreen = () =>
 	getVirtualKeyboard().height > 0 || getSlideOutTimeout() > 0;
 
 /**
- * Keyboard slides out once the focus has left its field, while its height is reported until it's gone,
- * or until it starts sliding out on iOS.
+ * Keyboard slides out once the focus has left its field, while its height is reported until it's gone
+ * or only until it starts sliding out, depending on the browser.
  * Checked against a recent blur since iOS can keep reporting a covered area after the keyboard has closed
  */
 const getClosingTimeout = () => {
@@ -191,7 +189,7 @@ export const waitForVirtualKeyboardClose = (callback: () => void) => {
 			return;
 		}
 
-		// iOS keyboard reported closed waits for its slide out from now on
+		// Keyboard reported closed waits for the rest of its slide out from now on
 		clearTimeout(timer);
 		timer = setTimeout(finish, nextTimeout);
 	};
