@@ -20,13 +20,13 @@ const touch = (type: "touchstart" | "touchend") => {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Container scrolled to its end with the focused field in it, on a page the user can't scroll and Safari can pan */
-const render = (args?: { boxSizing?: "content-box"; scrollable?: boolean }) => {
+const render = (args?: { boxSizing?: "content-box"; scrollable?: boolean; field?: string }) => {
 	if (!args?.scrollable) document.body.style.overflow = "hidden";
 	const root = document.createElement("div");
 	root.innerHTML = `
 		<div data-scroll style="height: 200px; overflow: auto; box-sizing: ${args?.boxSizing ?? "border-box"}">
 			<div style="height: 600px"></div>
-			<input />
+			${args?.field ?? "<input />"}
 		</div>
 		<div style="height: 2000px"></div>
 	`;
@@ -34,12 +34,12 @@ const render = (args?: { boxSizing?: "content-box"; scrollable?: boolean }) => {
 
 	const scrollEl = root.querySelector<HTMLElement>("[data-scroll]")!;
 	scrollEl.scrollTop = scrollEl.scrollHeight;
-	root.querySelector("input")!.focus({ preventScroll: true });
+	root.querySelector<HTMLElement>("input, textarea")!.focus({ preventScroll: true });
 
 	return { scrollEl, endScrollTop: scrollEl.scrollTop };
 };
 
-describe("scroll/handOverKeyboardPan", () => {
+describe("keyboard/handOverKeyboardPan", () => {
 	beforeEach(() => {
 		document.body.innerHTML = "";
 		viewport = Object.assign(new EventTarget(), {
@@ -105,6 +105,21 @@ describe("scroll/handOverKeyboardPan", () => {
 		expect(window.scrollY).toBe(120);
 		expect(scrollEl.scrollTop).toBe(endScrollTop);
 	});
+
+	test.each(["<input readonly />", '<input type="date" />'])(
+		"leaves the pan alone for %s that doesn't bring up the keyboard",
+		async (field) => {
+			const { scrollEl, endScrollTop } = render({ field });
+			release = handOverKeyboardPan();
+
+			resize(window.innerHeight - 300);
+			window.scrollTo(0, 120);
+			await wait(400);
+
+			expect(window.scrollY).toBe(120);
+			expect(scrollEl.scrollTop).toBe(endScrollTop);
+		}
+	);
 
 	test("waits for the finger to leave the screen", async () => {
 		const { scrollEl, endScrollTop } = render();

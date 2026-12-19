@@ -1,33 +1,10 @@
 import { findClosestScrollableContainer } from "@/dom";
 import { isIOS } from "@/platform";
-import { getVirtualKeyboardHeight, subscribeVirtualKeyboard } from "@/viewport";
-import { getViewportScroller } from "./lockSafari";
-
-/** Input types that don't open the on-screen keyboard */
-const NON_TEXT_INPUT_TYPES = new Set([
-	"checkbox",
-	"radio",
-	"range",
-	"color",
-	"file",
-	"image",
-	"button",
-	"submit",
-	"reset",
-]);
+import { getViewportScroller } from "@/scroll/lockSafari";
+import { getVirtualKeyboard, isKeyboardField, subscribeVirtualKeyboard } from "./virtualKeyboard";
 
 /** Time the page has to hold still before it's handed over, longer than the pan Safari animates with the keyboard */
 const SETTLE_DELAY = 200;
-
-/** Field that opens the on-screen keyboard when it's focused */
-const isKeyboardField = (el: Element | null): el is HTMLElement => {
-	if (el instanceof HTMLTextAreaElement) return !el.disabled && !el.readOnly;
-	if (el instanceof HTMLInputElement) {
-		return !el.disabled && !el.readOnly && !NON_TEXT_INPUT_TYPES.has(el.type);
-	}
-
-	return el instanceof HTMLElement && el.isContentEditable;
-};
 
 /** Page the user can't scroll, locked by Reshaped or by the app itself, e.g. a layout scrolling inside its own container */
 const isPageScrollLocked = () =>
@@ -84,7 +61,7 @@ export const handOverKeyboardPan = () => {
 		timeout = undefined;
 
 		// Zoomed page and a finger on the screen pan the page themselves
-		if (touching || viewport.scale !== 1 || !getVirtualKeyboardHeight() || !isPanning()) return;
+		if (touching || viewport.scale !== 1 || !getVirtualKeyboard().height || !isPanning()) return;
 
 		const pan = window.scrollY - restY;
 		const field = document.activeElement as HTMLElement;
@@ -131,7 +108,7 @@ export const handOverKeyboardPan = () => {
 	};
 
 	const handleKeyboardChange = () => {
-		if (getVirtualKeyboardHeight()) scheduleHandOver();
+		if (getVirtualKeyboard().height) scheduleHandOver();
 		else resetSlack();
 	};
 

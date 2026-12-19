@@ -4,7 +4,7 @@ import React from "react";
 import { TrapFocus, classNames } from "@reshaped/utilities";
 import {
 	type FocusableElement,
-	getVirtualKeyboardHeight,
+	getVirtualKeyboard,
 	waitForVirtualKeyboardClose,
 } from "@reshaped/utilities/internal";
 
@@ -198,7 +198,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 		if (!transparent) lockScroll();
 
 		// Overlay opened over the on-screen keyboard is shown once its focus is trapped, see below
-		if (!getVirtualKeyboardHeight()) reveal();
+		if (!getVirtualKeyboard().height) reveal();
 	}, [rendered, mounted, reveal, lockScroll, transparent]);
 
 	React.useEffect(() => {

@@ -22,10 +22,12 @@ export {
 } from "./a11y";
 export { findParent, getShadowRoot } from "./dom";
 export { rafThrottle } from "./helpers";
-export { disableScroll, enableScroll, handOverIOSKeyboardPan } from "./scroll";
+export { disableScroll, enableScroll } from "./scroll";
 export type { Coordinates } from "./types/global";
 export {
-	getVirtualKeyboardHeight,
+	getVirtualKeyboard,
+	handOverIOSKeyboardPan,
 	subscribeVirtualKeyboard,
+	type VirtualKeyboard,
 	waitForVirtualKeyboardClose,
-} from "./viewport";
+} from "./keyboard";

@@ -2,21 +2,41 @@ import { isTextField } from "@/a11y";
 
 type Listener = () => void;
 
+export type VirtualKeyboard = {
+	/** Height of the area the keyboard covers at the bottom of the layout viewport */
+	height: number;
+	/**
+	 * Where the keyboard starts in the layout viewport, the bottom of the layout viewport when it's closed.
+	 * Visual viewport panned within the layout viewport moves the keyboard down by its `offsetTop`
+	 */
+	top: number;
+};
+
 /** Longer than the keyboard takes to slide out, covers the keyboard that stays open after its field is blurred */
 const CLOSE_TIMEOUT = 500;
 
 const listeners = new Set<Listener>();
-let height = 0;
+let state: VirtualKeyboard | undefined;
 let blurredAt = -Infinity;
+
+/** Field that brings up the on-screen keyboard when it's focused */
+export const isKeyboardField = (el: EventTarget | null | undefined): el is HTMLElement => {
+	if (!isTextField(el)) return false;
+	if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+		return !el.disabled && !el.readOnly;
+	}
+
+	return true;
+};
 
 /**
  * iOS, and Android by default, keep the layout as it is when the on-screen keyboard opens and only shrink the visual viewport,
- * so the keyboard height is the part of the dynamic viewport the visual viewport doesn't reach.
- * The dynamic viewport is measured with an element since there is no other way to resolve its units
+ * so the keyboard covers the part of the dynamic viewport the visual viewport doesn't reach.
+ * Viewport units and the safe area are measured with an element since there is no other way to resolve them
  */
-const measure = () => {
+const measure = (): VirtualKeyboard => {
 	const viewport = window.visualViewport;
-	if (!viewport) return 0;
+	if (!viewport) return { height: 0, top: window.innerHeight };
 
 	const probeEl = document.createElement("div");
 	probeEl.style.cssText =
@@ -31,35 +51,41 @@ const measure = () => {
 
 	// Viewport units include the classic scrollbar of the document, which the visual viewport leaves out
 	const scrollbarHeight = Math.max(0, smallHeight - document.documentElement.clientHeight);
+	const layoutHeight = dynamicHeight - scrollbarHeight;
 	// Visual viewport gets smaller with the pinch zoom, so it's scaled back to the layout size
 	const visibleHeight = viewport.height * viewport.scale;
 
 	// Rounded down to keep the subpixel difference of a zoomed page from being treated as a keyboard
-	const coveredHeight = Math.floor(dynamicHeight - scrollbarHeight - visibleHeight);
-
+	const coveredHeight = Math.floor(layoutHeight - visibleHeight);
 	// Keyboard covers the bottom safe area, while browsers that keep reporting the area
 	// leave it out of the visual viewport on top of the keyboard, so it's counted once
-	return Math.max(0, coveredHeight - safeAreaHeight);
+	const height = Math.max(0, coveredHeight - safeAreaHeight);
+
+	return { height, top: layoutHeight - height };
 };
 
 const update = () => {
-	const nextHeight = measure();
-	if (nextHeight === height) return;
+	const next = measure();
+	if (state && next.height === state.height && next.top === state.top) return;
 
-	height = nextHeight;
+	state = next;
 	listeners.forEach((listener) => listener());
 };
 
 const handleFocusOut = (e: FocusEvent) => {
-	if (isTextField(e.target)) blurredAt = performance.now();
+	if (isKeyboardField(e.target)) blurredAt = performance.now();
 };
 
 /**
- * Height of the area the on-screen keyboard covers at the bottom of the viewport, beyond the bottom safe area it covers too,
- * 0 when it's closed or when the browser resizes the layout to fit above the keyboard.
+ * Area the on-screen keyboard covers at the bottom of the viewport.
+ * Height is 0 when it's closed or when the browser resizes the layout to fit above the keyboard.
  * Updated while there is at least one subscriber
  */
-export const getVirtualKeyboardHeight = () => height;
+export const getVirtualKeyboard = (): VirtualKeyboard => {
+	state ??= { height: 0, top: window.innerHeight };
+
+	return state;
+};
 
 export const subscribeVirtualKeyboard = (listener: Listener) => {
 	if (!listeners.size) {
@@ -84,7 +110,7 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
  * Checked against a recent blur since iOS can keep reporting a covered area after the keyboard has closed
  */
 const getClosingTimeout = () => {
-	if (!height || isTextField(document.activeElement)) return 0;
+	if (!getVirtualKeyboard().height || isKeyboardField(document.activeElement)) return 0;
 
 	return Math.max(0, blurredAt + CLOSE_TIMEOUT - performance.now());
 };

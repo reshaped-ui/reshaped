@@ -1,6 +1,8 @@
 // Internal
+export { handOverIOSKeyboardPan } from "./keyboardPan";
 export {
-	getVirtualKeyboardHeight,
+	getVirtualKeyboard,
 	subscribeVirtualKeyboard,
+	type VirtualKeyboard,
 	waitForVirtualKeyboardClose,
 } from "./virtualKeyboard";
