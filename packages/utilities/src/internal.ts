@@ -28,6 +28,7 @@ export {
 	getSafeAreaVariables,
 	getVirtualKeyboard,
 	handOverIOSKeyboardPan,
+	isVirtualKeyboardOnScreen,
 	subscribeVirtualKeyboard,
 	type VirtualKeyboard,
 	waitForVirtualKeyboardClose,

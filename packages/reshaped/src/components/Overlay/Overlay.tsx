@@ -6,6 +6,7 @@ import {
 	type FocusableElement,
 	getSafeAreaVariables,
 	getVirtualKeyboard,
+	isVirtualKeyboardOnScreen,
 	subscribeVirtualKeyboard,
 	waitForVirtualKeyboardClose,
 } from "@reshaped/utilities/internal";
@@ -207,7 +208,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 		if (!transparent) lockScroll();
 
 		// Overlay opened over the on-screen keyboard is shown once its focus is trapped, see below
-		if (!getVirtualKeyboard().height) reveal();
+		if (!isVirtualKeyboardOnScreen()) reveal();
 	}, [rendered, mounted, reveal, lockScroll, transparent]);
 
 	React.useEffect(() => {

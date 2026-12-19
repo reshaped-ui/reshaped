@@ -353,6 +353,8 @@ describe("Utility components/Overlay", () => {
 		afterEach(() => {
 			unsubscribe();
 			Object.defineProperty(window, "visualViewport", original);
+			Reflect.deleteProperty(navigator, "userAgentData");
+			Reflect.deleteProperty(navigator, "platform");
 		});
 
 		test("waits for the keyboard closed by the overlay taking the focus", async () => {
@@ -369,6 +371,33 @@ describe("Utility components/Overlay", () => {
 			await expect.element(page.getByText("Closed")).toBeInTheDocument();
 
 			resize(window.innerHeight);
+
+			await expect.element(page.getByText("Opened")).toBeInTheDocument();
+		});
+
+		test("waits for the iOS keyboard to slide out after it's reported closed", async () => {
+			// Platform is read from userAgentData first, so it's removed for the platform value to be used
+			Object.defineProperty(navigator, "userAgentData", { configurable: true, value: undefined });
+			Object.defineProperty(navigator, "platform", { configurable: true, value: "iPhone" });
+
+			await render(
+				<Component>
+					<Button onClick={() => {}}>Action</Button>
+				</Component>
+			);
+
+			const field = page.getByRole("textbox", { name: "Page field" }).element() as HTMLElement;
+			field.focus();
+			resize(window.innerHeight - 300);
+			// Trigger blurring the field before opening the overlay, like a toolbar above the keyboard
+			field.blur();
+			(page.getByRole("button", { name: "Open overlay" }).element() as HTMLElement).click();
+
+			await expect.element(page.getByRole("button", { name: "Action" })).toHaveFocus();
+			// iOS reports the final viewport size as the keyboard starts sliding out
+			resize(window.innerHeight);
+			await new Promise(requestAnimationFrame);
+			await expect.element(page.getByText("Closed")).toBeInTheDocument();
 
 			await expect.element(page.getByText("Opened")).toBeInTheDocument();
 		});
