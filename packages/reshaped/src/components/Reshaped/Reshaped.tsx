@@ -2,7 +2,7 @@
 
 import React from "react";
 import { classNames } from "@reshaped/utilities";
-import { handOverIOSKeyboardPan } from "@reshaped/utilities/internal";
+import { handOverIOSKeyboardPan, subscribeVirtualKeyboard } from "@reshaped/utilities/internal";
 
 import { GlobalColorMode, PrivateTheme } from "@/components/Theme";
 import { useGlobalColorMode } from "@/components/Theme/useTheme";
@@ -33,6 +33,9 @@ const Reshaped: React.FC<T.Props> = (props) => {
 	// Pages scrolling inside their own container can't be scrolled back from the pan iOS adds for the keyboard,
 	// with or without an open modal locking the page scroll
 	React.useEffect(() => handOverIOSKeyboardPan(), []);
+	// Keyboard is tracked before any overlay is opened, so an overlay opened after a field was blurred
+	// waits for the keyboard that started sliding out or was already reported closed
+	React.useEffect(() => subscribeVirtualKeyboard(() => {}), []);
 
 	return (
 		<SingletonRTLProvider defaultRTL={defaultRTL}>

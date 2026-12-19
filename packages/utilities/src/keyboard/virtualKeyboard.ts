@@ -15,12 +15,21 @@ export type VirtualKeyboard = {
 /** Longer than the keyboard takes to slide out, covers the keyboard that stays open after its field is blurred */
 const CLOSE_TIMEOUT = 500;
 
+/**
+ * Time the keyboard takes to slide out, matching the UIKit keyboard animation.
+ * Browsers report the closed keyboard at different points of its slide out: iOS web apps and Safari with the address bar
+ * at the top as soon as it starts, Safari with the address bar at the bottom once it has gone, others possibly during the slide.
+ * It's timed from the blur that started it, so a keyboard reported closed once it has gone isn't waited for again
+ */
+const SLIDE_OUT_DURATION = 250;
+
 /** Dynamic and small viewport heights and the bottom safe area, measured with elements of these heights */
 const PROBE_HEIGHTS = ["100dvh", "100svh", "env(safe-area-inset-bottom, 0px)"];
 
 const listeners = new Set<Listener>();
 let state: VirtualKeyboard | undefined;
 let blurredAt = -Infinity;
+let slideOutStartedAt = -Infinity;
 
 const getClosedKeyboard = (): VirtualKeyboard => ({ height: 0, top: window.innerHeight });
 
@@ -76,6 +85,11 @@ const update = () => {
 	const next = measure();
 	if (state && next.height === state.height && next.top === state.top) return;
 
+	if (state?.height && !next.height) {
+		const now = performance.now();
+		// Keyboard closed without a recent blur started sliding out when it was reported closed
+		slideOutStartedAt = now - blurredAt <= CLOSE_TIMEOUT ? blurredAt : now;
+	}
 	state = next;
 	listeners.forEach((listener) => listener());
 };
@@ -108,7 +122,8 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 	if (!listeners.size) {
 		window.visualViewport?.addEventListener("resize", update);
 		document.addEventListener("focusout", handleFocusOut, true);
-		update();
+		// Value kept from the last subscriber may be stale, so a change from it isn't treated as the keyboard closing
+		state = measure();
 	}
 
 	listeners.add(listener);
@@ -122,12 +137,25 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 	};
 };
 
+/** Time left until the keyboard reported closed has slid out of the screen */
+const getSlideOutTimeout = () =>
+	Math.max(0, slideOutStartedAt + SLIDE_OUT_DURATION - performance.now());
+
 /**
- * Keyboard slides out once the focus has left its field, while its height is reported until it's gone.
+ * Whether the on-screen keyboard covers a part of the screen,
+ * including the keyboard that is still sliding out after it was reported closed
+ */
+export const isVirtualKeyboardOnScreen = () =>
+	getVirtualKeyboard().height > 0 || getSlideOutTimeout() > 0;
+
+/**
+ * Keyboard slides out once the focus has left its field, while its height is reported until it's gone
+ * or only until it starts sliding out, depending on the browser.
  * Checked against a recent blur since iOS can keep reporting a covered area after the keyboard has closed
  */
 const getClosingTimeout = () => {
-	if (!getVirtualKeyboard().height || isKeyboardField(document.activeElement)) return 0;
+	if (isKeyboardField(document.activeElement)) return 0;
+	if (!getVirtualKeyboard().height) return getSlideOutTimeout();
 
 	return Math.max(0, blurredAt + CLOSE_TIMEOUT - performance.now());
 };
@@ -155,10 +183,18 @@ export const waitForVirtualKeyboardClose = (callback: () => void) => {
 		callback();
 	};
 	const handleChange = () => {
-		if (!getClosingTimeout()) finish();
+		const nextTimeout = getClosingTimeout();
+		if (!nextTimeout) {
+			finish();
+			return;
+		}
+
+		// Keyboard reported closed waits for the rest of its slide out from now on
+		clearTimeout(timer);
+		timer = setTimeout(finish, nextTimeout);
 	};
 
-	const timer = setTimeout(finish, timeout);
+	let timer = setTimeout(finish, timeout);
 	// Keyboard stays open when another field takes the focus
 	document.addEventListener("focusin", handleChange, true);
 	// Listener is only called on later changes, after it's assigned

@@ -1,6 +1,7 @@
 import type React from "react";
 import { describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { isVirtualKeyboardOnScreen } from "@reshaped/utilities/internal";
 
 import Button from "@/components/Button";
 import Dismissible from "@/components/Dismissible";
@@ -332,6 +333,8 @@ describe("Components/Modal", () => {
 			}
 
 			await expect.poll(getBottom).toBe(bottom);
+			// Keyboard closed without a blur is treated as sliding out, so the next test doesn't open its modal over it
+			await expect.poll(isVirtualKeyboardOnScreen).toBe(false);
 		}
 	);
 
