@@ -76,7 +76,7 @@ const getBackdrop = (el: Element) => {
 };
 
 const SwipeDemo = (props: {
-	position?: "bottom" | "end" | "full-screen";
+	position?: "bottom" | "end";
 	onClose: (args: { reason: string }) => void;
 	keepOpen?: boolean;
 	disableSwipeGesture?: boolean;
@@ -124,7 +124,7 @@ const openSwipeDemo = async (props: React.ComponentProps<typeof SwipeDemo>) => {
 
 const StackDemo = (props: {
 	position?: "bottom" | "center" | "start" | "end";
-	nestedPosition?: "bottom" | "center" | "start" | "end";
+	nestedPosition?: "bottom" | "center" | "start" | "end" | "full-screen";
 	onClose?: (args: { reason: string }) => void;
 	onNestedClose?: (args: { reason: string }) => void;
 	sizes?: [string, string];
@@ -287,7 +287,7 @@ describe("Components/Modal", () => {
 		await expect.element(page.getByTestId("test-id")).toHaveClass("test-classname");
 	});
 
-	test.each(["center", "bottom", "start", "end", "full-screen"] as const)(
+	test.each(["center", "bottom", "start", "end"] as const)(
 		"%s position ends above the on-screen keyboard",
 		async (position) => {
 			const Component = () => {
@@ -449,14 +449,6 @@ describe("Components/Modal", () => {
 			expect(getDragOffset(el)).toBe(60);
 		});
 
-		test("moves full-screen modals towards the end side", async () => {
-			const { el, from } = await openSwipeDemo({ position: "full-screen", onClose: vi.fn() });
-
-			await swipe(el, { from, by: { x: 80 }, release: "touchmove" });
-
-			expect(getDragOffset(el)).toBe(80);
-		});
-
 		test("disableSwipeGesture", async () => {
 			const { el, from } = await openSwipeDemo({ onClose: vi.fn(), disableSwipeGesture: true });
 
@@ -606,6 +598,12 @@ describe("Components/Modal", () => {
 
 			await userEvent.keyboard("{Escape}");
 			await expect.poll(getDepth).toBe("");
+		});
+
+		test("stacks the deprecated full-screen position as an end drawer", async () => {
+			const { parent } = await openStackDemo({ position: "end", nestedPosition: "full-screen" });
+
+			expect(getStackProperty(parent.element(), "depth")).toBe("1");
 		});
 
 		test("doesn't stack center modals", async () => {

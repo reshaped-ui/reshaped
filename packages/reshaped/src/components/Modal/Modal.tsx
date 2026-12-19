@@ -54,6 +54,10 @@ export const ModalSubtitle: FC<T.SubtitleProps> = (props) => {
 	);
 };
 
+/** Deprecated "full-screen" position falls back to the "end" side drawer */
+const resolvePosition = (position: T.Position | "full-screen") =>
+	position === "full-screen" ? "end" : position;
+
 const Modal: FC<T.Props> = (props) => {
 	const {
 		children,
@@ -78,7 +82,7 @@ const Modal: FC<T.Props> = (props) => {
 		attributes,
 	} = props;
 	const id = useElementId();
-	const clientPosition = useResponsiveClientValue(position)!;
+	const clientPosition = resolvePosition(useResponsiveClientValue(position)!);
 	const [titleMounted, setTitleMounted] = useState(false);
 	const [subtitleMounted, setSubtitleMounted] = useState(false);
 	const internalRootRef = useRef<HTMLDivElement>(null);
@@ -158,7 +162,12 @@ const Modal: FC<T.Props> = (props) => {
 					stack.stacked && s["--stacked"],
 					overflow && s[`--overflow-${overflow}`],
 					shouldBeContained && s["--contained"],
-					responsiveClassNames(s, "--position", position)
+					responsiveClassNames(
+						s,
+						(value) => `--position-${resolvePosition(value as T.Position | "full-screen")}`,
+						position,
+						{ excludeValueFromClassName: true }
+					)
 				);
 
 				return (

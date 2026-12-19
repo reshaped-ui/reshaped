@@ -113,11 +113,10 @@ export const getRenderedOffset = (
 
 /**
  * Axis the modal is dragged on and the direction it closes in on that axis.
- * Drawers attached to the left side close towards the negative coordinates,
- * full-screen modals close towards the end side
+ * Drawers attached to the left side close towards the negative coordinates
  */
 export const getDragAxis = (position: T.Position, rtl: boolean) => {
-	const leftSide = rtl ? position === "end" || position === "full-screen" : position === "start";
+	const leftSide = rtl ? position === "end" : position === "start";
 	return {
 		axis: position === "bottom" ? ("y" as const) : ("x" as const),
 		closingSign: leftSide ? -1 : 1,
