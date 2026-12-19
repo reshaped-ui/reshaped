@@ -28,6 +28,10 @@ const Suspend: React.FC<{ stateRef: React.RefObject<T.State> }> = (props) => {
 	throw state.pending;
 };
 
+/**
+ * Keeps the content as it was last rendered while it's frozen,
+ * for the content that shouldn't change while it animates out, like a closing popover or a leaving toolbar
+ */
 const Freeze: React.FC<T.Props> = (props) => {
 	const { frozen, children } = props;
 	const stateRef = React.useRef<T.State>({});

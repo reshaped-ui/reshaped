@@ -2,7 +2,7 @@ import React from "react";
 import { describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import Freeze from "@/components/_private/Freeze";
+import Freeze from "@/components/Freeze";
 import { render } from "@/tests/render";
 
 const ValueContext = React.createContext(0);

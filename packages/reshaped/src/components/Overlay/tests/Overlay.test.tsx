@@ -1,6 +1,7 @@
 import ReactDOM from "react-dom";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { subscribeVirtualKeyboard } from "@reshaped/utilities/internal";
 
 import Button from "@/components/Button";
 import Overlay from "@/components/Overlay";
@@ -305,5 +306,97 @@ describe("Utility components/Overlay", () => {
 		await new Promise(requestAnimationFrame);
 
 		expect(overlay.element().getAnimations()).toHaveLength(1);
+	});
+
+	describe("on-screen keyboard", () => {
+		const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
+		let viewport: EventTarget & { height: number; scale: number };
+		let unsubscribe: () => void;
+
+		const resize = (height: number) => {
+			viewport.height = height;
+			viewport.dispatchEvent(new Event("resize"));
+		};
+
+		const Component = (props: { children: React.ReactNode }) => {
+			const overlayToggle = useToggle();
+
+			return (
+				<>
+					<input aria-label="Page field" />
+					<Button onClick={() => overlayToggle.activate()}>Open overlay</Button>
+					<Overlay active={overlayToggle.active}>
+						{(args) => (
+							<>
+								{args.active ? "Opened" : "Closed"}
+								{props.children}
+							</>
+						)}
+					</Overlay>
+				</>
+			);
+		};
+
+		// Focus stays in the field when the trigger is clicked programmatically, same as after a tap on iOS
+		const openOverKeyboard = () => {
+			(page.getByRole("textbox", { name: "Page field" }).element() as HTMLElement).focus();
+			resize(window.innerHeight - 300);
+			(page.getByRole("button", { name: "Open overlay" }).element() as HTMLElement).click();
+		};
+
+		beforeEach(() => {
+			viewport = Object.assign(new EventTarget(), { height: window.innerHeight, scale: 1 });
+			Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+			unsubscribe = subscribeVirtualKeyboard(() => {});
+		});
+
+		afterEach(() => {
+			unsubscribe();
+			Object.defineProperty(window, "visualViewport", original);
+		});
+
+		test("waits for the keyboard closed by the overlay taking the focus", async () => {
+			await render(
+				<Component>
+					<Button onClick={() => {}}>Action</Button>
+				</Component>
+			);
+
+			openOverKeyboard();
+
+			await expect.element(page.getByRole("button", { name: "Action" })).toHaveFocus();
+			await new Promise(requestAnimationFrame);
+			await expect.element(page.getByText("Closed")).toBeInTheDocument();
+
+			resize(window.innerHeight);
+
+			await expect.element(page.getByText("Opened")).toBeInTheDocument();
+		});
+
+		test("opens over the keyboard used by its own field", async () => {
+			await render(
+				<Component>
+					<input aria-label="Overlay field" />
+				</Component>
+			);
+
+			openOverKeyboard();
+
+			await expect.element(page.getByRole("textbox", { name: "Overlay field" })).toHaveFocus();
+			await expect.element(page.getByText("Opened")).toBeInTheDocument();
+		});
+
+		test("opens when the keyboard stays open after the blur", async () => {
+			await render(
+				<Component>
+					<Button onClick={() => {}}>Action</Button>
+				</Component>
+			);
+
+			openOverKeyboard();
+
+			await expect.element(page.getByRole("button", { name: "Action" })).toHaveFocus();
+			await expect.element(page.getByText("Opened")).toBeInTheDocument();
+		});
 	});
 });

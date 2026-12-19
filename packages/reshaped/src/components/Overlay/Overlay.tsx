@@ -2,7 +2,11 @@
 
 import React from "react";
 import { TrapFocus, classNames } from "@reshaped/utilities";
-import { type FocusableElement } from "@reshaped/utilities/internal";
+import {
+	type FocusableElement,
+	getVirtualKeyboardHeight,
+	waitForVirtualKeyboardClose,
+} from "@reshaped/utilities/internal";
 
 import Portal from "@/components/_private/Portal";
 import useHandlerRef from "@/hooks/useHandlerRef";
@@ -179,16 +183,21 @@ const Overlay: React.FC<T.Props> = (props) => {
 		setOffset([containerEl.scrollLeft, containerEl.scrollTop]);
 	}, [rendered, mounted, containerRef]);
 
+	const reveal = React.useCallback(() => {
+		// Resolving the layout applies the hidden styles of the rendered overlay,
+		// so its transition starts in the same frame instead of waiting for the next ones
+		rootRef.current?.getBoundingClientRect();
+		show();
+	}, [show]);
+
 	// Show overlay after it was rendered
 	useIsomorphicLayoutEffect(() => {
 		if (!rendered || !mounted) return;
 		if (!transparent) lockScroll();
 
-		// Resolving the layout applies the hidden styles of the rendered overlay,
-		// so its transition starts in the same frame instead of waiting for the next ones
-		rootRef.current?.getBoundingClientRect();
-		show();
-	}, [rendered, mounted, show, lockScroll, transparent]);
+		// Overlay opened over the on-screen keyboard is shown once its focus is trapped, see below
+		if (!getVirtualKeyboardHeight()) reveal();
+	}, [rendered, mounted, reveal, lockScroll, transparent]);
 
 	React.useEffect(() => {
 		if (!rendered || !contentRef.current) return;
@@ -203,6 +212,17 @@ const Overlay: React.FC<T.Props> = (props) => {
 
 		return () => trapFocus.release();
 	}, [rendered]);
+
+	/**
+	 * On-screen keyboard slides out when the overlay takes the focus from its field or when the field is blurred to open it,
+	 * and its height is reported until it has gone. Overlay waits for it instead of opening over the closing keyboard,
+	 * so the content positioned against the visible area doesn't move right after it's shown.
+	 * Runs after the focus is trapped and shows the overlay right away when the keyboard stays or isn't open
+	 */
+	React.useEffect(() => {
+		if (!rendered || !mounted) return;
+		return waitForVirtualKeyboardClose(reveal);
+	}, [rendered, mounted, reveal]);
 
 	/**
 	 * iOS Safari tints its toolbars with the color of the fixed elements attached to the screen edges,
