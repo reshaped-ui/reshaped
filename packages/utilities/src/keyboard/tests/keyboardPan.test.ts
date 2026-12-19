@@ -20,12 +20,17 @@ const touch = (type: "touchstart" | "touchend") => {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Container scrolled to its end with the focused field in it, on a page the user can't scroll and Safari can pan */
-const render = (args?: { boxSizing?: "content-box"; scrollable?: boolean; field?: string }) => {
+const render = (args?: {
+	boxSizing?: "content-box";
+	scrollable?: boolean;
+	field?: string;
+	contentHeight?: number;
+}) => {
 	if (!args?.scrollable) document.body.style.overflow = "hidden";
 	const root = document.createElement("div");
 	root.innerHTML = `
 		<div data-scroll style="height: 200px; overflow: auto; box-sizing: ${args?.boxSizing ?? "border-box"}">
-			<div style="height: 600px"></div>
+			<div style="height: ${args?.contentHeight ?? 600}px"></div>
 			${args?.field ?? "<input />"}
 		</div>
 		<div style="height: 2000px"></div>
@@ -73,6 +78,20 @@ describe("keyboard/handOverKeyboardPan", () => {
 		resize(window.innerHeight);
 
 		expect(scrollEl.style.paddingBottom).toBe("");
+	});
+
+	test("hands the pan over to the container with content that fits, like a side modal", async () => {
+		const { scrollEl } = render({ contentHeight: 150 });
+		release = handOverKeyboardPan();
+
+		expect(scrollEl.scrollTop).toBe(0);
+
+		resize(window.innerHeight - 300);
+		window.scrollTo(0, 120);
+
+		await expect.poll(() => window.scrollY).toBe(0);
+		expect(scrollEl.scrollTop).toBe(120);
+		expect(scrollEl.scrollHeight - scrollEl.clientHeight).toBe(120);
 	});
 
 	test("scrolls the page back to where it rested before the field was focused", async () => {
