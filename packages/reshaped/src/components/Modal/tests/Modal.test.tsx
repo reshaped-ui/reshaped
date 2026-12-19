@@ -288,7 +288,7 @@ describe("Components/Modal", () => {
 	});
 
 	test.each(["center", "bottom", "start", "end"] as const)(
-		"%s position ends above the on-screen keyboard",
+		"%s position keeps its content above the on-screen keyboard",
 		async (position) => {
 			const Component = () => {
 				const { active, activate, deactivate } = useToggle();
@@ -311,7 +311,11 @@ describe("Components/Modal", () => {
 			await userEvent.click(page.getByRole("button", { name: "Open dialog" }));
 			const root = page.getByRole("dialog");
 			await expect.element(root).toBeInTheDocument();
-			const getBottom = () => root.element().getBoundingClientRect().bottom;
+			// Bottom modal background reaches under the keyboard, while its content ends above it
+			const getBottom = () => {
+				const el = root.element();
+				return el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom);
+			};
 			await Promise.all(document.getAnimations().map((animation) => animation.finished));
 			const bottom = getBottom();
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cdp } from "vitest/browser";
 
 import {
+	getSafeAreaVariables,
 	getVirtualKeyboard,
 	subscribeVirtualKeyboard,
 	waitForVirtualKeyboardClose,
@@ -53,6 +54,12 @@ describe("keyboard/virtualKeyboard", () => {
 
 		expect(getVirtualKeyboard()).toEqual({ height: 0, top: window.innerHeight });
 		expect(listener).toHaveBeenCalledTimes(2);
+	});
+
+	test("getSafeAreaVariables", () => {
+		expect(getSafeAreaVariables({ height: 300, top: 500 })).toEqual({
+			"--rs-safe-area-bottom": "max(env(safe-area-inset-bottom, 0px), 300px)",
+		});
 	});
 
 	test("measures the keyboard opened before subscribing", () => {

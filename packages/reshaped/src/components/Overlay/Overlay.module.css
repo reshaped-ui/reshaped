@@ -23,9 +23,6 @@
 	--rs-overlay-offset-y: 0px;
 	--rs-overlay-offset-x: 0px;
 
-	/* Area covered by the on-screen keyboard, set in Overlay.tsx */
-	--rs-overlay-keyboard-height: 0px;
-
 	position: fixed;
 	overflow-x: clip;
 	-webkit-overflow-scrolling: touch;
@@ -33,7 +30,7 @@
 	/* Not using logical properties here because offset is calculated with scrollLeft */
 	left: var(--rs-overlay-offset-x);
 	top: var(--rs-overlay-offset-y);
-	height: calc(100% - var(--rs-overlay-keyboard-height));
+	height: 100%;
 	width: 100%;
 	z-index: var(--rs-z-index-fixed);
 	color: var(--rs-color-white);
@@ -51,7 +48,7 @@
 		&:not(.--contained, .--click-through) {
 			position: absolute;
 			width: 100%;
-			height: calc(100dvh - var(--rs-overlay-keyboard-height));
+			height: 100dvh;
 		}
 	}
 }
@@ -136,7 +133,7 @@
 	left: calc(var(--rs-overlay-offset-x) - 1px);
 	top: calc(var(--rs-overlay-offset-y) - 1px);
 	width: calc(100% + 2px);
-	height: calc(100% + 2px - var(--rs-overlay-keyboard-height));
+	height: calc(100% + 2px);
 }
 
 .root.--click-through > *:not(.wrapper) {

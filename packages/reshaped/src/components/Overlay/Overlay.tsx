@@ -4,6 +4,7 @@ import React from "react";
 import { TrapFocus, classNames } from "@reshaped/utilities";
 import {
 	type FocusableElement,
+	getSafeAreaVariables,
 	getVirtualKeyboard,
 	waitForVirtualKeyboardClose,
 } from "@reshaped/utilities/internal";
@@ -278,10 +279,10 @@ const Overlay: React.FC<T.Props> = (props) => {
 		"--rs-overlay-offset-y": containerRef ? `${offset[1]}px` : undefined,
 	} as React.CSSProperties;
 
-	// Content ends where the on-screen keyboard starts, so it's positioned in the area the user can see
+	// Safe area of the viewport, covering the on-screen keyboard, for the content to keep clear of
 	const rootStyle = {
 		...offsetStyle,
-		"--rs-overlay-keyboard-height": shouldBeContained ? undefined : `${keyboard.height}px`,
+		...(shouldBeContained ? undefined : getSafeAreaVariables(keyboard)),
 	} as React.CSSProperties;
 
 	return (

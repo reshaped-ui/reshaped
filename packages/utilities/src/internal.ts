@@ -25,6 +25,7 @@ export { rafThrottle } from "./helpers";
 export { disableScroll, enableScroll } from "./scroll";
 export type { Coordinates } from "./types/global";
 export {
+	getSafeAreaVariables,
 	getVirtualKeyboard,
 	handOverIOSKeyboardPan,
 	subscribeVirtualKeyboard,

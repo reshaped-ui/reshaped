@@ -87,6 +87,15 @@ export const getVirtualKeyboard = (): VirtualKeyboard => {
 	return state;
 };
 
+/**
+ * CSS variables for the content positioned against the viewport edges.
+ * `--rs-safe-area-bottom` is the bottom safe area of the device, or the keyboard when it covers more,
+ * resolved by the browser so the safe area isn't read back from css
+ */
+export const getSafeAreaVariables = (keyboard: VirtualKeyboard) => ({
+	"--rs-safe-area-bottom": `max(env(safe-area-inset-bottom, 0px), ${keyboard.height}px)`,
+});
+
 export const subscribeVirtualKeyboard = (listener: Listener) => {
 	if (!listeners.size) {
 		window.visualViewport?.addEventListener("resize", update);
