@@ -228,26 +228,25 @@ const Overlay: React.FC<T.Props> = (props) => {
 	}, [rendered, mounted, reveal]);
 
 	/**
-	 * iOS Safari fills its toolbars with a solid color when a fixed element is attached to the screen edges,
-	 * so the backdrop and the root are positioned absolutely there and are aligned with the viewport manually.
-	 * Toolbars then show the dimmed page under them instead. The backdrop bleeds under them with its shadow,
-	 * which doesn't change its position.
+	 * iOS Safari tints its toolbars with the color of the fixed elements attached to the screen edges,
+	 * so the backdrop is positioned absolutely there and is aligned with the viewport manually.
+	 * It bleeds under the browser toolbars with its shadow, which doesn't change its position.
 	 * Page scroll is locked with overflow only on iOS, so the scroll position stays the same while it's rendered
 	 */
 	useIsomorphicLayoutEffect(() => {
-		if (shouldBeContained) return;
+		// Backdrop is only in the dom once the overlay is rendered and mounted
+		const backdropEl = backdropRef.current;
+		if (!backdropEl || shouldBeContained) return;
 
-		// Backdrop and root are only in the dom once the overlay is rendered and mounted
-		[backdropRef.current, rootRef.current].forEach((el) => {
-			if (!el || window.getComputedStyle(el).position !== "absolute") return;
+		const style = window.getComputedStyle(backdropEl);
+		if (style.position !== "absolute") return;
 
-			el.style.setProperty("top", "0px");
-			el.style.setProperty("left", "0px");
+		backdropEl.style.setProperty("top", "0px");
+		backdropEl.style.setProperty("left", "0px");
 
-			const rect = el.getBoundingClientRect();
-			el.style.setProperty("top", `${-rect.top}px`);
-			el.style.setProperty("left", `${-rect.left}px`);
-		});
+		const rect = backdropEl.getBoundingClientRect();
+		backdropEl.style.setProperty("top", `${-rect.top}px`);
+		backdropEl.style.setProperty("left", `${-rect.left}px`);
 	}, [rendered, mounted, shouldBeContained]);
 
 	// Unlock scroll on unmount

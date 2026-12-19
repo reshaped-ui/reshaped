@@ -37,20 +37,6 @@
 	opacity: 0;
 	outline: none;
 	isolation: isolate;
-
-	/**
-	 * iOS 26+: Safari fills its toolbars with a solid color when a fixed element is attached to the screen edges,
-	 * so the root is positioned like the backdrop and Safari shows the dimmed page under the toolbars.
-	 * Sized to the dynamic viewport the fixed root gets. Overlays that don't lock the page scroll stay fixed,
-	 * since they would scroll away with the page. Its position is aligned with the viewport in Overlay.tsx
-	 */
-	@supports (-webkit-touch-callout: none) {
-		&:not(.--contained, .--click-through) {
-			position: absolute;
-			width: 100%;
-			height: 100dvh;
-		}
-	}
 }
 
 .wrapper {
