@@ -297,6 +297,97 @@ describe("keyboard/virtualKeyboard", () => {
 			});
 		});
 
+		describe("container", () => {
+			const renderContainer = () => {
+				const container = document.createElement("div");
+				const button = document.createElement("button");
+				container.appendChild(button);
+				document.body.appendChild(container);
+				return { container, button };
+			};
+
+			test("calls back right away while the keyboard is used by a field inside", () => {
+				const callback = vi.fn();
+				const { container } = renderContainer();
+				const input = document.createElement("input");
+				container.appendChild(input);
+				input.focus();
+				resize({ height: window.innerHeight - 300 });
+
+				waitForVirtualKeyboardClose(callback, { container });
+
+				expect(callback).toHaveBeenCalledTimes(1);
+			});
+
+			test("calls back right away for a field outside without the keyboard", () => {
+				const callback = vi.fn();
+				renderField();
+				const { container } = renderContainer();
+
+				waitForVirtualKeyboardClose(callback, { container });
+
+				expect(callback).toHaveBeenCalledTimes(1);
+			});
+
+			test("waits for the field outside to lose the focus to the container", async () => {
+				const callback = vi.fn();
+				renderField();
+				const { container, button } = renderContainer();
+				resize({ height: window.innerHeight - 300 });
+
+				waitForVirtualKeyboardClose(callback, { container });
+				expect(callback).not.toHaveBeenCalled();
+
+				// Focus moved after the call, like the trap of the content mounted later
+				button.focus();
+				expect(callback).not.toHaveBeenCalled();
+
+				resize({ height: window.innerHeight });
+				await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
+			});
+
+			test("waits for the field outside to be blurred", async () => {
+				const callback = vi.fn();
+				const input = renderField();
+				const { container } = renderContainer();
+				resize({ height: window.innerHeight - 300 });
+
+				waitForVirtualKeyboardClose(callback, { container });
+				input.blur();
+				expect(callback).not.toHaveBeenCalled();
+
+				resize({ height: window.innerHeight });
+				await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
+			});
+
+			test("calls back right away when a field inside takes the focus", () => {
+				const callback = vi.fn();
+				renderField();
+				const { container } = renderContainer();
+				resize({ height: window.innerHeight - 300 });
+
+				waitForVirtualKeyboardClose(callback, { container });
+				const input = document.createElement("input");
+				container.appendChild(input);
+				input.focus();
+
+				expect(callback).toHaveBeenCalledTimes(1);
+			});
+
+			test("calls back once the field outside keeps the focus", async () => {
+				const callback = vi.fn();
+				renderField();
+				const { container } = renderContainer();
+				resize({ height: window.innerHeight - 300 });
+				const startedAt = performance.now();
+
+				waitForVirtualKeyboardClose(callback, { container });
+
+				await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
+				expect(performance.now() - startedAt).toBeGreaterThanOrEqual(490);
+			});
+		});
+
 		test("doesn't call back once cancelled", () => {
 			const callback = vi.fn();
 			const input = renderField();

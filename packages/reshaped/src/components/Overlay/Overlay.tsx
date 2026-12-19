@@ -229,11 +229,13 @@ const Overlay: React.FC<T.Props> = (props) => {
 	 * On-screen keyboard slides out when the overlay takes the focus from its field or when the field is blurred to open it,
 	 * and its height is reported until it has gone. Overlay waits for it instead of opening over the closing keyboard,
 	 * so the content positioned against the visible area doesn't move right after it's shown.
-	 * Runs after the focus is trapped and shows the overlay right away when the keyboard stays or isn't open
+	 * Runs after the focus is trapped and shows the overlay right away when the keyboard stays or isn't open.
+	 * Field outside of the overlay can keep the focus after it's trapped, when the overlay content mounts later
+	 * or the field is blurred after the overlay is opened, so the keyboard is still waited for in that case
 	 */
 	React.useEffect(() => {
 		if (!rendered || !mounted) return;
-		return waitForVirtualKeyboardClose(reveal);
+		return waitForVirtualKeyboardClose(reveal, { container: contentRef.current });
 	}, [rendered, mounted, reveal]);
 
 	/**

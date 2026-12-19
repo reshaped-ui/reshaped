@@ -1,3 +1,4 @@
+import React from "react";
 import ReactDOM from "react-dom";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -357,6 +358,53 @@ describe("Utility components/Overlay", () => {
 			await render(
 				<Component>
 					<Button onClick={() => {}}>Action</Button>
+				</Component>
+			);
+
+			openOverKeyboard();
+
+			await expect.element(page.getByRole("button", { name: "Action" })).toHaveFocus();
+			await new Promise(requestAnimationFrame);
+			await expect.element(page.getByText("Closed")).toBeInTheDocument();
+
+			resize(window.innerHeight);
+
+			await expect.element(page.getByText("Opened")).toBeInTheDocument();
+		});
+
+		test("waits for the keyboard when the field is blurred after the overlay is opened", async () => {
+			await render(<Component>Content</Component>);
+
+			openOverKeyboard();
+
+			// Nothing to focus in the overlay, so the field keeps the focus until it's blurred
+			await new Promise(requestAnimationFrame);
+			await expect.element(page.getByText("Closed")).toBeInTheDocument();
+
+			(page.getByRole("textbox", { name: "Page field" }).element() as HTMLElement).blur();
+			await new Promise(requestAnimationFrame);
+			await expect.element(page.getByText("Closed")).toBeInTheDocument();
+
+			resize(window.innerHeight);
+
+			await expect.element(page.getByText("Opened")).toBeInTheDocument();
+		});
+
+		test("waits for the keyboard closed by the overlay content mounted later", async () => {
+			const Delayed = () => {
+				const [mounted, setMounted] = React.useState(false);
+
+				React.useEffect(() => {
+					const timer = setTimeout(() => setMounted(true), 50);
+					return () => clearTimeout(timer);
+				}, []);
+
+				return mounted && <Button onClick={() => {}}>Action</Button>;
+			};
+
+			await render(
+				<Component>
+					<Delayed />
 				</Component>
 			);
 
