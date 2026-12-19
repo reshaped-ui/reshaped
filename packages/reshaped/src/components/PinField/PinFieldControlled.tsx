@@ -149,50 +149,37 @@ const PinFieldControlled: React.FC<T.ControlledProps> = (props) => {
 		setFocusedIndex(null);
 	};
 
-	const handlePaste = (e: React.ClipboardEvent) => {
-		const el = inputRef.current;
-		if (focusedIndex === null || !el) return;
+	const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+		const el = e.currentTarget;
+		const start = el.selectionStart ?? 0;
+		const end = el.selectionEnd ?? start;
 
 		/**
-		 * Pasted codes are often formatted with whitespace, e.g. "123 456", so it gets removed before validation
+		 * Pasted codes are often formatted with whitespace or dashes, e.g. "123 456" or "123-456",
+		 * so they get removed before validation
 		 */
-		const pastedData = e.clipboardData.getData("text");
-		const data = pastedData.replace(/\s/g, "");
+		const data = e.clipboardData.getData("text").replace(/[\s-]/g, "");
 
 		/**
-		 * Input might not have enough space for pasting the value so we free up space based on the pasted value length
+		 * Value is inserted manually to replace the selection, or as many following characters as were pasted,
+		 * and the input event is triggered to go through the same validation as typing
 		 */
-		const updatedValue = value.slice(0, focusedIndex) + value.slice(focusedIndex + data.length);
+		e.preventDefault();
 
-		if (data !== pastedData) {
-			/**
-			 * Native paste would insert the whitespace, so the value is inserted manually
-			 * and the input event is triggered to go through the same validation as typing
-			 */
-			e.preventDefault();
+		const nextValue = (
+			value.slice(0, start) +
+			data +
+			value.slice(Math.max(end, start + data.length))
+		).slice(0, valueLength);
+		const caret = start + data.length;
+		const nativeValueSetter = Object.getOwnPropertyDescriptor(
+			window.HTMLInputElement.prototype,
+			"value"
+		)!.set!;
 
-			const nextValue = (
-				updatedValue.slice(0, focusedIndex) +
-				data +
-				updatedValue.slice(focusedIndex)
-			).slice(0, valueLength);
-			const nativeValueSetter = Object.getOwnPropertyDescriptor(
-				window.HTMLInputElement.prototype,
-				"value"
-			)!.set!;
-
-			nativeValueSetter.call(el, nextValue);
-			el.setSelectionRange(focusedIndex + data.length, focusedIndex + data.length);
-			el.dispatchEvent(new Event("input", { bubbles: true }));
-			return;
-		}
-
-		/**
-		 * Manually update the value and selection to preserve all not affected values and keep caret in the correct position
-		 */
-
-		el.value = updatedValue;
-		el.selectionEnd = focusedIndex;
+		nativeValueSetter.call(el, nextValue);
+		el.setSelectionRange(caret, caret);
+		el.dispatchEvent(new Event("input", { bubbles: true }));
 	};
 
 	const handleInput = (event: React.InputEvent<HTMLInputElement>) => {
@@ -223,12 +210,26 @@ const PinFieldControlled: React.FC<T.ControlledProps> = (props) => {
 	};
 
 	/**
-	 * Manually handle correct caret position when any of the items are clicked
+	 * Input covers all items to keep the native mobile behavior, like showing the paste menu on long press.
+	 * Clicked item is resolved based on the pointer position, falling back to the closest item when clicking the gaps between them
 	 */
-	const handleItemClick = (event: React.MouseEvent | React.TouchEvent, index: number) => {
-		if (!inputRef.current || disabled) return;
+	const handleClick = (event: React.MouseEvent<HTMLInputElement>) => {
+		inputAttributes?.onClick?.(event);
 
-		inputRef.current.focus();
+		// Items are rendered before the input
+		const items = Array.from(event.currentTarget.parentElement!.children).slice(0, -1);
+		let index = 0;
+		let minDistance = Infinity;
+
+		items.forEach((el, i) => {
+			const rect = el.getBoundingClientRect();
+			const distance = Math.max(rect.left - event.clientX, 0, event.clientX - rect.right);
+
+			if (distance < minDistance) {
+				minDistance = distance;
+				index = i;
+			}
+		});
 
 		modeRef.current = index >= value.length ? "type" : "edit";
 		syncSelection(index);
@@ -258,13 +259,6 @@ const PinFieldControlled: React.FC<T.ControlledProps> = (props) => {
 				attributes={{
 					// Only the input is exposed to assistive technologies, items are a visual representation of its value
 					"aria-hidden": true,
-					onMouseDown: (e) => {
-						e.preventDefault();
-						handleItemClick(e, i);
-					},
-					onTouchStart: (e) => {
-						handleItemClick(e, i);
-					},
 				}}
 			>
 				<span className={s.caret} />
@@ -291,6 +285,7 @@ const PinFieldControlled: React.FC<T.ControlledProps> = (props) => {
 				onBlur={handleBlur}
 				onPaste={handlePaste}
 				onInput={handleInput}
+				onClick={handleClick}
 				value={value}
 				name={name}
 				maxLength={valueLength}
