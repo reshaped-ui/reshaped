@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { handOverKeyboardPan } from "../keyboardPan";
 
@@ -34,6 +34,31 @@ const drag = (target: Element, distance: { x?: number; y?: number }) => {
 	return move.defaultPrevented;
 };
 
+/** Taps the element, returns the event of the finger leaving the screen */
+const tap = (
+	target: Element,
+	args?: { duration?: number; move?: number; cancelable?: boolean }
+) => {
+	const rect = target.getBoundingClientRect();
+	const point = (move = 0) =>
+		new Touch({ identifier: 1, target, clientX: rect.left + 20 + move, clientY: rect.top + 10 });
+	const start = new TouchEvent("touchstart", { bubbles: true, touches: [point()] });
+	const end = new TouchEvent("touchend", {
+		bubbles: true,
+		cancelable: args?.cancelable ?? true,
+		touches: [],
+		changedTouches: [point(args?.move)],
+	});
+
+	Object.defineProperty(end, "timeStamp", { value: start.timeStamp + (args?.duration ?? 50) });
+	target.dispatchEvent(start);
+	target.dispatchEvent(end);
+
+	return end;
+};
+
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -46,6 +71,7 @@ const render = (args?: {
 	scrollable?: boolean;
 	field?: string;
 	bottom?: number;
+	blurred?: boolean;
 }) => {
 	if (!args?.scrollable) document.body.style.overflow = "hidden";
 	const root = document.createElement("div");
@@ -62,7 +88,9 @@ const render = (args?: {
 
 	const scrollEl = root.querySelector<HTMLElement>("[data-scroll]")!;
 	scrollEl.scrollTop = scrollEl.scrollHeight;
-	root.querySelector<HTMLElement>("input, textarea")!.focus({ preventScroll: true });
+	if (!args?.blurred) {
+		root.querySelector<HTMLElement>("input, textarea")!.focus({ preventScroll: true });
+	}
 
 	return {
 		scrollEl,
@@ -279,6 +307,154 @@ describe("keyboard/handOverKeyboardPan", () => {
 			resize(window.innerHeight - 300);
 
 			expect(drag(staticEl, { y: -40 })).toBe(false);
+		});
+	});
+
+	describe("taps", () => {
+		test("focuses the tapped field without scrolling to it and passes the click on", () => {
+			const { scrollEl, fieldEl } = render({ blurred: true });
+			const handleClick = vi.fn();
+			release = handOverKeyboardPan();
+			scrollEl.scrollTop = 0;
+			fieldEl.style.opacity = "0.5";
+			fieldEl.addEventListener("click", handleClick);
+
+			const end = tap(fieldEl);
+
+			expect(end.defaultPrevented).toBe(true);
+			expect(document.activeElement).toBe(fieldEl);
+			expect(scrollEl.scrollTop).toBe(0);
+			expect(handleClick).toHaveBeenCalledTimes(1);
+			expect(fieldEl.style.opacity).toBe("0.5");
+			expect(fieldEl.style.transform).toBe("");
+			expect(fieldEl.style.transition).toBe("");
+		});
+
+		test("places the caret where the field was tapped", () => {
+			const { fieldEl } = render({
+				blurred: true,
+				field: '<input style="display: block" value="Reshaped keyboard handling" />',
+			});
+			release = handOverKeyboardPan();
+			const rect = fieldEl.getBoundingClientRect();
+			const position = document.caretPositionFromPoint(rect.left + 20, rect.top + 10)!;
+
+			tap(fieldEl);
+
+			expect(position.offset).toBeGreaterThan(0);
+			expect((fieldEl as HTMLInputElement).selectionStart).toBe(position.offset);
+			expect((fieldEl as HTMLInputElement).selectionEnd).toBe(position.offset);
+		});
+
+		test("leaves the taps that select the text, move the caret or scroll to the browser", () => {
+			const { fieldEl } = render({ blurred: true });
+			release = handOverKeyboardPan();
+
+			expect(tap(fieldEl, { duration: 600 }).defaultPrevented).toBe(false);
+			expect(tap(fieldEl, { move: 20 }).defaultPrevented).toBe(false);
+			expect(tap(fieldEl, { cancelable: false }).defaultPrevented).toBe(false);
+			expect(document.activeElement).not.toBe(fieldEl);
+
+			fieldEl.focus({ preventScroll: true });
+
+			expect(tap(fieldEl).defaultPrevented).toBe(false);
+		});
+
+		test("leaves editors, other elements, a zoomed page and a page the user can scroll alone", () => {
+			const { fieldEl, staticEl } = render({
+				blurred: true,
+				field: '<input style="display: block" /><div contenteditable="true">Editor</div>',
+			});
+			release = handOverKeyboardPan();
+
+			expect(tap(document.querySelector("[contenteditable]")!).defaultPrevented).toBe(false);
+			expect(tap(staticEl).defaultPrevented).toBe(false);
+
+			viewport.scale = 2;
+			expect(tap(fieldEl).defaultPrevented).toBe(false);
+
+			viewport.scale = 1;
+			document.body.style.overflow = "";
+			expect(tap(fieldEl).defaultPrevented).toBe(false);
+			expect(document.activeElement).not.toBe(fieldEl);
+		});
+
+		test("reveals the tapped field in its container once the keyboard is open", async () => {
+			const { scrollEl, endScrollTop, fieldEl } = render({ blurred: true });
+			release = handOverKeyboardPan();
+
+			tap(fieldEl);
+			resize(window.innerHeight - 100);
+			await frame();
+
+			// Field was at the bottom of the viewport, it's now above the keyboard with a gap
+			expect(window.scrollY).toBe(0);
+			expect(scrollEl.scrollTop).toBe(endScrollTop + 116);
+			expect(fieldEl.getBoundingClientRect().bottom).toBe(window.innerHeight - 116);
+
+			await wait(400);
+
+			expect(window.scrollY).toBe(0);
+			expect(scrollEl.scrollTop).toBe(endScrollTop + 116);
+		});
+
+		test("reveals the field tapped while the keyboard is open", async () => {
+			const { scrollEl, endScrollTop, fieldEl } = render({ blurred: true });
+			release = handOverKeyboardPan();
+			resize(window.innerHeight - 100);
+
+			tap(fieldEl);
+			await frame();
+
+			expect(window.scrollY).toBe(0);
+			expect(scrollEl.scrollTop).toBe(endScrollTop + 116);
+		});
+
+		test("reveals the field clipped by a container that ends above the keyboard", async () => {
+			const { scrollEl, endScrollTop, fieldEl } = render({ blurred: true, bottom: 400 });
+			release = handOverKeyboardPan();
+			scrollEl.scrollTop = endScrollTop - 10;
+
+			tap(fieldEl);
+			resize(window.innerHeight - 300);
+			await frame();
+
+			expect(window.scrollY).toBe(0);
+			expect(scrollEl.scrollTop).toBe(endScrollTop + 16);
+		});
+
+		test("leaves the field that is visible above the keyboard where it is", async () => {
+			const { scrollEl, endScrollTop, fieldEl } = render({ blurred: true, bottom: 400 });
+			release = handOverKeyboardPan();
+
+			tap(fieldEl);
+			resize(window.innerHeight - 300);
+			await frame();
+
+			expect(window.scrollY).toBe(0);
+			expect(scrollEl.scrollTop).toBe(endScrollTop);
+			expect(scrollEl.style.paddingBottom).toBe("");
+		});
+
+		test("pans the page for the tapped field that has no container to scroll", async () => {
+			document.body.style.overflow = "hidden";
+			document.body.innerHTML = `
+				<div style="height: ${window.innerHeight - 40}px"></div>
+				<input style="display: block; height: 40px; box-sizing: border-box" />
+				<div style="height: 2000px"></div>
+			`;
+			const fieldEl = document.querySelector("input")!;
+			release = handOverKeyboardPan();
+
+			tap(fieldEl);
+			resize(window.innerHeight - 300);
+			await frame();
+
+			expect(window.scrollY).toBe(300);
+
+			await wait(400);
+
+			expect(window.scrollY).toBe(300);
 		});
 	});
 });
