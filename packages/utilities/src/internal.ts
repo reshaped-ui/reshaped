@@ -20,8 +20,15 @@ export {
 	isTextField,
 	shouldActivateKeyboardMode,
 } from "./a11y";
-export { findParent, getShadowRoot } from "./dom";
+export { canScrollWithDrag, findParent, getShadowRoot } from "./dom";
 export { rafThrottle } from "./helpers";
-export { disableScroll, enableScroll, handOverIOSKeyboardPan } from "./scroll";
+export { disableScroll, enableScroll } from "./scroll";
 export type { Coordinates } from "./types/global";
-export { getVirtualKeyboardHeight, subscribeVirtualKeyboard } from "./viewport";
+export {
+	getSafeAreaVariables,
+	getVirtualKeyboard,
+	handOverIOSKeyboardPan,
+	subscribeVirtualKeyboard,
+	type VirtualKeyboard,
+	waitForVirtualKeyboardClose,
+} from "./keyboard";

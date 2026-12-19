@@ -21,7 +21,9 @@
 	--rs-modal-container-height: 100vh;
 	--rs-modal-padding: calc(var(--rs-modal-p) * var(--rs-unit-x1));
 	--rs-modal-env-top: env(safe-area-inset-top, 0px);
-	--rs-modal-env-bottom: env(safe-area-inset-bottom, 0px);
+
+	/* Covers the on-screen keyboard while it's open, set in Overlay.tsx */
+	--rs-modal-env-bottom: var(--rs-safe-area-bottom, env(safe-area-inset-bottom, 0px));
 	--rs-modal-env-start: env(safe-area-inset-left, 0px);
 	--rs-modal-env-end: env(safe-area-inset-right, 0px);
 
@@ -35,7 +37,6 @@
 	/* Space left for the overlay on the side of the side modals far from the screen edge */
 	--rs-modal-far-offset: var(--rs-unit-x6);
 	--rs-modal-floating-shadow: var(--rs-shadow-overlay);
-	--rs-modal-full-screen-shadow: var(--rs-shadow-overlay);
 
 	/* Distance between the stacked modals peeking out from behind the modal in front of them */
 	--rs-modal-stack-gap: var(--rs-unit-x3);
@@ -70,14 +71,11 @@
 	/**
 	 * iOS 26+: Safari fills its toolbars with the color sampled from the fixed layers a few pixels away from the screen edges.
 	 * Shadow of the side modals reaches that area and turns the toolbar into an opaque bar,
-	 * so it's removed to let Safari render the overlay under the toolbar instead.
-	 * Full-screen modal background is extended past the screen edges,
-	 * so the overlay doesn't show between the modal and the toolbars tinted with its color
+	 * so it's removed to let Safari render the overlay under the toolbar instead
 	 */
 	@supports (-webkit-touch-callout: none) {
 		&:not(.--contained) {
 			--rs-modal-floating-shadow: none;
-			--rs-modal-full-screen-shadow: 0 0 0 50lvh var(--rs-color-background-elevation-overlay);
 		}
 	}
 
@@ -108,6 +106,9 @@
 		max-width: calc(var(--rs-modal-container-width) - var(--rs-unit-x8));
 		max-height: none;
 		margin: var(--rs-unit-x4);
+
+		/* Centered in the area above the bottom safe area, which includes the on-screen keyboard */
+		margin-block-end: calc(var(--rs-unit-x4) + var(--rs-modal-env-bottom));
 		inset: 0;
 		position: relative;
 		border-width: 1px;
@@ -326,33 +327,6 @@
 
 		[dir="rtl"] &.--active.--stacked {
 			transform: translate(var(--rs-modal-stack-shift), 0) scale(var(--rs-modal-stack-scale));
-		}
-	}
-
-	@value full-screen {
-		--rs-modal-size-s: 100%;
-		--rs-modal-safe: 0;
-
-		box-shadow: var(--rs-modal-full-screen-shadow);
-		width: 100%;
-		height: 100%;
-		max-width: var(--rs-modal-container-width);
-		max-height: 100%;
-		margin: 0;
-		inset: 0;
-		inset-block-start: initial;
-		transform: translate(0, var(--rs-unit-x4));
-		position: absolute;
-		border-width: 0;
-		border-radius: 0;
-		overflow: auto;
-		overscroll-behavior: none;
-		opacity: 0;
-
-		&.--active,
-		[dir="rtl"] &.--active {
-			transform: translate(var(--rs-modal-drag), 0);
-			opacity: 1;
 		}
 	}
 }

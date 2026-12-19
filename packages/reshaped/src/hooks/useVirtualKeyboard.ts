@@ -1,22 +1,23 @@
 "use client";
 
 import React from "react";
-import { getVirtualKeyboardHeight, subscribeVirtualKeyboard } from "@reshaped/utilities/internal";
+import {
+	getVirtualKeyboard,
+	subscribeVirtualKeyboard,
+	type VirtualKeyboard,
+} from "@reshaped/utilities/internal";
 
-const getServerHeight = () => 0;
+const serverKeyboard: VirtualKeyboard = { height: 0, top: 0 };
+const getServerKeyboard = () => serverKeyboard;
 
 /**
- * Returns the height of the area the on-screen keyboard covers at the bottom of the viewport.
- * It's 0 when the keyboard is closed and when the browser resizes the layout to fit above it
+ * Returns the area the on-screen keyboard covers at the bottom of the viewport:
+ * its `height`, 0 when the keyboard is closed or when the browser resizes the layout to fit above it,
+ * and its `top` edge in the layout viewport, in the coordinates of `getBoundingClientRect()` and fixed positioning.
+ * When the browser pans the visible area within the layout viewport, the keyboard is lower by `visualViewport.offsetTop`.
+ * The bottom safe area the keyboard covers is counted once
  */
-const useVirtualKeyboard = () => {
-	const height = React.useSyncExternalStore(
-		subscribeVirtualKeyboard,
-		getVirtualKeyboardHeight,
-		getServerHeight
-	);
-
-	return React.useMemo(() => ({ height }), [height]);
-};
+const useVirtualKeyboard = () =>
+	React.useSyncExternalStore(subscribeVirtualKeyboard, getVirtualKeyboard, getServerKeyboard);
 
 export default useVirtualKeyboard;

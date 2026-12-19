@@ -52,8 +52,8 @@ export const position = {
 	name: "position",
 	render: () => (
 		<Example>
-			<Example.Item title={["responsive position", "[s] full-screen", "[m] center", "[l] end"]}>
-				<Demo position={{ s: "full-screen", m: "center", l: "end" }} />
+			<Example.Item title={["responsive position", "[s] bottom", "[m] center", "[l] end"]}>
+				<Demo position={{ s: "bottom", m: "center", l: "end" }} />
 			</Example.Item>
 			<Example.Item title="position: center">
 				<Demo position="center" />
@@ -66,9 +66,6 @@ export const position = {
 			</Example.Item>
 			<Example.Item title="position: end">
 				<Demo position="end" />
-			</Example.Item>
-			<Example.Item title="position: full-screen">
-				<Demo position="full-screen" />
 			</Example.Item>
 		</Example>
 	),

@@ -2,7 +2,13 @@
 
 import React from "react";
 import { TrapFocus, classNames } from "@reshaped/utilities";
-import { type FocusableElement } from "@reshaped/utilities/internal";
+import {
+	type FocusableElement,
+	getSafeAreaVariables,
+	getVirtualKeyboard,
+	subscribeVirtualKeyboard,
+	waitForVirtualKeyboardClose,
+} from "@reshaped/utilities/internal";
 
 import Portal from "@/components/_private/Portal";
 import useHandlerRef from "@/hooks/useHandlerRef";
@@ -14,6 +20,9 @@ import useToggle from "@/hooks/useToggle";
 import { checkTransitions } from "@/utilities/animation";
 import type * as T from "./Overlay.types";
 import s from "./Overlay.module.css";
+
+const getKeyboardHeight = () => getVirtualKeyboard().height;
+const getServerKeyboardHeight = () => 0;
 
 const Overlay: React.FC<T.Props> = (props) => {
 	const {
@@ -47,6 +56,12 @@ const Overlay: React.FC<T.Props> = (props) => {
 	const scopeRef = React.useRef<HTMLDivElement>(null);
 	const contentRef = React.useRef<HTMLDivElement>(null);
 	const { lockScroll, unlockScroll } = useScrollLock({ containerRef });
+	// Only the height is used, so a viewport resize without the keyboard doesn't render the overlay again
+	const keyboardHeight = React.useSyncExternalStore(
+		subscribeVirtualKeyboard,
+		getKeyboardHeight,
+		getServerKeyboardHeight
+	);
 
 	// Store overflow value in case we override it when rendering inside containerRef
 	const originalOverflowRef = React.useRef<string | null>(null);
@@ -179,16 +194,21 @@ const Overlay: React.FC<T.Props> = (props) => {
 		setOffset([containerEl.scrollLeft, containerEl.scrollTop]);
 	}, [rendered, mounted, containerRef]);
 
+	const reveal = React.useCallback(() => {
+		// Resolving the layout applies the hidden styles of the rendered overlay,
+		// so its transition starts in the same frame instead of waiting for the next ones
+		rootRef.current?.getBoundingClientRect();
+		show();
+	}, [show]);
+
 	// Show overlay after it was rendered
 	useIsomorphicLayoutEffect(() => {
 		if (!rendered || !mounted) return;
 		if (!transparent) lockScroll();
 
-		// Resolving the layout applies the hidden styles of the rendered overlay,
-		// so its transition starts in the same frame instead of waiting for the next ones
-		rootRef.current?.getBoundingClientRect();
-		show();
-	}, [rendered, mounted, show, lockScroll, transparent]);
+		// Overlay opened over the on-screen keyboard is shown once its focus is trapped, see below
+		if (!getVirtualKeyboard().height) reveal();
+	}, [rendered, mounted, reveal, lockScroll, transparent]);
 
 	React.useEffect(() => {
 		if (!rendered || !contentRef.current) return;
@@ -203,6 +223,17 @@ const Overlay: React.FC<T.Props> = (props) => {
 
 		return () => trapFocus.release();
 	}, [rendered]);
+
+	/**
+	 * On-screen keyboard slides out when the overlay takes the focus from its field or when the field is blurred to open it,
+	 * and its height is reported until it has gone. Overlay waits for it instead of opening over the closing keyboard,
+	 * so the content positioned against the visible area doesn't move right after it's shown.
+	 * Runs after the focus is trapped and shows the overlay right away when the keyboard stays or isn't open
+	 */
+	React.useEffect(() => {
+		if (!rendered || !mounted) return;
+		return waitForVirtualKeyboardClose(reveal);
+	}, [rendered, mounted, reveal]);
 
 	/**
 	 * iOS Safari tints its toolbars with the color of the fixed elements attached to the screen edges,
@@ -255,6 +286,12 @@ const Overlay: React.FC<T.Props> = (props) => {
 		"--rs-overlay-offset-y": containerRef ? `${offset[1]}px` : undefined,
 	} as React.CSSProperties;
 
+	// Safe area of the viewport, covering the on-screen keyboard, for the content to keep clear of
+	const rootStyle = {
+		...offsetStyle,
+		...(shouldBeContained ? undefined : getSafeAreaVariables(keyboardHeight)),
+	} as React.CSSProperties;
+
 	return (
 		<Portal targetRef={containerRef}>
 			{/* Rendered outside the root to avoid being a part of its fixed container */}
@@ -272,7 +309,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 							rootRef.current = node;
 							ref.current = node;
 						}}
-						style={offsetStyle}
+						style={rootStyle}
 						// Clicking the backdrop is a pointer shortcut, keyboard users close it with Escape
 						role="presentation"
 						tabIndex={-1}

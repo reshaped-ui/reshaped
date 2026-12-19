@@ -5,7 +5,7 @@ import type { OverlayCloseReason, OverlayProps } from "@/components/Overlay";
 import type * as G from "@/types/global";
 import type { Attributes } from "@/types/global";
 
-export type Position = "center" | "end" | "bottom" | "start" | "full-screen";
+export type Position = "center" | "end" | "bottom" | "start";
 
 export type Context = {
 	id: string;
@@ -30,12 +30,13 @@ export type Props = {
 	children?: React.ReactNode;
 	/** Component position on the screen, "start" and "end" render it as a side drawer and "bottom" as a bottom sheet.
 	 * "bottom", "start" and "end" modals opened one after another with the same position stack on top of each other:
-	 * the modal right behind the last one peeks out from behind it and they are closed one by one
+	 * the modal right behind the last one peeks out from behind it and they are closed one by one.
+	 * "full-screen" is deprecated and renders as "end"
 	 * @default "center"
 	 */
-	position?: G.Responsive<Position>;
+	position?: G.Responsive<Position | "full-screen">;
 	/** Component size, literal css value.
-	 * Defines the width of the modal, or its height for the "bottom" position, and is ignored for the "full-screen" position
+	 * Defines the width of the modal, or its height for the "bottom" position
 	 */
 	size?: G.Responsive<string>;
 	/** Component padding, unit token multiplier

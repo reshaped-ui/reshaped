@@ -108,6 +108,8 @@ export type { FlyoutInstance, FlyoutProps, FlyoutTriggerAttributes } from "@/com
 export { default as Flyout } from "@/components/Flyout";
 export type { FormControlProps } from "@/components/FormControl";
 export { default as FormControl } from "@/components/FormControl";
+export type { FreezeProps } from "@/components/Freeze";
+export { default as Freeze } from "@/components/Freeze";
 export type { GridItemProps, GridProps } from "@/components/Grid";
 export { default as Grid } from "@/components/Grid";
 export type { HiddenProps } from "@/components/Hidden";

@@ -1,0 +1,232 @@
+/// <reference types="@vitest/browser-playwright" />
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { cdp } from "vitest/browser";
+
+import {
+	getVirtualKeyboard,
+	subscribeVirtualKeyboard,
+	waitForVirtualKeyboardClose,
+} from "../virtualKeyboard";
+
+const setSafeAreaBottom = (bottom: number) =>
+	cdp().send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom } });
+
+const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
+let viewport: EventTarget & { height: number; scale: number };
+let unsubscribe: (() => void) | undefined;
+
+const resize = (args: { height: number; scale?: number }) => {
+	viewport.height = args.height;
+	viewport.scale = args.scale ?? 1;
+	viewport.dispatchEvent(new Event("resize"));
+};
+
+describe("keyboard/virtualKeyboard", () => {
+	beforeEach(() => {
+		viewport = Object.assign(new EventTarget(), { height: window.innerHeight, scale: 1 });
+		Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+	});
+
+	afterEach(async () => {
+		unsubscribe?.();
+		unsubscribe = undefined;
+		await setSafeAreaBottom(0);
+		document.body.replaceChildren();
+		// @ts-expect-error Removes the stubbed value from the element itself
+		delete document.documentElement.clientHeight;
+		Object.defineProperty(window, "visualViewport", original);
+	});
+
+	test("returns the area covered by the keyboard", () => {
+		const listener = vi.fn();
+		unsubscribe = subscribeVirtualKeyboard(listener);
+
+		expect(getVirtualKeyboard()).toEqual({ height: 0, top: window.innerHeight });
+
+		resize({ height: window.innerHeight - 300 });
+
+		expect(getVirtualKeyboard()).toEqual({ height: 300, top: window.innerHeight - 300 });
+		expect(listener).toHaveBeenCalledTimes(1);
+
+		resize({ height: window.innerHeight });
+
+		expect(getVirtualKeyboard()).toEqual({ height: 0, top: window.innerHeight });
+		expect(listener).toHaveBeenCalledTimes(2);
+	});
+
+	test("measures the keyboard opened before subscribing", () => {
+		viewport.height = window.innerHeight - 300;
+		unsubscribe = subscribeVirtualKeyboard(() => {});
+
+		expect(getVirtualKeyboard().height).toBe(300);
+	});
+
+	test("ignores the pinch zoom", () => {
+		const listener = vi.fn();
+		unsubscribe = subscribeVirtualKeyboard(listener);
+
+		resize({ height: window.innerHeight / 2, scale: 2 });
+
+		expect(getVirtualKeyboard().height).toBe(0);
+		expect(listener).not.toHaveBeenCalled();
+	});
+
+	test("ignores the document scrollbar", () => {
+		// Headless browsers don't render scrollbars, so the height it takes from the document is stubbed
+		Object.defineProperty(document.documentElement, "clientHeight", {
+			configurable: true,
+			value: window.innerHeight - 15,
+		});
+		viewport.height = window.innerHeight - 15;
+		unsubscribe = subscribeVirtualKeyboard(() => {});
+
+		expect(getVirtualKeyboard().height).toBe(0);
+	});
+
+	test("stops updating without subscribers", () => {
+		const listener = vi.fn();
+		subscribeVirtualKeyboard(listener)();
+
+		resize({ height: window.innerHeight - 300 });
+
+		expect(getVirtualKeyboard().height).toBe(0);
+		expect(listener).not.toHaveBeenCalled();
+	});
+
+	test("counts the bottom safe area covered by the keyboard once", async () => {
+		await setSafeAreaBottom(34);
+		unsubscribe = subscribeVirtualKeyboard(() => {});
+
+		resize({ height: window.innerHeight - 334 });
+		expect(getVirtualKeyboard()).toEqual({ height: 300, top: window.innerHeight - 300 });
+
+		// Still 0 when the area is left out of the visual viewport with the keyboard closed
+		resize({ height: window.innerHeight - 34 });
+		expect(getVirtualKeyboard()).toEqual({ height: 0, top: window.innerHeight });
+
+		resize({ height: window.innerHeight });
+		expect(getVirtualKeyboard().height).toBe(0);
+	});
+
+	describe("waitForVirtualKeyboardClose", () => {
+		beforeEach(() => {
+			unsubscribe = subscribeVirtualKeyboard(() => {});
+		});
+
+		/** Waits until the keyboard isn't treated as closing after the last blur */
+		const waitForBlurToExpire = () =>
+			vi.waitFor(() => {
+				const waiting = vi.fn();
+				waitForVirtualKeyboardClose(waiting)();
+				expect(waiting).toHaveBeenCalled();
+			});
+
+		const renderField = (args?: { readOnly?: boolean }) => {
+			const input = document.createElement("input");
+			input.readOnly = args?.readOnly ?? false;
+			document.body.appendChild(input);
+			input.focus();
+			return input;
+		};
+
+		test("calls back right away without the keyboard", () => {
+			const callback = vi.fn();
+			renderField().blur();
+
+			waitForVirtualKeyboardClose(callback);
+
+			expect(callback).toHaveBeenCalledTimes(1);
+		});
+
+		test("calls back right away while the keyboard is used by a field", () => {
+			const callback = vi.fn();
+			renderField();
+			resize({ height: window.innerHeight - 300 });
+
+			waitForVirtualKeyboardClose(callback);
+
+			expect(callback).toHaveBeenCalledTimes(1);
+		});
+
+		test("waits for the keyboard to close after its field is blurred", () => {
+			const callback = vi.fn();
+			const input = renderField();
+			resize({ height: window.innerHeight - 300 });
+			input.blur();
+
+			waitForVirtualKeyboardClose(callback);
+			expect(callback).not.toHaveBeenCalled();
+
+			resize({ height: window.innerHeight - 100 });
+			expect(callback).not.toHaveBeenCalled();
+
+			resize({ height: window.innerHeight });
+			expect(callback).toHaveBeenCalledTimes(1);
+
+			resize({ height: window.innerHeight - 300 });
+			resize({ height: window.innerHeight });
+			expect(callback).toHaveBeenCalledTimes(1);
+		});
+
+		test("calls back right away after a field that doesn't bring up the keyboard is blurred", async () => {
+			const callback = vi.fn();
+			resize({ height: window.innerHeight - 300 });
+			// Lets the blur of the previous test expire
+			await waitForBlurToExpire();
+			renderField({ readOnly: true }).blur();
+
+			waitForVirtualKeyboardClose(callback);
+
+			expect(callback).toHaveBeenCalledTimes(1);
+		});
+
+		test("stops waiting when another field takes the focus", () => {
+			const callback = vi.fn();
+			const input = renderField();
+			resize({ height: window.innerHeight - 300 });
+			input.blur();
+
+			waitForVirtualKeyboardClose(callback);
+			renderField();
+
+			expect(callback).toHaveBeenCalledTimes(1);
+		});
+
+		test("stops waiting for the keyboard that stays open", async () => {
+			const callback = vi.fn();
+			const input = renderField();
+			resize({ height: window.innerHeight - 300 });
+			input.blur();
+
+			waitForVirtualKeyboardClose(callback);
+
+			await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
+			expect(getVirtualKeyboard().height).toBe(300);
+		});
+
+		test("doesn't wait for a covered area reported long after the blur", async () => {
+			const callback = vi.fn();
+			const input = renderField();
+			resize({ height: window.innerHeight - 300 });
+			input.blur();
+			await waitForBlurToExpire();
+
+			waitForVirtualKeyboardClose(callback);
+
+			expect(callback).toHaveBeenCalledTimes(1);
+		});
+
+		test("doesn't call back once cancelled", () => {
+			const callback = vi.fn();
+			const input = renderField();
+			resize({ height: window.innerHeight - 300 });
+			input.blur();
+
+			waitForVirtualKeyboardClose(callback)();
+			resize({ height: window.innerHeight });
+
+			expect(callback).not.toHaveBeenCalled();
+		});
+	});
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { enableScroll, disableScroll } from "@reshaped/utilities/internal";
+import { canScrollWithDrag, enableScroll, disableScroll } from "@reshaped/utilities/internal";
 
 import type { OverlayInstance } from "@/components/Overlay";
 import useHandlerRef from "@/hooks/useHandlerRef";
@@ -113,11 +113,10 @@ export const getRenderedOffset = (
 
 /**
  * Axis the modal is dragged on and the direction it closes in on that axis.
- * Drawers attached to the left side close towards the negative coordinates,
- * full-screen modals close towards the end side
+ * Drawers attached to the left side close towards the negative coordinates
  */
 export const getDragAxis = (position: T.Position, rtl: boolean) => {
-	const leftSide = rtl ? position === "end" || position === "full-screen" : position === "start";
+	const leftSide = rtl ? position === "end" : position === "start";
 	return {
 		axis: position === "bottom" ? ("y" as const) : ("x" as const),
 		closingSign: leftSide ? -1 : 1,
@@ -137,32 +136,6 @@ export const getClosingSize = (
 		args.axis === "y" ? style.bottom : args.closingSign === -1 ? style.left : style.right;
 
 	return Math.max(1, size + (parseFloat(edgeOffset) || 0));
-};
-
-/**
- * Element can still scroll its content in the direction the finger moves when closing the modal,
- * this scroll takes priority over the swipe
- */
-const canScrollTowardsClosing = (
-	el: HTMLElement,
-	args: { axis: "x" | "y"; closingSign: number }
-) => {
-	const vertical = args.axis === "y";
-	const maxScroll = vertical ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
-	if (maxScroll <= 0) return false;
-
-	// Content with overflow hidden can't be scrolled with the finger
-	const style = window.getComputedStyle(el);
-	const overflow = vertical ? style.overflowY : style.overflowX;
-	if (overflow !== "auto" && overflow !== "scroll") return false;
-
-	// Distance left to scroll towards the top or left side, scrollLeft goes from 0 to negative values in RTL
-	const rtl = !vertical && style.direction === "rtl";
-	const scroll = vertical ? el.scrollTop : el.scrollLeft;
-	const startDistance = rtl ? maxScroll + scroll : scroll;
-
-	// Finger moving down or right reveals the content on the top or left side and vice versa
-	return (args.closingSign === 1 ? startDistance : maxScroll - startDistance) >= 1;
 };
 
 /** Velocity in px/ms measured over the most recent samples, signed on the drag axis */
@@ -296,12 +269,11 @@ const useModalDrag = (args: {
 		while (currentEl && (currentEl === rootEl || rootEl?.contains(currentEl))) {
 			// Content that can scroll on the drag axis takes priority over the modal until it reaches its edge,
 			// scrolling on the perpendicular axis is resolved from the gesture direction instead
-			if (canScrollTowardsClosing(currentEl, { axis, closingSign })) scrollers.push(currentEl);
+			if (canScrollWithDrag(currentEl, { axis, direction: closingSign })) scrollers.push(currentEl);
 			// Start dragging only when starting on static elements
 			if (currentEl.matches("input,textarea")) return;
 			// Content scrolling in the opposite direction takes priority over dragging past the open position
-			if (canScrollTowardsClosing(currentEl, { axis, closingSign: -closingSign }))
-				overshoot = false;
+			if (canScrollWithDrag(currentEl, { axis, direction: -closingSign })) overshoot = false;
 
 			currentEl = currentEl.parentElement;
 		}
@@ -386,7 +358,7 @@ const useModalDrag = (args: {
 
 			const rootEl = rootRef.current;
 			const contentScrolls = [...state.scrollers, rootEl].some((el) => {
-				return el && canScrollTowardsClosing(el, { axis, closingSign });
+				return el && canScrollWithDrag(el, { axis, direction: closingSign });
 			});
 
 			// Content scrolls with the finger until it reaches its edge and the modal follows it from that point,

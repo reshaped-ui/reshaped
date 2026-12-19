@@ -3,8 +3,8 @@
 import React from "react";
 import { classNames } from "@reshaped/utilities";
 
-import Freeze from "@/components/_private/Freeze";
 import Portal from "@/components/_private/Portal";
+import Freeze from "@/components/Freeze";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import ScrollArea from "../ScrollArea";
 import { ContentProvider, useFlyoutContext } from "./Flyout.context";
