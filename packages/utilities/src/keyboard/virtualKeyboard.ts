@@ -17,8 +17,9 @@ export type VirtualKeyboard = {
 const CLOSE_TIMEOUT = 500;
 
 /**
- * iOS reports the size the visual viewport ends up with as soon as the keyboard starts sliding out,
- * so the keyboard is still on screen for the duration of the UIKit keyboard animation after it's reported closed
+ * UIKit keyboard animation duration. iOS reports the closed keyboard as soon as it starts sliding out in web apps
+ * and with the Safari address bar at the top, and only once it has gone with the address bar at the bottom,
+ * so the slide out is timed from the blur that started it rather than from the report
  */
 const IOS_SLIDE_OUT_DURATION = 250;
 
@@ -28,7 +29,7 @@ const PROBE_HEIGHTS = ["100dvh", "100svh", "env(safe-area-inset-bottom, 0px)"];
 const listeners = new Set<Listener>();
 let state: VirtualKeyboard | undefined;
 let blurredAt = -Infinity;
-let closedAt = -Infinity;
+let slideOutStartedAt = -Infinity;
 
 const getClosedKeyboard = (): VirtualKeyboard => ({ height: 0, top: window.innerHeight });
 
@@ -84,7 +85,11 @@ const update = () => {
 	const next = measure();
 	if (state && next.height === state.height && next.top === state.top) return;
 
-	if (state?.height && !next.height) closedAt = performance.now();
+	if (state?.height && !next.height) {
+		const now = performance.now();
+		// Keyboard closed without a recent blur started sliding out when it was reported closed
+		slideOutStartedAt = now - blurredAt <= CLOSE_TIMEOUT ? blurredAt : now;
+	}
 	state = next;
 	listeners.forEach((listener) => listener());
 };
@@ -135,7 +140,7 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 const getSlideOutTimeout = () => {
 	if (!isIOS()) return 0;
 
-	return Math.max(0, closedAt + IOS_SLIDE_OUT_DURATION - performance.now());
+	return Math.max(0, slideOutStartedAt + IOS_SLIDE_OUT_DURATION - performance.now());
 };
 
 /**

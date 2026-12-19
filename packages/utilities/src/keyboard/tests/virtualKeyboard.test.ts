@@ -236,17 +236,33 @@ describe("keyboard/virtualKeyboard", () => {
 				const input = renderField();
 				resize({ height: window.innerHeight - 300 });
 				input.blur();
+				const blurredAt = performance.now();
 
 				waitForVirtualKeyboardClose(callback);
 				// iOS reports the final viewport size as the keyboard starts sliding out
 				resize({ height: window.innerHeight });
-				const closedAt = performance.now();
 
 				expect(callback).not.toHaveBeenCalled();
 				expect(isVirtualKeyboardOnScreen()).toBe(true);
 
 				await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
-				expect(performance.now() - closedAt).toBeGreaterThanOrEqual(240);
+				expect(performance.now() - blurredAt).toBeGreaterThanOrEqual(240);
+				expect(isVirtualKeyboardOnScreen()).toBe(false);
+			});
+
+			test("calls back right away for the keyboard reported closed once it has slid out", async () => {
+				const callback = vi.fn();
+				const input = renderField();
+				resize({ height: window.innerHeight - 300 });
+				input.blur();
+
+				waitForVirtualKeyboardClose(callback);
+				// Safari with the address bar at the bottom reports the keyboard closed only once it has gone
+				await new Promise((resolve) => setTimeout(resolve, 260));
+				expect(callback).not.toHaveBeenCalled();
+				resize({ height: window.innerHeight });
+
+				expect(callback).toHaveBeenCalledTimes(1);
 				expect(isVirtualKeyboardOnScreen()).toBe(false);
 			});
 
