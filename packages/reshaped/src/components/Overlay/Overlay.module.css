@@ -23,6 +23,9 @@
 	--rs-overlay-offset-y: 0px;
 	--rs-overlay-offset-x: 0px;
 
+	/* Area covered by the on-screen keyboard, set in Overlay.tsx */
+	--rs-overlay-keyboard-height: 0px;
+
 	position: fixed;
 	overflow-x: clip;
 	-webkit-overflow-scrolling: touch;
@@ -30,13 +33,27 @@
 	/* Not using logical properties here because offset is calculated with scrollLeft */
 	left: var(--rs-overlay-offset-x);
 	top: var(--rs-overlay-offset-y);
-	height: 100%;
+	height: calc(100% - var(--rs-overlay-keyboard-height));
 	width: 100%;
 	z-index: var(--rs-z-index-fixed);
 	color: var(--rs-color-white);
 	opacity: 0;
 	outline: none;
 	isolation: isolate;
+
+	/**
+	 * iOS 26+: Safari fills its toolbars with a solid color when a fixed element is attached to the screen edges,
+	 * so the root is positioned like the backdrop and Safari shows the dimmed page under the toolbars.
+	 * Sized to the dynamic viewport the fixed root gets. Overlays that don't lock the page scroll stay fixed,
+	 * since they would scroll away with the page. Its position is aligned with the viewport in Overlay.tsx
+	 */
+	@supports (-webkit-touch-callout: none) {
+		&:not(.--contained, .--click-through) {
+			position: absolute;
+			width: 100%;
+			height: calc(100dvh - var(--rs-overlay-keyboard-height));
+		}
+	}
 }
 
 .wrapper {
@@ -119,7 +136,7 @@
 	left: calc(var(--rs-overlay-offset-x) - 1px);
 	top: calc(var(--rs-overlay-offset-y) - 1px);
 	width: calc(100% + 2px);
-	height: calc(100% + 2px);
+	height: calc(100% + 2px - var(--rs-overlay-keyboard-height));
 }
 
 .root.--click-through > *:not(.wrapper) {

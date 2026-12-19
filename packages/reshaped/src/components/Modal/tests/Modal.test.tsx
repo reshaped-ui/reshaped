@@ -287,47 +287,49 @@ describe("Components/Modal", () => {
 		await expect.element(page.getByTestId("test-id")).toHaveClass("test-classname");
 	});
 
-	test("stays in place when the on-screen keyboard covers the viewport", async () => {
-		const Component = () => {
-			const { active, activate, deactivate } = useToggle();
+	test.each(["center", "bottom", "start", "end", "full-screen"] as const)(
+		"%s position ends above the on-screen keyboard",
+		async (position) => {
+			const Component = () => {
+				const { active, activate, deactivate } = useToggle();
 
-			return (
-				<>
-					<Button onClick={activate}>Open dialog</Button>
-					<Modal active={active} onClose={deactivate} position="end">
-						<Dismissible onClose={deactivate} closeAriaLabel="Close modal">
-							<Modal.Title>Modal title</Modal.Title>
-						</Dismissible>
-					</Modal>
-				</>
-			);
-		};
-		await render(<Component />);
-		const viewport = window.visualViewport!;
+				return (
+					<>
+						<Button onClick={activate}>Open dialog</Button>
+						<Modal active={active} onClose={deactivate} position={position}>
+							<Dismissible onClose={deactivate} closeAriaLabel="Close modal">
+								<Modal.Title>Modal title</Modal.Title>
+							</Dismissible>
+						</Modal>
+					</>
+				);
+			};
+			await render(<Component />);
+			const viewport = window.visualViewport!;
+			const keyboardTop = window.innerHeight - 300;
 
-		await userEvent.click(page.getByRole("button", { name: "Open dialog" }));
+			await userEvent.click(page.getByRole("button", { name: "Open dialog" }));
+			const root = page.getByRole("dialog");
+			await expect.element(root).toBeInTheDocument();
+			const getBottom = () => root.element().getBoundingClientRect().bottom;
+			await Promise.all(document.getAnimations().map((animation) => animation.finished));
+			const bottom = getBottom();
 
-		const root = page.getByRole("dialog");
-		await expect.element(root).toBeInTheDocument();
-		const getBottom = () => root.element().getBoundingClientRect().bottom;
-		const bottom = getBottom();
+			try {
+				// On-screen keyboard shrinks the visual viewport without changing the layout
+				Object.defineProperty(viewport, "height", { configurable: true, value: keyboardTop });
+				viewport.dispatchEvent(new Event("resize"));
 
-		try {
-			// On-screen keyboard shrinks the visual viewport without changing the layout,
-			// and revealing the focused field above it is left to the browser
-			Object.defineProperty(viewport, "height", {
-				configurable: true,
-				value: window.innerHeight - 300,
-			});
-			viewport.dispatchEvent(new Event("resize"));
-			await new Promise(requestAnimationFrame);
+				await expect.poll(getBottom).toBeLessThanOrEqual(keyboardTop);
+			} finally {
+				// @ts-expect-error Removes the stubbed value from the viewport itself
+				delete viewport.height;
+				viewport.dispatchEvent(new Event("resize"));
+			}
 
-			expect(getBottom()).toBe(bottom);
-		} finally {
-			// @ts-expect-error Removes the stubbed value from the viewport itself
-			delete viewport.height;
+			await expect.poll(getBottom).toBe(bottom);
 		}
-	});
+	);
 
 	describe("swipe gesture", () => {
 		test("follows the finger and closes the modal released past half of its size", async () => {

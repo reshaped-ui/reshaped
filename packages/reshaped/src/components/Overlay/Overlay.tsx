@@ -15,6 +15,7 @@ import useIsDismissible from "@/hooks/useIsDismissible";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useScrollLock from "@/hooks/useScrollLock";
 import useToggle from "@/hooks/useToggle";
+import useVirtualKeyboard from "@/hooks/useVirtualKeyboard";
 import { checkTransitions } from "@/utilities/animation";
 import type * as T from "./Overlay.types";
 import s from "./Overlay.module.css";
@@ -51,6 +52,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 	const scopeRef = React.useRef<HTMLDivElement>(null);
 	const contentRef = React.useRef<HTMLDivElement>(null);
 	const { lockScroll, unlockScroll } = useScrollLock({ containerRef });
+	const keyboard = useVirtualKeyboard();
 
 	// Store overflow value in case we override it when rendering inside containerRef
 	const originalOverflowRef = React.useRef<string | null>(null);
@@ -225,25 +227,26 @@ const Overlay: React.FC<T.Props> = (props) => {
 	}, [rendered, mounted, reveal]);
 
 	/**
-	 * iOS Safari tints its toolbars with the color of the fixed elements attached to the screen edges,
-	 * so the backdrop is positioned absolutely there and is aligned with the viewport manually.
-	 * It bleeds under the browser toolbars with its shadow, which doesn't change its position.
+	 * iOS Safari fills its toolbars with a solid color when a fixed element is attached to the screen edges,
+	 * so the backdrop and the root are positioned absolutely there and are aligned with the viewport manually.
+	 * Toolbars then show the dimmed page under them instead. The backdrop bleeds under them with its shadow,
+	 * which doesn't change its position.
 	 * Page scroll is locked with overflow only on iOS, so the scroll position stays the same while it's rendered
 	 */
 	useIsomorphicLayoutEffect(() => {
-		// Backdrop is only in the dom once the overlay is rendered and mounted
-		const backdropEl = backdropRef.current;
-		if (!backdropEl || shouldBeContained) return;
+		if (shouldBeContained) return;
 
-		const style = window.getComputedStyle(backdropEl);
-		if (style.position !== "absolute") return;
+		// Backdrop and root are only in the dom once the overlay is rendered and mounted
+		[backdropRef.current, rootRef.current].forEach((el) => {
+			if (!el || window.getComputedStyle(el).position !== "absolute") return;
 
-		backdropEl.style.setProperty("top", "0px");
-		backdropEl.style.setProperty("left", "0px");
+			el.style.setProperty("top", "0px");
+			el.style.setProperty("left", "0px");
 
-		const rect = backdropEl.getBoundingClientRect();
-		backdropEl.style.setProperty("top", `${-rect.top}px`);
-		backdropEl.style.setProperty("left", `${-rect.left}px`);
+			const rect = el.getBoundingClientRect();
+			el.style.setProperty("top", `${-rect.top}px`);
+			el.style.setProperty("left", `${-rect.left}px`);
+		});
 	}, [rendered, mounted, shouldBeContained]);
 
 	// Unlock scroll on unmount
@@ -275,6 +278,12 @@ const Overlay: React.FC<T.Props> = (props) => {
 		"--rs-overlay-offset-y": containerRef ? `${offset[1]}px` : undefined,
 	} as React.CSSProperties;
 
+	// Content ends where the on-screen keyboard starts, so it's positioned in the area the user can see
+	const rootStyle = {
+		...offsetStyle,
+		"--rs-overlay-keyboard-height": shouldBeContained ? undefined : `${keyboard.height}px`,
+	} as React.CSSProperties;
+
 	return (
 		<Portal targetRef={containerRef}>
 			{/* Rendered outside the root to avoid being a part of its fixed container */}
@@ -292,7 +301,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 							rootRef.current = node;
 							ref.current = node;
 						}}
-						style={offsetStyle}
+						style={rootStyle}
 						// Clicking the backdrop is a pointer shortcut, keyboard users close it with Escape
 						role="presentation"
 						tabIndex={-1}
