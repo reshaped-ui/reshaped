@@ -1,3 +1,4 @@
+import { findClosestScrollableContainer } from "@/dom";
 import { isIOS } from "@/platform";
 import { getViewportScroller } from "@/scroll/lockSafari";
 import { getVirtualKeyboard, isKeyboardField, subscribeVirtualKeyboard } from "./virtualKeyboard";
@@ -10,48 +11,19 @@ const isPageScrollLocked = () =>
 	/hidden|clip/.test(window.getComputedStyle(getViewportScroller()).overflowY);
 
 /**
- * Closest container that scrolls its content vertically, including the one with content that fits,
- * which scrolls once there is room added at its end. The page itself is scrolled with the window
- */
-const findScrollContainer = (el: HTMLElement | null): HTMLElement | null => {
-	let node = el;
-
-	while (node && node !== document.body && node !== document.documentElement) {
-		if (/auto|scroll/.test(window.getComputedStyle(node).overflowY)) return node;
-		node = node.parentElement;
-	}
-
-	return null;
-};
-
-/** Distance the container can still scroll down by */
-const getRoom = (el: HTMLElement) => el.scrollHeight - el.clientHeight - el.scrollTop;
-
-/**
- * Room the container with content that fits needs to scroll down by the pan,
- * covering the empty space below its content as well
- */
-const getFitSlack = (el: HTMLElement, pan: number) => {
-	const range = document.createRange();
-	range.selectNodeContents(el);
-	const contentBottom =
-		range.getBoundingClientRect().bottom - el.getBoundingClientRect().top - el.clientTop;
-	const padding = parseFloat(window.getComputedStyle(el).paddingBottom) || 0;
-
-	return el.clientHeight - contentBottom - padding + pan;
-};
-
-/**
  * iOS Safari pans the whole page to reveal a focused field when its scrollable container can't scroll far enough,
- * for example when it's scrolled to its end, or to bring the field closer to the middle of the visible area when its content fits,
- * and does that even when the page can't be scrolled by the user:
+ * for example when it's scrolled to its end, and does that even when the page can't be scrolled by the user:
  * while its scroll is locked for a modal, or when the app scrolls its layout inside its own container.
  * Fixed content, like modals, moves up with the page, and nothing can pan it back while the keyboard is open,
  * so the top of the page or the modal stays off screen.
  *
- * Once Safari is done panning, the pan is handed over to the scrollable container of the focused field:
- * the container is scrolled by the pan and the page is scrolled back to where it rested in the same frame,
- * so the field stays where Safari revealed it and the rest of the content comes back on screen.
+ * Safari also pans for a field that is already visible, to bring it closer to the middle of the visible area,
+ * which moves a modal that fits above the keyboard away from its place.
+ *
+ * Once Safari is done panning, the page is scrolled back to where it rested.
+ * When the field would end up behind the keyboard, that part of the pan is handed over to its scrollable container:
+ * the container is scrolled by it in the same frame, so the field stays above the keyboard
+ * and the rest of the content comes back on screen.
  * Revealing the field is still left to Safari: focus isn't taken over and nothing moves while it's panning.
  * Pages the user can scroll are left alone, since the user can scroll the pan back.
  */
@@ -83,6 +55,27 @@ export const handOverKeyboardPan = () => {
 		el.style.paddingBottom = `${padding + Math.ceil(value)}px`;
 	};
 
+	/** Scrolls the container of the field by the part of the pan the field needs, returns the distance it has scrolled by */
+	const scrollContainer = (field: HTMLElement, value: number) => {
+		// Field scrolling its own content can't take the page pan
+		const container =
+			field.parentElement && findClosestScrollableContainer({ el: field.parentElement });
+		if (!container) return 0;
+
+		const room = container.scrollHeight - container.clientHeight - container.scrollTop;
+		if (room < value) {
+			const clientHeight = container.clientHeight;
+			addSlack(container, value - room);
+			// Container sized by its content grows with the padding instead of scrolling further
+			if (container.clientHeight !== clientHeight) resetSlack();
+		}
+
+		const scrollTop = container.scrollTop;
+		container.scrollTop = scrollTop + value;
+
+		return container.scrollTop - scrollTop;
+	};
+
 	/**
 	 * Safari pans the page only for a focused field, and only the page the user can't scroll stays panned.
 	 * Doesn't wait for the keyboard, since Safari can start panning before the viewport resize for it
@@ -97,35 +90,20 @@ export const handOverKeyboardPan = () => {
 
 		const pan = window.scrollY - restY;
 		const field = document.activeElement as HTMLElement;
-		if (pan < 1 || !field.parentElement) return;
+		if (pan < 1) return;
 
-		// Field scrolling its own content can't take the page pan
-		let container = findScrollContainer(field.parentElement);
-
-		while (container) {
-			const room = getRoom(container);
-			if (room >= pan) break;
-
-			const clientHeight = container.clientHeight;
-			addSlack(
-				container,
-				container.scrollHeight > clientHeight ? pan - room : getFitSlack(container, pan)
-			);
-			if (container.clientHeight === clientHeight) break;
-
-			// Container sized by its content grows with the padding instead of scrolling further
-			resetSlack();
-			container = findScrollContainer(container.parentElement);
-		}
-
-		if (!container) return;
-
-		const scrollTop = container.scrollTop;
-		container.scrollTop = scrollTop + pan;
-		const scrolled = container.scrollTop - scrollTop;
+		// Safari also pans for a field that is already visible, to bring it closer to the middle of the visible area.
+		// Only the part of the pan the field needs to stay above the keyboard is handed over, the rest is scrolled back
+		const fieldBottom = field.getBoundingClientRect().bottom - viewport.offsetTop + pan;
+		const hidden = Math.min(pan, fieldBottom - viewport.height);
+		const scrolled = hidden >= 1 ? scrollContainer(field, hidden) : 0;
 
 		// Instant behavior ignores the smooth scrolling that could be enabled for the page
-		window.scrollTo({ left: restX, top: restY + pan - scrolled, behavior: "instant" });
+		window.scrollTo({
+			left: restX,
+			top: restY + Math.max(0, hidden) - scrolled,
+			behavior: "instant",
+		});
 	};
 
 	const scheduleHandOver = () => {

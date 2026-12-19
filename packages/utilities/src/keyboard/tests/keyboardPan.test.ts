@@ -19,19 +19,25 @@ const touch = (type: "touchstart" | "touchend") => {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Container scrolled to its end with the focused field in it, on a page the user can't scroll and Safari can pan */
+/**
+ * Container scrolled to its end with the focused field in it, on a page the user can't scroll and Safari can pan.
+ * It ends at the bottom of the viewport by default, so the field is behind the keyboard,
+ * or the passed distance above the bottom
+ */
 const render = (args?: {
 	boxSizing?: "content-box";
 	scrollable?: boolean;
 	field?: string;
-	contentHeight?: number;
+	bottom?: number;
 }) => {
 	if (!args?.scrollable) document.body.style.overflow = "hidden";
 	const root = document.createElement("div");
+	const top = window.innerHeight - 200 - (args?.bottom ?? 0);
 	root.innerHTML = `
+		<div style="height: ${top}px"></div>
 		<div data-scroll style="height: 200px; overflow: auto; box-sizing: ${args?.boxSizing ?? "border-box"}">
-			<div style="height: ${args?.contentHeight ?? 600}px"></div>
-			${args?.field ?? "<input />"}
+			<div style="height: 600px"></div>
+			${args?.field ?? '<input style="display: block" />'}
 		</div>
 		<div style="height: 2000px"></div>
 	`;
@@ -80,18 +86,32 @@ describe("keyboard/handOverKeyboardPan", () => {
 		expect(scrollEl.style.paddingBottom).toBe("");
 	});
 
-	test("hands the pan over to the container with content that fits, like a side modal", async () => {
-		const { scrollEl } = render({ contentHeight: 150 });
+	test("scrolls the page back without scrolling the container when the field fits above the keyboard", async () => {
+		const { scrollEl, endScrollTop } = render({ bottom: 400 });
 		release = handOverKeyboardPan();
+		const scrolled = new Promise((resolve) =>
+			window.addEventListener("scroll", resolve, { once: true })
+		);
 
-		expect(scrollEl.scrollTop).toBe(0);
+		resize(window.innerHeight - 300);
+		window.scrollTo(0, 120);
+		await scrolled;
+
+		await expect.poll(() => window.scrollY).toBe(0);
+		expect(scrollEl.scrollTop).toBe(endScrollTop);
+		expect(scrollEl.style.paddingBottom).toBe("");
+	});
+
+	test("hands over only the part of the pan that keeps the field above the keyboard", async () => {
+		const { scrollEl, endScrollTop } = render({ bottom: 250 });
+		release = handOverKeyboardPan();
 
 		resize(window.innerHeight - 300);
 		window.scrollTo(0, 120);
 
 		await expect.poll(() => window.scrollY).toBe(0);
-		expect(scrollEl.scrollTop).toBe(120);
-		expect(scrollEl.scrollHeight - scrollEl.clientHeight).toBe(120);
+		expect(scrollEl.scrollTop).toBe(endScrollTop + 50);
+		expect(scrollEl.style.paddingBottom).toBe("50px");
 	});
 
 	test("scrolls the page back to where it rested before the field was focused", async () => {
@@ -125,20 +145,20 @@ describe("keyboard/handOverKeyboardPan", () => {
 		expect(scrollEl.scrollTop).toBe(endScrollTop);
 	});
 
-	test.each(["<input readonly />", '<input type="date" />'])(
-		"leaves the pan alone for %s that doesn't bring up the keyboard",
-		async (field) => {
-			const { scrollEl, endScrollTop } = render({ field });
-			release = handOverKeyboardPan();
+	test.each([
+		'<input readonly style="display: block" />',
+		'<input type="date" style="display: block" />',
+	])("leaves the pan alone for %s that doesn't bring up the keyboard", async (field) => {
+		const { scrollEl, endScrollTop } = render({ field });
+		release = handOverKeyboardPan();
 
-			resize(window.innerHeight - 300);
-			window.scrollTo(0, 120);
-			await wait(400);
+		resize(window.innerHeight - 300);
+		window.scrollTo(0, 120);
+		await wait(400);
 
-			expect(window.scrollY).toBe(120);
-			expect(scrollEl.scrollTop).toBe(endScrollTop);
-		}
-	);
+		expect(window.scrollY).toBe(120);
+		expect(scrollEl.scrollTop).toBe(endScrollTop);
+	});
 
 	test("waits for the finger to leave the screen", async () => {
 		const { scrollEl, endScrollTop } = render();
