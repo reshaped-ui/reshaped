@@ -1,4 +1,5 @@
 import { isTextField } from "@/a11y";
+import { isIOS } from "@/platform";
 
 type Listener = () => void;
 
@@ -15,12 +16,19 @@ export type VirtualKeyboard = {
 /** Longer than the keyboard takes to slide out, covers the keyboard that stays open after its field is blurred */
 const CLOSE_TIMEOUT = 500;
 
+/**
+ * iOS reports the size the visual viewport ends up with as soon as the keyboard starts sliding out,
+ * so the keyboard is still on screen for the duration of the UIKit keyboard animation after it's reported closed
+ */
+const IOS_SLIDE_OUT_DURATION = 250;
+
 /** Dynamic and small viewport heights and the bottom safe area, measured with elements of these heights */
 const PROBE_HEIGHTS = ["100dvh", "100svh", "env(safe-area-inset-bottom, 0px)"];
 
 const listeners = new Set<Listener>();
 let state: VirtualKeyboard | undefined;
 let blurredAt = -Infinity;
+let closedAt = -Infinity;
 
 const getClosedKeyboard = (): VirtualKeyboard => ({ height: 0, top: window.innerHeight });
 
@@ -76,6 +84,7 @@ const update = () => {
 	const next = measure();
 	if (state && next.height === state.height && next.top === state.top) return;
 
+	if (state?.height && !next.height) closedAt = performance.now();
 	state = next;
 	listeners.forEach((listener) => listener());
 };
@@ -122,12 +131,28 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 	};
 };
 
+/** Time left until the iOS keyboard reported closed has slid out of the screen */
+const getSlideOutTimeout = () => {
+	if (!isIOS()) return 0;
+
+	return Math.max(0, closedAt + IOS_SLIDE_OUT_DURATION - performance.now());
+};
+
 /**
- * Keyboard slides out once the focus has left its field, while its height is reported until it's gone.
+ * Whether the on-screen keyboard covers a part of the screen,
+ * including the iOS keyboard that is still sliding out after it was reported closed
+ */
+export const isVirtualKeyboardOnScreen = () =>
+	getVirtualKeyboard().height > 0 || getSlideOutTimeout() > 0;
+
+/**
+ * Keyboard slides out once the focus has left its field, while its height is reported until it's gone,
+ * or until it starts sliding out on iOS.
  * Checked against a recent blur since iOS can keep reporting a covered area after the keyboard has closed
  */
 const getClosingTimeout = () => {
-	if (!getVirtualKeyboard().height || isKeyboardField(document.activeElement)) return 0;
+	if (isKeyboardField(document.activeElement)) return 0;
+	if (!getVirtualKeyboard().height) return getSlideOutTimeout();
 
 	return Math.max(0, blurredAt + CLOSE_TIMEOUT - performance.now());
 };
@@ -155,10 +180,18 @@ export const waitForVirtualKeyboardClose = (callback: () => void) => {
 		callback();
 	};
 	const handleChange = () => {
-		if (!getClosingTimeout()) finish();
+		const nextTimeout = getClosingTimeout();
+		if (!nextTimeout) {
+			finish();
+			return;
+		}
+
+		// iOS keyboard reported closed waits for its slide out from now on
+		clearTimeout(timer);
+		timer = setTimeout(finish, nextTimeout);
 	};
 
-	const timer = setTimeout(finish, timeout);
+	let timer = setTimeout(finish, timeout);
 	// Keyboard stays open when another field takes the focus
 	document.addEventListener("focusin", handleChange, true);
 	// Listener is only called on later changes, after it's assigned

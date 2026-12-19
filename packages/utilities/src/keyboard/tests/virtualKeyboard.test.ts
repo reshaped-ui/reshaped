@@ -5,6 +5,7 @@ import { cdp } from "vitest/browser";
 
 import {
 	getVirtualKeyboard,
+	isVirtualKeyboardOnScreen,
 	subscribeVirtualKeyboard,
 	waitForVirtualKeyboardClose,
 } from "../virtualKeyboard";
@@ -15,6 +16,12 @@ const setSafeAreaBottom = (bottom: number) =>
 const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
 let viewport: EventTarget & { height: number; scale: number };
 let unsubscribe: (() => void) | undefined;
+
+/** Platform is read from userAgentData first, so it's removed for the platform value to be used */
+const emulateIOS = () => {
+	Object.defineProperty(navigator, "userAgentData", { configurable: true, value: undefined });
+	Object.defineProperty(navigator, "platform", { configurable: true, value: "iPhone" });
+};
 
 const resize = (args: { height: number; scale?: number }) => {
 	viewport.height = args.height;
@@ -33,6 +40,8 @@ describe("keyboard/virtualKeyboard", () => {
 		unsubscribe = undefined;
 		await setSafeAreaBottom(0);
 		document.body.replaceChildren();
+		Reflect.deleteProperty(navigator, "userAgentData");
+		Reflect.deleteProperty(navigator, "platform");
 		// @ts-expect-error Removes the stubbed value from the element itself
 		delete document.documentElement.clientHeight;
 		Object.defineProperty(window, "visualViewport", original);
@@ -215,6 +224,57 @@ describe("keyboard/virtualKeyboard", () => {
 			waitForVirtualKeyboardClose(callback);
 
 			expect(callback).toHaveBeenCalledTimes(1);
+		});
+
+		describe("iOS", () => {
+			beforeEach(() => {
+				emulateIOS();
+			});
+
+			test("waits for the keyboard reported closed to slide out", async () => {
+				const callback = vi.fn();
+				const input = renderField();
+				resize({ height: window.innerHeight - 300 });
+				input.blur();
+
+				waitForVirtualKeyboardClose(callback);
+				// iOS reports the final viewport size as the keyboard starts sliding out
+				resize({ height: window.innerHeight });
+				const closedAt = performance.now();
+
+				expect(callback).not.toHaveBeenCalled();
+				expect(isVirtualKeyboardOnScreen()).toBe(true);
+
+				await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
+				expect(performance.now() - closedAt).toBeGreaterThanOrEqual(240);
+				expect(isVirtualKeyboardOnScreen()).toBe(false);
+			});
+
+			test("waits for the keyboard reported closed before it was called", async () => {
+				const callback = vi.fn();
+				const input = renderField();
+				resize({ height: window.innerHeight - 300 });
+				input.blur();
+				resize({ height: window.innerHeight });
+
+				waitForVirtualKeyboardClose(callback);
+
+				expect(callback).not.toHaveBeenCalled();
+				await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
+			});
+
+			test("calls back right away when another field takes the focus", () => {
+				const callback = vi.fn();
+				const input = renderField();
+				resize({ height: window.innerHeight - 300 });
+				input.blur();
+				resize({ height: window.innerHeight });
+
+				waitForVirtualKeyboardClose(callback);
+				renderField();
+
+				expect(callback).toHaveBeenCalledTimes(1);
+			});
 		});
 
 		test("doesn't call back once cancelled", () => {

@@ -24,7 +24,13 @@
 	--rs-overlay-offset-x: 0px;
 
 	position: fixed;
-	overflow-x: clip;
+
+	/**
+	 * Content positioned outside the screen stays clipped by the overlay without making it a scroll container:
+	 * flyouts opened inside the overlay that don't fit the screen and modals moved outside of it while they animate.
+	 * iOS Safari otherwise let the page or the overlay scroll to that content while the page scroll was locked
+	 */
+	overflow: clip;
 	-webkit-overflow-scrolling: touch;
 
 	/* Not using logical properties here because offset is calculated with scrollLeft */
