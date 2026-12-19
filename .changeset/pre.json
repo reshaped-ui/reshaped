@@ -2,15 +2,17 @@
   "mode": "exit",
   "tag": "canary",
   "initialVersions": {
-    "reshaped": "4.4.0-canary.7",
-    "@reshaped/theming": "4.4.0-canary.7",
-    "@reshaped/utilities": "4.4.0-canary.7"
+    "reshaped": "4.4.0-canary.8",
+    "@reshaped/theming": "4.4.0-canary.8",
+    "@reshaped/utilities": "4.4.0-canary.8"
   },
   "changesets": [
     "agent-skills-package",
+    "badge-color-transition",
     "badge-text-span",
     "calendar-height-animation",
     "carousel-scroll-rendering",
+    "color-mode-mount-transitions",
     "dropdown-menu-submenu-click",
     "expandable-duration",
     "flyout-content-hover-disabled",
@@ -18,12 +20,19 @@
     "flyout-measure-max-width",
     "flyout-nested-outside-click",
     "flyout-scroll-area-fade",
+    "freeze-export",
     "keyboard-mode-autofill",
     "keyboard-mode-modifier-keys",
     "keyboard-mode-text-fields",
     "keyboard-pan-handover",
+    "keyboard-pan-visible-field",
+    "keyboard-safe-area",
+    "keyboard-tap-focus",
     "loader-xsmall-size",
     "menu-item-border-radius",
+    "modal-full-screen-end",
+    "modal-keyboard-inset-overlay",
+    "modal-stack-side-shift",
     "modal-stacking",
     "modal-swipe-gesture",
     "modal-swipe-rubber-band",
@@ -31,6 +40,8 @@
     "neutral-track-contrast",
     "overlay-ios-backdrop-scroll",
     "overlay-ios-backdrop",
+    "overlay-keyboard-close",
+    "overlay-mount-animation",
     "overlay-open-latency",
     "quiet-apples-wait",
     "reviewed-prop-docs",
@@ -40,6 +51,7 @@
     "toast-stacking-redesign",
     "touch-cancel-gestures",
     "use-on-click-outside-capture",
-    "use-virtual-keyboard"
+    "use-virtual-keyboard",
+    "virtual-keyboard-top"
   ]
 }

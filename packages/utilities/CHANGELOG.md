@@ -1,5 +1,21 @@
 # @reshaped/utilities
 
+## 4.4.0-canary.9
+
+### Minor Changes
+
+- [#751](https://github.com/reshaped-ui/reshaped/pull/751) [`d1c1135`](https://github.com/reshaped-ui/reshaped/commit/d1c11351f6c12e5fd44640559b8034d454c473af) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `useVirtualKeyboard` returns the keyboard's `top` edge in the layout viewport next to its `height`, so content can be positioned against the keyboard without measuring the viewport again. Keyboard measurement and the iOS page pan hand-over now share one check for the fields that bring up the keyboard, so inputs like `date` no longer count as keyboard fields for the page pan hand-over
+
+### Patch Changes
+
+- [#751](https://github.com/reshaped-ui/reshaped/pull/751) [`d1c1135`](https://github.com/reshaped-ui/reshaped/commit/d1c11351f6c12e5fd44640559b8034d454c473af) Thanks [@blvdmitry](https://github.com/blvdmitry)! - On iOS, a `Modal` that fits above the on-screen keyboard stays in place when its field is focused. Safari pans the page to bring a focused field closer to the middle of the visible area even when the field is already visible, which moved the modal up, under the status bar, with a gap above the keyboard. Once Safari is done panning, the page is now scrolled back to where it rested, and only the part of the pan the field needs to stay above the keyboard is handed over to its scrollable container. Dragging can no longer pan the page under an open modal while the keyboard is open: vertical drags that have nothing to scroll are canceled, scrollable content and the focused field keep their native gestures
+
+- [#751](https://github.com/reshaped-ui/reshaped/pull/751) [`d1c1135`](https://github.com/reshaped-ui/reshaped/commit/d1c11351f6c12e5fd44640559b8034d454c473af) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `useVirtualKeyboard` counts the bottom safe area once. The keyboard covers that area, while browsers that keep reporting it while the keyboard is open, like Safari in a web app added to the iOS Home Screen, leave it out of the visible viewport on top of the keyboard. It was counted as a part of the keyboard there, so the content positioned with the returned height ended above the keyboard by the height of the safe area
+
+- [#751](https://github.com/reshaped-ui/reshaped/pull/751) [`d1c1135`](https://github.com/reshaped-ui/reshaped/commit/d1c11351f6c12e5fd44640559b8034d454c473af) Thanks [@blvdmitry](https://github.com/blvdmitry)! - On iOS, tapping an input or a textarea on a page that can't be scrolled no longer slides the page up before it settles, for example a field inside a `Modal`. Safari decides how far to pan at the moment the field gets focused, before the page knows about the keyboard, so the tap is now taken over: the field is focused without scrolling, the caret is placed where it was tapped when the browser supports resolving it, and the click still reaches the field. Once the keyboard is open, the field is scrolled into view inside its scrollable container, or the page is moved for the part no container can take. Focus moved by the keyboard arrows or by the app, long presses, taps on an already focused field and editors keep the native behavior, where the pan is scrolled back after Safari is done with it
+
+- [#751](https://github.com/reshaped-ui/reshaped/pull/751) [`d1c1135`](https://github.com/reshaped-ui/reshaped/commit/d1c11351f6c12e5fd44640559b8034d454c473af) Thanks [@blvdmitry](https://github.com/blvdmitry)! - On iOS, `Overlay`, `Modal` and other overlay-based components opened while the on-screen keyboard is sliding out wait for it to close before they are shown. The keyboard closes when the overlay takes the focus from a field, or when the field is blurred to open it, and iOS reports the new visible area only once the keyboard has gone, so content positioned against it used to open over the closing keyboard and move after it. Overlays with a field taking the focus, and overlays opened without the keyboard, open right away as before
+
 ## 4.4.0-canary.8
 
 ### Patch Changes
