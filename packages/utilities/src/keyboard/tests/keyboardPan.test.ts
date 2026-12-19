@@ -17,6 +17,23 @@ const touch = (type: "touchstart" | "touchend") => {
 	document.body.dispatchEvent(new TouchEvent(type, { bubbles: true, touches }));
 };
 
+/** Drags a finger over the element, returns whether the drag was canceled */
+const drag = (target: Element, distance: { x?: number; y?: number }) => {
+	const point = (x = 0, y = 0) =>
+		new Touch({ identifier: 1, target, clientX: 100 + x, clientY: 100 + y });
+	const move = new TouchEvent("touchmove", {
+		bubbles: true,
+		cancelable: true,
+		touches: [point(distance.x, distance.y)],
+	});
+
+	target.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [point()] }));
+	target.dispatchEvent(move);
+	target.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [] }));
+
+	return move.defaultPrevented;
+};
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -39,7 +56,7 @@ const render = (args?: {
 			<div style="height: 600px"></div>
 			${args?.field ?? '<input style="display: block" />'}
 		</div>
-		<div style="height: 2000px"></div>
+		<div data-static style="height: 2000px"></div>
 	`;
 	document.body.appendChild(root);
 
@@ -47,7 +64,13 @@ const render = (args?: {
 	scrollEl.scrollTop = scrollEl.scrollHeight;
 	root.querySelector<HTMLElement>("input, textarea")!.focus({ preventScroll: true });
 
-	return { scrollEl, endScrollTop: scrollEl.scrollTop };
+	return {
+		scrollEl,
+		endScrollTop: scrollEl.scrollTop,
+		contentEl: scrollEl.firstElementChild!,
+		fieldEl: root.querySelector<HTMLElement>("input, textarea")!,
+		staticEl: root.querySelector<HTMLElement>("[data-static]")!,
+	};
 };
 
 describe("keyboard/handOverKeyboardPan", () => {
@@ -112,6 +135,19 @@ describe("keyboard/handOverKeyboardPan", () => {
 		await expect.poll(() => window.scrollY).toBe(0);
 		expect(scrollEl.scrollTop).toBe(endScrollTop + 50);
 		expect(scrollEl.style.paddingBottom).toBe("50px");
+	});
+
+	test("measures the field where the page rests, not against the panned visible area", async () => {
+		const { scrollEl, endScrollTop } = render({ bottom: 250 });
+		release = handOverKeyboardPan();
+
+		resize(window.innerHeight - 300);
+		// Visible area moved within the layout by the pan, which browsers report in different ways
+		viewport.offsetTop = 120;
+		window.scrollTo(0, 120);
+
+		await expect.poll(() => window.scrollY).toBe(0);
+		expect(scrollEl.scrollTop).toBe(endScrollTop + 50);
 	});
 
 	test("scrolls the page back to where it rested before the field was focused", async () => {
@@ -199,5 +235,50 @@ describe("keyboard/handOverKeyboardPan", () => {
 
 		expect(window.scrollY).toBe(120);
 		expect(scrollEl.scrollTop).toBe(endScrollTop);
+	});
+	describe("drags", () => {
+		test("cancels a vertical drag that has nothing to scroll while the keyboard is open", () => {
+			const { staticEl } = render();
+			release = handOverKeyboardPan();
+
+			expect(drag(staticEl, { y: -40 })).toBe(false);
+
+			resize(window.innerHeight - 300);
+
+			expect(drag(staticEl, { y: -40 })).toBe(true);
+			expect(drag(staticEl, { y: 40 })).toBe(true);
+
+			resize(window.innerHeight);
+
+			expect(drag(staticEl, { y: -40 })).toBe(false);
+		});
+
+		test("leaves the drag to the container that can scroll in its direction", () => {
+			const { contentEl } = render();
+			release = handOverKeyboardPan();
+			resize(window.innerHeight - 300);
+
+			// Container is scrolled to its end, so it only scrolls with a finger moving down
+			expect(drag(contentEl, { y: 40 })).toBe(false);
+			expect(drag(contentEl, { y: -40 })).toBe(true);
+		});
+
+		test("leaves horizontal drags, short moves and the focused field alone", () => {
+			const { staticEl, fieldEl } = render();
+			release = handOverKeyboardPan();
+			resize(window.innerHeight - 300);
+
+			expect(drag(staticEl, { x: 40, y: 10 })).toBe(false);
+			expect(drag(staticEl, { y: -4 })).toBe(false);
+			expect(drag(fieldEl, { y: -40 })).toBe(false);
+		});
+
+		test("leaves the drags of a page the user can scroll alone", () => {
+			const { staticEl } = render({ scrollable: true });
+			release = handOverKeyboardPan();
+			resize(window.innerHeight - 300);
+
+			expect(drag(staticEl, { y: -40 })).toBe(false);
+		});
 	});
 });
