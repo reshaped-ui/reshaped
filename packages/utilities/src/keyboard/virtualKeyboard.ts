@@ -12,8 +12,14 @@ export type VirtualKeyboard = {
 	top: number;
 };
 
-/** Longer than the keyboard takes to slide out, covers the keyboard that stays open after its field is blurred */
-const CLOSE_TIMEOUT = 500;
+/**
+ * Longer than browsers take to report the closed keyboard, covers the keyboard that stays open after its field is blurred.
+ * Safari with the address bar at the bottom reports it 500 to 700ms after the blur
+ */
+const CLOSE_TIMEOUT = 1000;
+
+/** Time the field outside of the container has to keep the focus for its keyboard to be treated as staying open */
+const FOCUS_TIMEOUT = 500;
 
 /**
  * Time the keyboard takes to slide out, matching the UIKit keyboard animation.
@@ -23,6 +29,9 @@ const CLOSE_TIMEOUT = 500;
  */
 const SLIDE_OUT_DURATION = 250;
 
+/** Height in px the layout loses to the keyboard at least, larger than what the browser toolbars take when they expand */
+const MIN_RESIZE_HEIGHT = 120;
+
 /** Dynamic and small viewport heights and the bottom safe area, measured with elements of these heights */
 const PROBE_HEIGHTS = ["100dvh", "100svh", "env(safe-area-inset-bottom, 0px)"];
 
@@ -30,6 +39,9 @@ const listeners = new Set<Listener>();
 let state: VirtualKeyboard | undefined;
 let blurredAt = -Infinity;
 let slideOutStartedAt = -Infinity;
+/** Layout size before the keyboard was opened for the focused field */
+let restLayout: { width: number; height: number } | undefined;
+let layoutResized = false;
 
 const getClosedKeyboard = (): VirtualKeyboard => ({ height: 0, top: window.innerHeight });
 
@@ -81,17 +93,53 @@ const measure = (): VirtualKeyboard => {
 	return { height, top: layoutHeight - height };
 };
 
+const getLayoutSize = () => ({
+	width: document.documentElement.clientWidth,
+	height: document.documentElement.clientHeight,
+});
+
+const isRecentlyBlurred = () => performance.now() - blurredAt <= CLOSE_TIMEOUT;
+
+/** Different width means the device was rotated, so the heights can't be compared */
+const isLayoutShrunk = () => {
+	if (!restLayout) return false;
+
+	const { width, height } = getLayoutSize();
+	return width === restLayout.width && restLayout.height - height >= MIN_RESIZE_HEIGHT;
+};
+
+/**
+ * Pages with `interactive-widget=resizes-content` get their layout resized to fit above the keyboard, so it doesn't cover
+ * anything and its height is 0. Nothing reports such keyboard, so it's detected by the height the layout has lost
+ * since its field was focused, and only for that field to leave out the other reasons for the window to be resized
+ */
+const isLayoutResizedByKeyboard = () =>
+	(isKeyboardField(document.activeElement) || isRecentlyBlurred()) && isLayoutShrunk();
+
+/** Whether the keyboard is reported open, either covering the layout or resizing it */
+const isKeyboardOpen = () => getVirtualKeyboard().height > 0 || isLayoutResizedByKeyboard();
+
 const update = () => {
 	const next = measure();
+	const wasOpen = Boolean(state?.height) || layoutResized;
+	layoutResized = isLayoutResizedByKeyboard();
 	if (state && next.height === state.height && next.top === state.top) return;
 
-	if (state?.height && !next.height) {
+	if (wasOpen && !next.height && !layoutResized) {
 		const now = performance.now();
 		// Keyboard closed without a recent blur started sliding out when it was reported closed
-		slideOutStartedAt = now - blurredAt <= CLOSE_TIMEOUT ? blurredAt : now;
+		slideOutStartedAt = isRecentlyBlurred() ? blurredAt : now;
 	}
 	state = next;
 	listeners.forEach((listener) => listener());
+};
+
+const handleFocusIn = (e: FocusEvent) => {
+	if (!isKeyboardField(e.target)) return;
+	// Focus has moved from another field, so its keyboard is still there
+	if (isRecentlyBlurred() && isLayoutShrunk()) return;
+
+	restLayout = getLayoutSize();
 };
 
 const handleFocusOut = (e: FocusEvent) => {
@@ -121,7 +169,10 @@ export const getSafeAreaVariables = (keyboardHeight: number) => ({
 export const subscribeVirtualKeyboard = (listener: Listener) => {
 	if (!listeners.size) {
 		window.visualViewport?.addEventListener("resize", update);
+		document.addEventListener("focusin", handleFocusIn, true);
 		document.addEventListener("focusout", handleFocusOut, true);
+		restLayout = isKeyboardField(document.activeElement) ? getLayoutSize() : undefined;
+		layoutResized = false;
 		// Value kept from the last subscriber may be stale, so a change from it isn't treated as the keyboard closing
 		state = measure();
 	}
@@ -133,6 +184,7 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 		if (listeners.size) return;
 
 		window.visualViewport?.removeEventListener("resize", update);
+		document.removeEventListener("focusin", handleFocusIn, true);
 		document.removeEventListener("focusout", handleFocusOut, true);
 	};
 };
@@ -142,11 +194,10 @@ const getSlideOutTimeout = () =>
 	Math.max(0, slideOutStartedAt + SLIDE_OUT_DURATION - performance.now());
 
 /**
- * Whether the on-screen keyboard covers a part of the screen,
+ * Whether the on-screen keyboard is open, covering the layout or resizing it to fit above,
  * including the keyboard that is still sliding out after it was reported closed
  */
-export const isVirtualKeyboardOnScreen = () =>
-	getVirtualKeyboard().height > 0 || getSlideOutTimeout() > 0;
+export const isVirtualKeyboardOnScreen = () => isKeyboardOpen() || getSlideOutTimeout() > 0;
 
 /**
  * Keyboard slides out once the focus has left its field, while its height is reported until it's gone
@@ -158,15 +209,15 @@ const getClosingTimeout = (args: { container?: Element | null; startedAt: number
 	const activeEl = document.activeElement;
 
 	if (isKeyboardField(activeEl)) {
-		if (!container || container.contains(activeEl) || !getVirtualKeyboard().height) return 0;
+		if (!container || container.contains(activeEl) || !isKeyboardOpen()) return 0;
 
 		// Field outside of the container is about to lose the focus to it, which closes the keyboard.
 		// The focus can move there later, for example once the container content has mounted,
 		// so the keyboard is only treated as staying open once the field has kept the focus for a while
-		return Math.max(0, startedAt + CLOSE_TIMEOUT - performance.now());
+		return Math.max(0, startedAt + FOCUS_TIMEOUT - performance.now());
 	}
 
-	if (!getVirtualKeyboard().height) return getSlideOutTimeout();
+	if (!isKeyboardOpen()) return getSlideOutTimeout();
 
 	return Math.max(0, blurredAt + CLOSE_TIMEOUT - performance.now());
 };

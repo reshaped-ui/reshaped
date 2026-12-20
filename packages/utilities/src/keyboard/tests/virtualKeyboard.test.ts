@@ -1,7 +1,7 @@
 /// <reference types="@vitest/browser-playwright" />
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { cdp } from "vitest/browser";
+import { cdp, page } from "vitest/browser";
 
 import {
 	getVirtualKeyboard,
@@ -133,11 +133,14 @@ describe("keyboard/virtualKeyboard", () => {
 
 		/** Waits until the keyboard isn't treated as closing after the last blur */
 		const waitForBlurToExpire = () =>
-			vi.waitFor(() => {
-				const waiting = vi.fn();
-				waitForVirtualKeyboardClose(waiting)();
-				expect(waiting).toHaveBeenCalled();
-			});
+			vi.waitFor(
+				() => {
+					const waiting = vi.fn();
+					waitForVirtualKeyboardClose(waiting)();
+					expect(waiting).toHaveBeenCalled();
+				},
+				{ timeout: 2000 }
+			);
 
 		const renderField = (args?: { readOnly?: boolean }) => {
 			const input = document.createElement("input");
@@ -218,7 +221,7 @@ describe("keyboard/virtualKeyboard", () => {
 
 			waitForVirtualKeyboardClose(callback);
 
-			await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
+			await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1), { timeout: 2000 });
 			expect(getVirtualKeyboard().height).toBe(300);
 		});
 
@@ -385,6 +388,81 @@ describe("keyboard/virtualKeyboard", () => {
 
 				await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
 				expect(performance.now() - startedAt).toBeGreaterThanOrEqual(490);
+			});
+		});
+
+		describe("keyboard resizing the layout", () => {
+			const initial = { width: window.innerWidth, height: window.innerHeight };
+
+			/** Pages with interactive-widget=resizes-content get their layout resized together with the visual viewport */
+			const resizeLayout = async (height: number, width = initial.width) => {
+				await page.viewport(width, height);
+				resize({ height: window.innerHeight });
+			};
+
+			afterEach(() => resizeLayout(initial.height));
+
+			test("waits for the layout to grow back after the field is blurred", async () => {
+				const callback = vi.fn();
+				const input = renderField();
+				await resizeLayout(initial.height - 300);
+
+				// Keyboard doesn't cover anything, while it's still on the screen
+				expect(getVirtualKeyboard().height).toBe(0);
+				expect(isVirtualKeyboardOnScreen()).toBe(true);
+
+				input.blur();
+				waitForVirtualKeyboardClose(callback);
+				expect(callback).not.toHaveBeenCalled();
+
+				await resizeLayout(initial.height);
+				await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
+				expect(window.innerHeight).toBe(initial.height);
+				expect(isVirtualKeyboardOnScreen()).toBe(false);
+			});
+
+			test("waits for the keyboard kept open by moving the focus between the fields", async () => {
+				const callback = vi.fn();
+				renderField();
+				await resizeLayout(initial.height - 300);
+				renderField().blur();
+
+				waitForVirtualKeyboardClose(callback);
+				expect(callback).not.toHaveBeenCalled();
+
+				await resizeLayout(initial.height);
+				await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
+			});
+
+			test("calls back right away while the keyboard is used by a field", async () => {
+				const callback = vi.fn();
+				renderField();
+				await resizeLayout(initial.height - 300);
+
+				waitForVirtualKeyboardClose(callback);
+
+				expect(callback).toHaveBeenCalledTimes(1);
+			});
+
+			test("ignores the browser toolbars and the device rotation", async () => {
+				const input = renderField();
+
+				await resizeLayout(initial.height - 80);
+				expect(isVirtualKeyboardOnScreen()).toBe(false);
+
+				await resizeLayout(initial.height - 300, initial.width + 200);
+				expect(isVirtualKeyboardOnScreen()).toBe(false);
+				input.blur();
+			});
+
+			test("ignores the window resized before the field is focused", async () => {
+				const callback = vi.fn();
+				await resizeLayout(initial.height - 300);
+				renderField().blur();
+
+				waitForVirtualKeyboardClose(callback);
+
+				expect(callback).toHaveBeenCalledTimes(1);
 			});
 		});
 
