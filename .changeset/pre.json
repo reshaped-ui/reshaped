@@ -2,9 +2,9 @@
   "mode": "exit",
   "tag": "canary",
   "initialVersions": {
-    "reshaped": "4.4.0-canary.9",
-    "@reshaped/theming": "4.4.0-canary.9",
-    "@reshaped/utilities": "4.4.0-canary.9"
+    "reshaped": "4.4.0-canary.10",
+    "@reshaped/theming": "4.4.0-canary.10",
+    "@reshaped/utilities": "4.4.0-canary.10"
   },
   "changesets": [
     "agent-skills-package",
@@ -42,6 +42,7 @@
     "overlay-ios-backdrop-scroll",
     "overlay-ios-backdrop",
     "overlay-keyboard-close",
+    "overlay-keyboard-field-outside",
     "overlay-keyboard-slide-out",
     "overlay-mount-animation",
     "overlay-open-latency",

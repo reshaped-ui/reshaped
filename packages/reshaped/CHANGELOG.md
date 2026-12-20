@@ -1,5 +1,15 @@
 # reshaped
 
+## 4.4.0-canary.11
+
+### Patch Changes
+
+- [#753](https://github.com/reshaped-ui/reshaped/pull/753) [`101c31c`](https://github.com/reshaped-ui/reshaped/commit/101c31cad27d93efee995c463c63a75550c343e9) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Overlay` and `Modal` opened while a field outside of them still has the focus wait for the on-screen keyboard to close once the field loses the focus. The keyboard was treated as staying open when the focus left the field only after the overlay was opened, for example when the overlay content mounted later or the field was blurred after the overlay was opened, so the overlay appeared above the keyboard and moved down once it closed
+
+- Updated dependencies [[`101c31c`](https://github.com/reshaped-ui/reshaped/commit/101c31cad27d93efee995c463c63a75550c343e9)]:
+  - @reshaped/utilities@4.4.0-canary.11
+  - @reshaped/theming@4.4.0-canary.11
+
 ## 4.4.0-canary.10
 
 ### Patch Changes
