@@ -4,14 +4,14 @@ import React from "react";
 
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import type * as T from "./Modal.types";
-import { getClosingSize, getDragAxis, getRenderedOffset } from "./useModalDrag";
+import { getSheetOpenFraction } from "./useModalSheet";
 
 /**
  * Stack of the active modals in the order they were opened.
  * Modals attached to the screen edges, opened right after each other with the same position in the same container,
  * form a stack: the last one stays in front and the ones behind it scale down and peek out from behind it.
  *
- * Modals behind the front modal follow its rendered position while it's moving: opening, closing or being swiped.
+ * Modals behind the front modal follow its rendered position while it's moving: scrolling in, out or being swiped.
  * Sizes and the position of the front modal are applied to the stacked elements directly, so they don't re-render the modals
  */
 
@@ -27,10 +27,11 @@ type Entry = {
 	leaving: boolean;
 	/**
 	 * Frames the modal has been in the same position for.
-	 * Starts below 0 to wait for the modal transition to start after it was opened, closed or released,
-	 * and stays at -Infinity while it's swiped, since it can move on any frame
+	 * Starts below 0 to wait for the modal to start scrolling after it was opened or closed
 	 */
 	idleFrames: number;
+	/** Part of the modal outside of the screen on the last tracked frame */
+	progress: number;
 };
 
 /** Positions sliding in from the screen edges, modals with other positions don't stack */
@@ -45,8 +46,10 @@ const SIZE_PROPERTIES = [
 	"--rs-modal-stack-next-height",
 	"--rs-modal-stack-own-height",
 ];
-/** Frames it takes for the modal transition to start after its state changes */
+/** Frames it takes for the modal to start scrolling after its state changes */
 const PENDING_FRAMES = 2;
+/** Frames a closed modal can stay in place before it's removed from the stack, in case it never scrolls out */
+const LEAVING_FRAMES = 60;
 /** Snapshot bits */
 const NESTED = 1;
 const STACKED = 2;
@@ -179,25 +182,9 @@ const update = () => {
 
 /**
  * Part of the modal that slid in from the screen edge, from 0 when it's closed to 1 when it's open.
- * Resolved from its rendered transform, so it includes its transitions and the swipe gesture
+ * Resolved from its rendered position, so it includes the scroll animations and the swipe gesture
  */
-const getOpenFraction = (entry: Entry) => {
-	const { el, position } = entry;
-	if (!el.isConnected) return 0;
-
-	const style = window.getComputedStyle(el);
-	const drag = getDragAxis(position, style.direction === "rtl");
-	const offset = getRenderedOffset(style, drag);
-	const size = getClosingSize(el, style, drag);
-
-	return Math.min(1, Math.max(0, 1 - offset / size));
-};
-
-const isMoving = (entry: Entry) => {
-	return entry.el.getAnimations?.().some((animation) => {
-		return animation instanceof CSSTransition && animation.transitionProperty === "transform";
-	});
-};
+const getOpenFraction = (entry: Entry) => getSheetOpenFraction(entry.el, entry.position);
 
 const remove = (entry: Entry) => {
 	observer?.unobserve(entry.el);
@@ -225,12 +212,16 @@ const track = () => {
 			return;
 		}
 
-		front.idleFrames = isMoving(front) ? Math.min(front.idleFrames + 1, 0) : front.idleFrames + 1;
+		const progress = 1 - getOpenFraction(front);
+		const changed = progress !== front.progress;
+		front.progress = progress;
+		front.idleFrames = changed ? Math.min(front.idleFrames + 1, 0) : front.idleFrames + 1;
 
 		// Transitions are enabled after the final position was rendered for a frame,
-		// so the last frame of the front modal transition doesn't start a transition of the modals behind it
-		const settled = front.idleFrames > 1;
-		const progress = 1 - getOpenFraction(front);
+		// so the last frame of the front modal scroll doesn't start a transition of the modals behind it.
+		// Closed modal stays in the stack until it has scrolled out
+		const left = progress >= 1 || front.idleFrames > LEAVING_FRAMES;
+		const settled = front.idleFrames > 1 && (!front.leaving || left);
 
 		for (let index = start; index < end; index++) {
 			const { el } = stack[index];
@@ -264,12 +255,17 @@ const startTracking = (entry: Entry, idleFrames = -PENDING_FRAMES) => {
 	track();
 };
 
-/** Modals behind the dragged modal follow the finger */
-export const setModalStackDragging = (id: string, dragging: boolean) => {
-	const located = locateOpen(id);
-	if (!located || located.start === located.index) return;
+/**
+ * Modals behind the scrolled modal follow it, including the closed modal scrolling out.
+ * Called on every scroll of the modal, so tracking continues for as long as it moves
+ */
+export const trackModalStack = (id: string) => {
+	const index = stack.findIndex((entry) => entry.id === id);
+	if (index === -1 || getGroup(index).start === index) return;
 
-	startTracking(located.entry, dragging ? -Infinity : -PENDING_FRAMES);
+	const entry = stack[index];
+	entry.idleFrames = Math.min(entry.idleFrames, 0);
+	if (frame === undefined) track();
 };
 
 /**
@@ -298,6 +294,7 @@ const sync = (id: string, data: Pick<Entry, "position" | "container" | "el">) =>
 			size: { width: 0, height: 0 },
 			leaving: false,
 			idleFrames: 0,
+			progress: 1,
 		});
 		observer?.observe(el);
 	}

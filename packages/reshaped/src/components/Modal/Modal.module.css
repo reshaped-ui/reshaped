@@ -1,21 +1,3 @@
-/**
- * Drag offset is updated on every frame of the swipe gesture.
- * Registering it as a non-inherited property keeps the style recalculation scoped to the modal root
- * instead of invalidating every element of the modal content
- */
-@property --rs-modal-drag {
-	syntax: "<length>";
-	initial-value: 0;
-	inherits: false;
-}
-
-/* Height of the bottom modal, set when it's dragged and used for extending its background below it */
-@property --rs-modal-height {
-	syntax: "<length>";
-	initial-value: 0;
-	inherits: false;
-}
-
 .root {
 	--rs-modal-container-width: 100vw;
 	--rs-modal-container-height: 100vh;
@@ -57,7 +39,6 @@
 		calc(var(--rs-modal-padding) + var(--rs-modal-env-end) * var(--rs-modal-safe));
 	will-change: transform, opacity;
 	outline: none;
-	overscroll-behavior: none;
 
 	[data-rs-keyboard] &:focus {
 		outline: var(--rs-outline);
@@ -66,17 +47,6 @@
 	[dir="rtl"] & {
 		--rs-modal-env-start: env(safe-area-inset-right, 0px);
 		--rs-modal-env-end: env(safe-area-inset-left, 0px);
-	}
-
-	/**
-	 * iOS 26+: Safari fills its toolbars with the color sampled from the fixed layers a few pixels away from the screen edges.
-	 * Shadow of the side modals reaches that area and turns the toolbar into an opaque bar,
-	 * so it's removed to let Safari render the overlay under the toolbar instead
-	 */
-	@supports (-webkit-touch-callout: none) {
-		&:not(.--contained) {
-			--rs-modal-floating-shadow: none;
-		}
 	}
 
 	/* Safe areas only apply to the viewport edges */
@@ -130,12 +100,15 @@
 		--rs-modal-safe: 1;
 
 		/**
-		 * Modal dragged past its open position moves away from the screen edge,
-		 * so its background is extended below it with a shadow of its own height.
-		 * Extension overlaps the modal to cover its rounded corners and is painted above its regular shadow
+		 * Background continues below the modal, so it fills the area under the iOS toolbar
+		 * and the space revealed when the modal is swiped past its open position, like the React Aria overscroll padding.
+		 * It's a spread shadow starting below the rounded corners, since a shadow doesn't change the scrollable area
+		 * of the swipe scroll container. Painted above the regular shadow
 		 */
+		--rs-modal-bleed: 100lvh;
+
 		box-shadow:
-			0 max(0px, var(--rs-modal-height) - var(--rs-radius-large)) 0 0
+			0 calc(var(--rs-modal-bleed) + var(--rs-radius-large)) 0 var(--rs-modal-bleed)
 				var(--rs-color-background-elevation-overlay),
 			var(--rs-shadow-overlay);
 		width: 100%;
@@ -146,7 +119,7 @@
 		margin-top: var(--rs-unit-x4);
 		inset: 0;
 		inset-block-start: initial;
-		transform: translate(0, 100%);
+		transform: none;
 		transform-origin: top center;
 		position: absolute;
 
@@ -154,12 +127,14 @@
 		border-width: 1px 0 0;
 		border-radius: var(--rs-radius-large) var(--rs-radius-large) 0 0;
 		overflow: auto;
-		overscroll-behavior: none;
+
+		/* Content scrolled to its edge passes the gesture to the swipe scroll container, see useModalSheet */
+		overscroll-behavior: auto;
 		opacity: 1;
 
-		&.--active,
-		[dir="rtl"] &.--active {
-			transform: translate(0, var(--rs-modal-drag));
+		/* Modal behind the front modal is covered by it, so it doesn't need the background extension */
+		&.--stacked {
+			box-shadow: var(--rs-shadow-overlay);
 		}
 
 		/**
@@ -211,24 +186,17 @@
 		margin: 0;
 		inset-block: var(--rs-modal-inset-top) var(--rs-modal-inset-bottom);
 		inset-inline: var(--rs-modal-inset-start) auto;
-		transform: translate(calc(-100% - var(--rs-modal-inset-start)), 0);
+		transform: none;
 		transform-origin: right center;
 		position: absolute;
 		border-width: 1px;
 		border-radius: var(--rs-radius-large);
 		overflow: auto;
-		overscroll-behavior: none;
+		overscroll-behavior: auto;
 		opacity: 1;
 
 		[dir="rtl"] & {
-			transform: translate(calc(100% + var(--rs-modal-inset-start)), 0);
 			transform-origin: left center;
-		}
-
-		/* Drag offset is resolved with the screen side the drawer is attached to */
-		&.--active,
-		[dir="rtl"] &.--active {
-			transform: translate(var(--rs-modal-drag), 0);
 		}
 
 		/**
@@ -278,24 +246,17 @@
 		margin: 0;
 		inset-block: var(--rs-modal-inset-top) var(--rs-modal-inset-bottom);
 		inset-inline: auto var(--rs-modal-inset-end);
-		transform: translate(calc(100% + var(--rs-modal-inset-end)), 0);
+		transform: none;
 		transform-origin: left center;
 		position: absolute;
 		border-width: 1px;
 		border-radius: var(--rs-radius-large);
 		overflow: auto;
-		overscroll-behavior: none;
+		overscroll-behavior: auto;
 		opacity: 1;
 
 		[dir="rtl"] & {
-			transform: translate(calc(-100% - var(--rs-modal-inset-end)), 0);
 			transform-origin: right center;
-		}
-
-		/* Drag offset is resolved with the screen side the drawer is attached to */
-		&.--active,
-		[dir="rtl"] &.--active {
-			transform: translate(var(--rs-modal-drag), 0);
 		}
 
 		/**
@@ -331,34 +292,16 @@
 	}
 }
 
-/**
- * Strip with the modal background fixed to the bottom edge of the screen behind the bottom modal.
- * iOS Safari doesn't render the modal under its floating toolbar
- * and fills the toolbar area with the color of the fixed elements attached to the screen edge instead
- */
-.edge {
-	position: fixed;
-	inset-inline: 0;
-	bottom: 0;
-	height: calc(var(--rs-unit-x1) * 12);
-	background: var(--rs-color-background-elevation-overlay);
-	pointer-events: none;
-}
-
 .--active,
 [dir="rtl"] .--active {
 	transition-timing-function: var(--rs-easing-decelerate);
 }
 
-/* Modals attached to the screen edges on touch devices animate slower, like the native sheets */
+/* Stacked modals attached to the screen edges on touch devices animate slower, like the native sheets */
 .--sheet,
 .--sheet.--active {
 	transition-duration: var(--rs-duration-slow);
 	transition-timing-function: var(--rs-easing-standard);
-}
-
-.--dragging {
-	transition: none;
 }
 
 /**
@@ -400,27 +343,172 @@
 }
 
 /**
- * Overlay is displayed until the modal animation ends, including the release animation after the swipe gesture.
- * Its content doesn't fade, so the modal stays opaque while it's moving and only the backdrop is animated
+ * Swipeable modals, see useModalSheet.
+ * Frame is the area the modal slides in and out of: the viewport, aligned with it in JS, or the container.
+ * Scroll container is twice the frame size on the swipe axis, with the stage the size of the frame placed one frame in,
+ * so scrolling it slides the stage in and out of the frame. Snap points at both ends are the open and closed positions.
+ * Percentages of the scroll container resolve against its own size, so one frame is 50% of it.
+ * iOS padding moves the closed stage further away to hide it under the Safari toolbar
  */
-.overlay--sheet,
-.overlay--sheet-fade {
-	--rs-overlay-duration: var(--rs-duration-slow);
-	--rs-overlay-easing-open: var(--rs-easing-standard);
-	--rs-overlay-easing-close: var(--rs-easing-standard);
+.frame {
+	display: contents;
 }
 
-.overlay--sheet {
-	/* Covers the longest release animation of the swipe gesture */
-	--rs-overlay-duration: 600ms;
-	--rs-overlay-easing-open: step-start;
-	--rs-overlay-easing-close: step-end;
+.frame--swipeable {
+	display: block;
+	position: absolute;
+	inset: 0;
 }
 
-/* Modal stacked in front of another modal only slides in over the overlay of the modal behind it */
-.overlay--nested {
-	--rs-overlay-easing-open: step-start;
-	--rs-overlay-easing-close: step-end;
+.frame--document {
+	inset: auto;
+	height: 100dvh;
+}
+
+.scroller,
+.stage {
+	display: contents;
+}
+
+.frame--swipeable .scroller {
+	display: block;
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	scrollbar-width: none;
+
+	/* Scroll geometry is physical, the stage gets the document direction back */
+	direction: ltr;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+.frame--swipeable .stage {
+	display: block;
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.snap {
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+
+.frame--swipeable .scroller--y {
+	height: 200%;
+	overflow-y: auto;
+	scroll-snap-type: y mandatory;
+	overscroll-behavior: none contain;
+
+	.stage {
+		top: calc(50% + var(--rs-modal-sheet-padding));
+		height: 50%;
+	}
+
+	.snap {
+		width: 1px;
+		height: 50%;
+	}
+
+	.snap--end {
+		top: calc(100% + var(--rs-modal-sheet-padding));
+	}
+}
+
+.frame--swipeable .scroller--x {
+	width: 200%;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	overscroll-behavior: contain none;
+
+	.stage {
+		left: 50%;
+		width: 50%;
+	}
+
+	.snap {
+		width: 50%;
+		height: 1px;
+	}
+
+	.snap--end {
+		left: 100%;
+	}
+}
+
+/* Left side modal rests at the start of the scroll container, so it's moved one frame to the left */
+.frame--swipeable .scroller--before {
+	left: -100%;
+}
+
+.snap--start {
+	scroll-snap-align: start;
+}
+
+.snap--end {
+	scroll-snap-align: end;
+}
+
+/* Swipe gesture is disabled, the modal is still scrolled in and out programmatically */
+.frame--swipeable .scroller--locked {
+	overflow: hidden;
+}
+
+/* Transparent overlay keeps the page interactive around the modal */
+.frame--click-through,
+.frame--click-through .scroller,
+.frame--click-through .stage {
+	pointer-events: none;
+}
+
+.frame--click-through .root:not(.--stacked) {
+	pointer-events: auto;
+}
+
+/**
+ * Backdrop of the swipeable modals follows the modal position instead of fading with the overlay transition:
+ * with the view timeline of the modal, or with the opacity set on scroll in browsers without view timelines
+ */
+.backdrop--sheet {
+	transition: none;
+}
+
+/* Modal is the subject of the view timeline driving its backdrop, see useModalSheet */
+@supports (view-timeline-name: --a) and (animation-timeline: view()) {
+	.--timeline {
+		view-timeline-name: var(--rs-modal-timeline);
+	}
+
+	.backdrop--timeline {
+		animation: backdrop-sheet linear both;
+		animation-duration: auto;
+		animation-timeline: var(--rs-modal-timeline);
+		animation-range: var(--rs-modal-timeline-range);
+		animation-direction: var(--rs-modal-timeline-direction);
+	}
+}
+
+.backdrop--blurred {
+	backdrop-filter: blur(3px);
+}
+
+@keyframes backdrop-sheet {
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
 }
 
 .backdrop--nested {

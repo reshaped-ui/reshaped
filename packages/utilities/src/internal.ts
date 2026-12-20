@@ -22,6 +22,7 @@ export {
 } from "./a11y";
 export { canScrollWithDrag, findParent, getShadowRoot } from "./dom";
 export { rafThrottle } from "./helpers";
+export { isIOS } from "./platform";
 export { disableScroll, enableScroll } from "./scroll";
 export type { Coordinates } from "./types/global";
 export {

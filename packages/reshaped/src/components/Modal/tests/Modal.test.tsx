@@ -1,4 +1,4 @@
-import type React from "react";
+import React from "react";
 import { describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { isVirtualKeyboardOnScreen } from "@reshaped/utilities/internal";
@@ -8,68 +8,59 @@ import Dismissible from "@/components/Dismissible";
 import Modal from "@/components/Modal";
 import useToggle from "@/hooks/useToggle";
 import { render } from "@/tests/render";
+import { getSheetOpenFraction } from "../useModalSheet";
 
-type TouchType = "touchstart" | "touchmove" | "touchend" | "touchcancel";
+type SwipePosition = "bottom" | "start" | "end";
 
-const fireTouchEvent = (target: EventTarget, type: TouchType, point: { x: number; y: number }) => {
-	const touch = new Touch({
-		identifier: 1,
-		target: target instanceof Element ? target : document.body,
-		clientX: point.x,
-		clientY: point.y,
-	});
-	const touches = type === "touchstart" || type === "touchmove" ? [touch] : [];
+/** Scroll container moving the modal in and out of the screen */
+const getScroller = (el: Element) => el.closest<HTMLElement>("[data-rs-gesture-scroll]")!;
 
-	target.dispatchEvent(
-		new TouchEvent(type, {
-			bubbles: true,
-			touches,
-			targetTouches: touches,
-			changedTouches: [touch],
-		})
-	);
+/** Part of the modal on the screen, 1 when it rests at its open position */
+const getOpenFraction = (el: Element, position: SwipePosition = "bottom") => {
+	return getSheetOpenFraction(el as HTMLElement, position);
+};
+
+/** Waits for the modal to scroll in and settle at its open position */
+const waitForOpen = async (el: Element, position: SwipePosition = "bottom") => {
+	await expect.poll(() => getOpenFraction(el, position)).toBe(1);
+	await waitForScrollEnd(getScroller(el));
+};
+
+const waitForScrollEnd = async (el: HTMLElement) => {
+	let previous = -1;
+	await expect
+		.poll(
+			() => {
+				const current = el.scrollTop + el.scrollLeft;
+				const settled = current === previous;
+				previous = current;
+				return settled;
+			},
+			{ interval: 50 }
+		)
+		.toBe(true);
 };
 
 /**
- * Swipe gesture driven with touch events, moving the finger in steps along the path.
- * Finger rests before the release by default, so the release velocity doesn't affect the result
+ * Swipe gesture driven with real wheel input, which scrolls the modal natively like a touch swipe.
+ * Distance is positive towards the screen edge the modal is attached to
  */
-const swipe = async (
-	el: Element,
-	args: { from: { x: number; y: number }; by: { x?: number; y?: number }; release?: TouchType }
-) => {
-	const { from, by, release = "touchend" } = args;
-	const steps = 10;
-	let point = from;
+const swipe = async (el: Element, args: { by: number; position?: SwipePosition }) => {
+	const { by, position = "bottom" } = args;
+	const delta = position === "bottom" ? { y: -by } : { x: position === "start" ? by : -by };
 
-	fireTouchEvent(el, "touchstart", from);
-	// Move listeners are added once the gesture has started
-	await new Promise(requestAnimationFrame);
-
-	for (let i = 1; i <= steps; i++) {
-		point = { x: from.x + ((by.x ?? 0) * i) / steps, y: from.y + ((by.y ?? 0) * i) / steps };
-		fireTouchEvent(document, "touchmove", point);
-	}
-
-	if (release === "touchmove") return;
-
-	// Velocity is measured over the most recent moves
-	await new Promise((resolve) => setTimeout(resolve, 150));
-	fireTouchEvent(document, release, point);
+	await userEvent.wheel(el, { delta });
 };
 
-const getDragOffset = (el: Element) => {
-	return parseFloat((el as HTMLElement).style.getPropertyValue("--rs-modal-drag"));
+/** Moves the modal to the distance from its open position without snapping, like a finger holding it there */
+const holdAt = (el: Element, distance: number) => {
+	const scroller = getScroller(el);
+	scroller.style.scrollSnapType = "none";
+	scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight - distance;
 };
 
 const getStackProperty = (el: Element, name: "depth" | "progress") => {
 	return (el as HTMLElement).style.getPropertyValue(`--rs-modal-stack-${name}`);
-};
-
-/** Point near the top of the modal where the swipe gesture starts */
-const getSwipeOrigin = (el: Element) => {
-	const rect = el.getBoundingClientRect();
-	return { x: rect.left + 100, y: rect.top + 20 };
 };
 
 const getBackdrop = (el: Element) => {
@@ -77,7 +68,7 @@ const getBackdrop = (el: Element) => {
 };
 
 const SwipeDemo = (props: {
-	position?: "bottom" | "end";
+	position?: SwipePosition;
 	onClose: (args: { reason: string }) => void;
 	keepOpen?: boolean;
 	disableSwipeGesture?: boolean;
@@ -109,18 +100,18 @@ const waitForAnimations = (el: Element) => {
 	return Promise.all(el.getAnimations().map((animation) => animation.finished));
 };
 
-/** Opens the modal and waits for its open animation, so the gesture starts from its open position */
+/** Opens the modal and waits for it to scroll in, so the gesture starts from its open position */
 const openSwipeDemo = async (props: React.ComponentProps<typeof SwipeDemo>) => {
 	await render(<SwipeDemo {...props} />);
 	await userEvent.click(page.getByRole("button", { name: "Open dialog" }));
 
 	const dialog = page.getByRole("dialog");
 	await expect.element(dialog).toBeInTheDocument();
-	await waitForAnimations(dialog.element());
 
 	const el = dialog.element();
+	await waitForOpen(el, props.position);
 
-	return { dialog, el, from: getSwipeOrigin(el) };
+	return { dialog, el };
 };
 
 const StackDemo = (props: {
@@ -167,14 +158,21 @@ const StackDemo = (props: {
 
 /** Opens the parent and the nested modal and waits for their open animations */
 const openStackDemo = async (props: React.ComponentProps<typeof StackDemo> = {}) => {
+	const { position = "bottom", nestedPosition = position } = props;
 	await render(<StackDemo {...props} />);
 	await userEvent.click(page.getByRole("button", { name: "Open dialog" }));
-	await userEvent.click(page.getByRole("button", { name: "Open nested dialog" }));
 
 	const parent = page.getByRole("dialog", { name: "Parent" });
+	await expect.element(parent).toBeInTheDocument();
+	if (position !== "center") await waitForOpen(parent.element(), position);
+
+	await userEvent.click(page.getByRole("button", { name: "Open nested dialog" }));
+
 	const nested = page.getByRole("dialog", { name: "Nested" });
 	await expect.element(nested).toBeInTheDocument();
-	await waitForAnimations(nested.element());
+	if (nestedPosition === "center") await waitForAnimations(nested.element());
+	else
+		await waitForOpen(nested.element(), nestedPosition === "full-screen" ? "end" : nestedPosition);
 	// Modal behind follows the nested modal until the frame after its animation ends
 	await expect
 		.poll(() => parent.element().hasAttribute("data-rs-modal-stack-tracking"))
@@ -317,7 +315,12 @@ describe("Components/Modal", () => {
 				const el = root.element();
 				return el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom);
 			};
-			await Promise.all(document.getAnimations().map((animation) => animation.finished));
+			// Backdrop of the edge positions follows the modal with a scroll-driven animation that never finishes
+			const transitions = document
+				.getAnimations()
+				.filter((animation) => animation.timeline instanceof DocumentTimeline);
+			await Promise.all(transitions.map((animation) => animation.finished));
+			if (position !== "center") await waitForOpen(root.element(), position);
 			const bottom = getBottom();
 
 			try {
@@ -339,129 +342,222 @@ describe("Components/Modal", () => {
 	);
 
 	describe("swipe gesture", () => {
-		test("follows the finger and closes the modal released past half of its size", async () => {
+		test("closes the modal swiped out of the screen", async () => {
 			const handleClose = vi.fn();
-			const { dialog, el, from } = await openSwipeDemo({ onClose: handleClose });
+			const { dialog } = await openSwipeDemo({ onClose: handleClose });
 
-			await swipe(el, { from, by: { y: 60 }, release: "touchmove" });
+			await swipe(dialog.element(), { by: 400 });
 
-			// Modal follows the finger without a dead zone
-			expect(getDragOffset(el)).toBe(60);
-
-			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 200 });
-			await new Promise((resolve) => setTimeout(resolve, 150));
-			fireTouchEvent(document, "touchend", { x: from.x, y: from.y + 200 });
-
+			await vi.waitFor(() => expect(handleClose).toHaveBeenCalledWith({ reason: "drag" }));
 			expect(handleClose).toHaveBeenCalledTimes(1);
-			expect(handleClose).toHaveBeenCalledWith({ reason: "drag" });
 			await expect.element(dialog).not.toBeInTheDocument();
 		});
 
-		test("returns the modal released before half of its size", async () => {
+		test("returns the modal released before it leaves the screen", async () => {
 			const handleClose = vi.fn();
-			const { dialog, el, from } = await openSwipeDemo({ onClose: handleClose });
+			const { dialog, el } = await openSwipeDemo({ onClose: handleClose });
 
-			await swipe(el, { from, by: { y: 100 } });
+			await swipe(el, { by: 150 });
 
+			// Modal follows the gesture and snaps back to its open position
+			await expect.poll(() => getOpenFraction(el)).toBeLessThan(1);
+			await expect.poll(() => getOpenFraction(el)).toBe(1);
 			expect(handleClose).not.toHaveBeenCalled();
-			await expect.poll(() => getDragOffset(el)).toBe(0);
 			await expect.element(dialog).toBeInTheDocument();
 		});
 
-		test("closes the modal flicked with a high velocity", async () => {
-			const handleClose = vi.fn();
-			const { el, from } = await openSwipeDemo({ onClose: handleClose });
+		test("doesn't move past the open position towards the screen edge", async () => {
+			const { el } = await openSwipeDemo({ onClose: vi.fn() });
+			const scroller = getScroller(el);
+			const scrollTop = scroller.scrollTop;
 
-			// Moves are dispatched right after each other, so the release velocity is high
-			await swipe(el, { from, by: { y: 40 }, release: "touchmove" });
-			fireTouchEvent(document, "touchend", { x: from.x, y: from.y + 40 });
+			await swipe(el, { by: -150 });
+			await waitForScrollEnd(scroller);
 
-			expect(handleClose).toHaveBeenCalledWith({ reason: "drag" });
-		});
-
-		test("resists dragging past the open position", async () => {
-			const { el, from } = await openSwipeDemo({ onClose: vi.fn() });
-
-			await swipe(el, { from, by: { y: -150 }, release: "touchmove" });
-
-			const offset = getDragOffset(el);
-			expect(offset).toBeLessThan(0);
-			// Square root damping keeps the modal close to its open position
-			expect(offset).toBeGreaterThan(-Math.sqrt(150) - 1);
-
-			fireTouchEvent(document, "touchend", { x: from.x, y: from.y - 150 });
-			await expect.poll(() => getDragOffset(el)).toBe(0);
-		});
-
-		test("doesn't catch the modal released towards its closed position", async () => {
-			const { el, from } = await openSwipeDemo({ onClose: vi.fn() });
-
-			await swipe(el, { from, by: { y: 200 } });
-
-			// Touching the closing modal doesn't stop its close animation
-			fireTouchEvent(el, "touchstart", from);
-			await new Promise(requestAnimationFrame);
-
-			expect(getComputedStyle(el).transitionProperty).not.toBe("none");
+			expect(scroller.scrollTop).toBe(scrollTop);
 		});
 
 		test("lets the page receive input while the modal is closing", async () => {
-			const { el, from } = await openSwipeDemo({ onClose: vi.fn() });
+			const { el } = await openSwipeDemo({ onClose: vi.fn() });
 
-			await swipe(el, { from, by: { y: 200 } });
+			await userEvent.keyboard("{Escape}");
 
 			expect(getComputedStyle(el).pointerEvents).toBe("none");
+			expect(getComputedStyle(getScroller(el)).pointerEvents).toBe("none");
 		});
 
 		test("returns the modal kept open in onClose", async () => {
 			const handleClose = vi.fn();
-			const { dialog, el, from } = await openSwipeDemo({ onClose: handleClose, keepOpen: true });
+			const { dialog, el } = await openSwipeDemo({ onClose: handleClose, keepOpen: true });
 
-			await swipe(el, { from, by: { y: 200 } });
+			await swipe(el, { by: 400 });
 
-			expect(handleClose).toHaveBeenCalledWith({ reason: "drag" });
-			await expect.poll(() => getDragOffset(el)).toBe(0);
+			await vi.waitFor(() => expect(handleClose).toHaveBeenCalledWith({ reason: "drag" }));
+			await expect.poll(() => getOpenFraction(el)).toBe(1);
 			await expect.element(dialog).toBeInTheDocument();
 		});
 
-		test("returns the modal when the touch is cancelled", async () => {
-			const handleClose = vi.fn();
-			const { el, from } = await openSwipeDemo({ onClose: handleClose });
-
-			// Gesture taken over by the system instead of being released
-			await swipe(el, { from, by: { y: 200 }, release: "touchcancel" });
-
-			expect(handleClose).not.toHaveBeenCalled();
-			await expect.poll(() => getDragOffset(el)).toBe(0);
-		});
-
 		test("scrolls the content first and moves the modal once it reaches its edge", async () => {
-			const { el, from } = await openSwipeDemo({
-				onClose: vi.fn(),
+			const handleClose = vi.fn();
+			const { dialog, el } = await openSwipeDemo({
+				onClose: handleClose,
 				children: <div style={{ height: 1000 }} />,
 			});
 
-			el.scrollTop = 50;
-			await swipe(el, { from, by: { y: 30 }, release: "touchmove" });
+			el.scrollTop = 200;
+			await swipe(el, { by: 100 });
 
-			// Touch events don't scroll the content in tests, so it keeps the modal in place
-			expect(getDragOffset(el)).toBe(0);
+			await expect.poll(() => el.scrollTop).toBe(100);
+			expect(getOpenFraction(el)).toBe(1);
 
-			// Content reaches its top while the finger keeps moving
+			// Content at its top passes the gesture to the modal
 			el.scrollTop = 0;
-			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 50 });
-			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 90 });
+			await swipe(el, { by: 400 });
 
-			// Modal follows the finger from the point where the content stopped scrolling
-			expect(getDragOffset(el)).toBe(60);
+			await vi.waitFor(() => expect(handleClose).toHaveBeenCalledWith({ reason: "drag" }));
+			await expect.element(dialog).not.toBeInTheDocument();
+		});
+
+		test.each(["start", "end"] as const)(
+			"%s position is swiped out towards its screen edge",
+			async (position) => {
+				const handleClose = vi.fn();
+				const { dialog, el } = await openSwipeDemo({ onClose: handleClose, position });
+
+				// Swiping away from the screen edge doesn't move it
+				await swipe(el, { by: -150, position });
+				await waitForScrollEnd(getScroller(el));
+				expect(getOpenFraction(el, position)).toBe(1);
+
+				await swipe(el, { by: 600, position });
+
+				await vi.waitFor(() => expect(handleClose).toHaveBeenCalledWith({ reason: "drag" }));
+				await expect.element(dialog).not.toBeInTheDocument();
+			}
+		);
+
+		test("onAfterOpen once scrolled in, onAfterClose once scrolled out", async () => {
+			const handleAfterOpen = vi.fn();
+			const handleAfterClose = vi.fn();
+			const Component = () => {
+				const { active, activate, deactivate } = useToggle();
+
+				return (
+					<>
+						<Button onClick={activate}>Open dialog</Button>
+						<Modal
+							active={active}
+							position="bottom"
+							onClose={deactivate}
+							onAfterOpen={handleAfterOpen}
+							onAfterClose={handleAfterClose}
+						>
+							<Modal.Title>Title</Modal.Title>
+						</Modal>
+					</>
+				);
+			};
+
+			await render(<Component />);
+			await userEvent.click(page.getByRole("button", { name: "Open dialog" }));
+			const dialog = page.getByRole("dialog");
+
+			await vi.waitFor(() => expect(handleAfterOpen).toHaveBeenCalledTimes(1));
+			expect(getOpenFraction(dialog.element())).toBe(1);
+
+			await userEvent.keyboard("{Escape}");
+
+			// Modal scrolls out before the overlay is removed
+			await expect.poll(() => getOpenFraction(dialog.element())).toBeLessThan(1);
+			expect(handleAfterClose).not.toHaveBeenCalled();
+			await vi.waitFor(() => expect(handleAfterClose).toHaveBeenCalledTimes(1));
+			await expect.element(dialog).not.toBeInTheDocument();
+		});
+
+		test("closes on click next to the modal", async () => {
+			const handleClose = vi.fn();
+			await openSwipeDemo({ onClose: handleClose });
+
+			// Scroll container covers the screen around the modal
+			const overlay = Array.from(document.querySelectorAll<HTMLElement>("[role=presentation]")).at(
+				-1
+			)!;
+			await userEvent.click(page.elementLocator(overlay), { position: { x: 5, y: 5 } });
+
+			expect(handleClose).toHaveBeenCalledWith({ reason: "overlay-click" });
+		});
+
+		test("transparentOverlay keeps the page interactive next to the modal", async () => {
+			const handlePageClick = vi.fn();
+			await render(
+				<>
+					<Button onClick={handlePageClick}>Page button</Button>
+					<Modal active position="bottom" transparentOverlay ariaLabel="Modal">
+						<Button>Modal button</Button>
+					</Modal>
+				</>
+			);
+			const dialog = page.getByRole("dialog");
+			await expect.element(dialog).toBeInTheDocument();
+			await waitForOpen(dialog.element());
+
+			await userEvent.click(page.getByRole("button", { name: "Page button" }));
+
+			expect(handlePageClick).toHaveBeenCalledTimes(1);
 		});
 
 		test("disableSwipeGesture", async () => {
-			const { el, from } = await openSwipeDemo({ onClose: vi.fn(), disableSwipeGesture: true });
+			const handleClose = vi.fn();
+			const { el } = await openSwipeDemo({ onClose: handleClose, disableSwipeGesture: true });
 
-			await swipe(el, { from, by: { y: 60 }, release: "touchmove" });
+			await swipe(el, { by: 400 });
+			await waitForScrollEnd(getScroller(el));
 
-			expect(getDragOffset(el)).toBe(0);
+			expect(getOpenFraction(el)).toBe(1);
+			expect(handleClose).not.toHaveBeenCalled();
+		});
+
+		test("contained modal is swiped out of its container", async () => {
+			const handleClose = vi.fn();
+			const Component = () => {
+				const containerRef = React.useRef<HTMLDivElement>(null);
+				const { active, activate, deactivate } = useToggle();
+
+				return (
+					<>
+						<Button onClick={activate}>Open dialog</Button>
+						<div ref={containerRef} style={{ position: "relative", height: 400 }} />
+						<Modal
+							active={active}
+							position="bottom"
+							size="200px"
+							containerRef={containerRef}
+							ariaLabel="Modal"
+							onClose={(args) => {
+								handleClose(args);
+								deactivate();
+							}}
+						/>
+					</>
+				);
+			};
+
+			await render(<Component />);
+			await userEvent.click(page.getByRole("button", { name: "Open dialog" }));
+			const dialog = page.getByRole("dialog");
+			await expect.element(dialog).toBeInTheDocument();
+			const el = dialog.element();
+			await waitForOpen(el);
+
+			// Modal rests at the bottom of the container instead of the viewport
+			const frameRect = el.closest("[data-rs-modal-frame]")!.getBoundingClientRect();
+			expect(frameRect.height).toBe(400);
+			expect(Math.round(el.getBoundingClientRect().bottom)).toBe(Math.round(frameRect.bottom));
+
+			await swipe(el, { by: 300 });
+
+			await vi.waitFor(() => expect(handleClose).toHaveBeenCalledWith({ reason: "drag" }));
+			await expect.element(dialog).not.toBeInTheDocument();
 		});
 	});
 	describe("stacking", () => {
@@ -475,21 +571,18 @@ describe("Components/Modal", () => {
 			const nestedEl = nested.element();
 			const parentEl = parent.element();
 			const rect = nestedEl.getBoundingClientRect();
-			const from = getSwipeOrigin(nestedEl);
+			const parentScroller = getScroller(parentEl);
+			const parentScrollTop = parentScroller.scrollTop;
 
-			await swipe(nestedEl, { from, by: { y: rect.height * 0.4 }, release: "touchmove" });
-
-			// Only the modal on top is dragged and the modal behind it follows the gesture
-			expect(getDragOffset(nestedEl)).toBeGreaterThan(0);
-			expect(getDragOffset(parentEl)).toBe(0);
+			// Only the modal on top is moved and the modal behind it follows it with its stack position
+			holdAt(nestedEl, rect.height * 0.4);
 			await expect.poll(() => Number(getStackProperty(parentEl, "progress"))).toBeGreaterThan(0);
+			expect(parentScroller.scrollTop).toBe(parentScrollTop);
 
-			const to = { x: from.x, y: from.y + rect.height };
-			fireTouchEvent(document, "touchmove", to);
-			await new Promise((resolve) => setTimeout(resolve, 150));
-			fireTouchEvent(document, "touchend", to);
+			getScroller(nestedEl).style.removeProperty("scroll-snap-type");
+			await swipe(nestedEl, { by: rect.height + 100 });
 
-			expect(handleNestedClose).toHaveBeenCalledWith({ reason: "drag" });
+			await vi.waitFor(() => expect(handleNestedClose).toHaveBeenCalledWith({ reason: "drag" }));
 			expect(handleClose).not.toHaveBeenCalled();
 			await expect.element(nested).not.toBeInTheDocument();
 			await expect.element(parent).toBeInTheDocument();
@@ -497,25 +590,20 @@ describe("Components/Modal", () => {
 
 			// Modal behind it can be swiped away next
 			await waitForAnimations(parentEl);
-			await swipe(parentEl, {
-				from: getSwipeOrigin(parentEl),
-				by: { y: parentEl.getBoundingClientRect().height },
-			});
+			await swipe(parentEl, { by: parentEl.getBoundingClientRect().height + 100 });
 
-			expect(handleClose).toHaveBeenCalledWith({ reason: "drag" });
+			await vi.waitFor(() => expect(handleClose).toHaveBeenCalledWith({ reason: "drag" }));
 			await expect.element(parent).not.toBeInTheDocument();
 		});
 
-		test("returns the modal behind the nested modal released before half of its size", async () => {
+		test("returns the modal behind the nested modal released before it leaves the screen", async () => {
 			const { parent, nested } = await openStackDemo();
 			const nestedEl = nested.element();
 			const parentEl = parent.element();
 
-			await swipe(nestedEl, {
-				from: getSwipeOrigin(nestedEl),
-				by: { y: nestedEl.getBoundingClientRect().height * 0.2 },
-			});
+			await swipe(nestedEl, { by: nestedEl.getBoundingClientRect().height * 0.4 });
 
+			await expect.poll(() => getOpenFraction(nestedEl)).toBe(1);
 			await expect.element(nested).toBeInTheDocument();
 			await expect.poll(() => getStackProperty(parentEl, "progress")).toBe("");
 		});
@@ -530,17 +618,16 @@ describe("Components/Modal", () => {
 				);
 			};
 			const gap = getGap();
-			const from = getSwipeOrigin(nestedEl);
 
 			// Modal behind peeks out from behind the top side of the modal in front of it
 			expect(gap).toBeGreaterThan(0);
 
-			// Modal behind is pushed by the dragged modal, so it keeps peeking out from behind it
-			await swipe(nestedEl, { from, by: { y: 50 }, release: "touchmove" });
+			// Modal behind is pushed by the moved modal, so it keeps peeking out from behind it
+			holdAt(nestedEl, 50);
 			await expect.poll(getGap).toBe(gap);
 
-			// Modal behind stops at its own position once the dragged modal moves past it
-			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 260 });
+			// Modal behind stops at its own position once the moved modal goes past it
+			holdAt(nestedEl, 260);
 			await expect
 				.poll(() => Math.round(parentEl.getBoundingClientRect().top))
 				.toBe(window.innerHeight - 200);
@@ -672,18 +759,16 @@ describe("Components/Modal", () => {
 			await expect.element(center).not.toBeInTheDocument();
 		});
 
-		test("swiping a nested modal with a different position doesn't drag the modal behind it", async () => {
+		test("swiping a nested modal with a different position doesn't move the modal behind it", async () => {
 			const { parent, nested } = await openStackDemo({ nestedPosition: "center" });
-			const nestedEl = nested.element();
-			const rect = nestedEl.getBoundingClientRect();
+			const parentScroller = getScroller(parent.element());
+			const scrollTop = parentScroller.scrollTop;
 
-			await swipe(nestedEl, {
-				from: { x: rect.left + 20, y: rect.top + 10 },
-				by: { y: 60 },
-				release: "touchmove",
-			});
+			await swipe(nested.element(), { by: 150 });
+			await waitForScrollEnd(parentScroller);
 
-			expect(getDragOffset(parent.element())).toBe(0);
+			expect(parentScroller.scrollTop).toBe(scrollTop);
+			await expect.element(nested).toBeInTheDocument();
 		});
 	});
 });

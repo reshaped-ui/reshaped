@@ -52,3 +52,26 @@ export type Props = {
 	/** Additional attributes for the root element */
 	attributes?: Attributes<"div">;
 };
+
+/** Props used by the components built on top of the overlay, not part of the public api */
+export type PrivateProps = Props & {
+	/**
+	 * Content animates itself in once the overlay is shown, resolved when it's done.
+	 * The overlay root doesn't fade in this case and onAfterOpen is called once the promise resolves
+	 */
+	onEnter?: () => Promise<void> | void;
+	/**
+	 * Content animates itself out once the overlay is hidden, resolved when it's done.
+	 * The overlay is removed once the promise resolves instead of waiting for its own fade out
+	 */
+	onExit?: () => Promise<void> | void;
+	/**
+	 * Position the root against the document instead of the viewport, sized to cover the whole page.
+	 * Content rendered by the browser under its toolbars has to be a part of the page instead of a fixed layer,
+	 * iOS Safari clips fixed layers to the viewport and fills its toolbars with their color instead.
+	 * Ignored when the overlay is rendered in a container
+	 */
+	anchor?: "viewport" | "document";
+	/** Inline styles for the backdrop element */
+	backdropStyle?: React.CSSProperties;
+};

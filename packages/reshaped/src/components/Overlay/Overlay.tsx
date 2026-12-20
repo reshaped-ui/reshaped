@@ -25,7 +25,7 @@ import s from "./Overlay.module.css";
 const getKeyboardHeight = () => getVirtualKeyboard().height;
 const getServerKeyboardHeight = () => 0;
 
-const Overlay: React.FC<T.Props> = (props) => {
+const Overlay: React.FC<T.PrivateProps> = (props) => {
 	const {
 		active,
 		children,
@@ -42,12 +42,22 @@ const Overlay: React.FC<T.Props> = (props) => {
 		backdropClassName,
 		instanceRef,
 		attributes,
+		onEnter,
+		onExit,
+		anchor,
+		backdropStyle,
 	} = props;
 
 	// Selectors wrapped with refs to simplify working with useEffect dependency array
 	const onCloseRef = useHandlerRef(onClose);
 	const onAfterCloseRef = useHandlerRef(onAfterClose);
 	const onAfterOpenRef = useHandlerRef(onAfterOpen);
+	const onEnterRef = useHandlerRef(onEnter);
+	const onExitRef = useHandlerRef(onExit);
+	// Content animating itself in and out takes over the open and close transitions of the overlay
+	const managed = Boolean(onEnter || onExit);
+	// Overlay was shown and has to wait for the content to animate out before it's removed
+	const shownRef = React.useRef(false);
 
 	const [mounted, setMounted] = React.useState(false);
 	const [animated, setAnimated] = React.useState(false);
@@ -78,6 +88,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 	const { active: visible, activate: show, deactivate: hide } = useToggle(false);
 	const isDismissible = useIsDismissible({ active, contentRef });
 	const shouldBeContained = containerRef && contained !== false;
+	const documentAnchored = anchor === "document" && !containerRef;
 
 	const rootClassNames = classNames(
 		s.root,
@@ -87,6 +98,8 @@ const Overlay: React.FC<T.Props> = (props) => {
 		animated && s["--animated"],
 		shouldBeContained && s["--contained"],
 		overflow === "auto" && s["--overflow-auto"],
+		managed && s["--managed"],
+		documentAnchored && s["--document"],
 		className
 	);
 
@@ -102,6 +115,8 @@ const Overlay: React.FC<T.Props> = (props) => {
 	const isInsideContent = (el: HTMLElement) => {
 		// Clicked on another portal rendered above the overlay so it's considered as a part of the modal
 		if (!scopeRef.current?.contains(el)) return true;
+		// Content can render its own layers covering the overlay, e.g. the scroll container of the swipeable modals
+		if (el.hasAttribute?.("data-rs-overlay-outside")) return false;
 
 		if (el === contentRef.current && el.firstElementChild) return false;
 		return Boolean(contentRef.current?.contains(el));
@@ -147,8 +162,10 @@ const Overlay: React.FC<T.Props> = (props) => {
 		onAfterCloseRef.current?.();
 	}, [visible, onAfterOpenRef, onAfterCloseRef, unlockScroll, remove]);
 
+	const handleAfterCloseRef = useHandlerRef(handleAfterClose);
+
 	const handleTransitionEnd = (e: React.TransitionEvent) => {
-		if (e.propertyName !== "opacity" || e.target !== e.currentTarget) return;
+		if (managed || e.propertyName !== "opacity" || e.target !== e.currentTarget) return;
 		handleAfterClose();
 	};
 
@@ -177,12 +194,44 @@ const Overlay: React.FC<T.Props> = (props) => {
 		const rootEl = rootRef.current;
 		if (active || visible || !rendered || !rootEl) return;
 
+		// Content animating itself out removes the overlay once it's done, see below
+		if (managed) {
+			if (!shownRef.current) handleAfterClose();
+			return;
+		}
+
 		const transitioning = rootEl.getAnimations?.().some((animation) => {
 			return animation instanceof CSSTransition && animation.transitionProperty === "opacity";
 		});
 
 		if (!transitioning) handleAfterClose();
-	}, [active, visible, rendered, handleAfterClose]);
+	}, [active, visible, rendered, handleAfterClose, managed]);
+
+	/**
+	 * Content animating itself in and out resolves the open and close transitions of the overlay.
+	 * Overlay opened again while it's closing waits for the content to animate out first, same as for its own transition
+	 */
+	React.useEffect(() => {
+		if (!managed || !rendered) return;
+
+		let cancelled = false;
+
+		if (visible) {
+			shownRef.current = true;
+			Promise.resolve(onEnterRef.current?.()).then(() => {
+				if (!cancelled) onAfterOpenRef.current?.();
+			});
+		} else if (shownRef.current) {
+			shownRef.current = false;
+			Promise.resolve(onExitRef.current?.()).then(() => {
+				if (!cancelled) handleAfterCloseRef.current?.();
+			});
+		}
+
+		return () => {
+			cancelled = true;
+		};
+	}, [managed, rendered, visible, onEnterRef, onExitRef, onAfterOpenRef, handleAfterCloseRef]);
 
 	// Applied before the overlay is shown, so it's rendered with the container offset from its first frame
 	useIsomorphicLayoutEffect(() => {
@@ -289,9 +338,23 @@ const Overlay: React.FC<T.Props> = (props) => {
 		"--rs-overlay-offset-y": containerRef ? `${offset[1]}px` : undefined,
 	} as React.CSSProperties;
 
+	/**
+	 * Document anchored root covers the whole page, so the content under the browser toolbars is a part of it.
+	 * Page size is resolved on every render, same as in React Aria
+	 */
+	let pageStyle: React.CSSProperties | undefined;
+	if (documentAnchored) {
+		const scrollingEl = document.scrollingElement || document.documentElement;
+		pageStyle = {
+			"--rs-overlay-page-width": `${scrollingEl.scrollWidth}px`,
+			"--rs-overlay-page-height": `${scrollingEl.scrollHeight}px`,
+		} as React.CSSProperties;
+	}
+
 	// Safe area of the viewport, covering the on-screen keyboard, for the content to keep clear of
 	const rootStyle = {
 		...offsetStyle,
+		...pageStyle,
 		...(shouldBeContained ? undefined : getSafeAreaVariables(keyboardHeight)),
 	} as React.CSSProperties;
 
@@ -300,7 +363,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 			{/* Rendered outside the root to avoid being a part of its fixed container */}
 			<div
 				className={backdropClassNames}
-				style={offsetStyle}
+				style={{ ...offsetStyle, ...backdropStyle }}
 				ref={backdropRef}
 				aria-hidden="true"
 			/>
@@ -337,4 +400,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 
 Overlay.displayName = "Overlay";
 
-export default Overlay;
+/** Overlay with the props used by the components built on top of it */
+export const PrivateOverlay = Overlay;
+
+export default Overlay as React.FC<T.Props>;

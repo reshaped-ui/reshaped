@@ -168,6 +168,28 @@
 	}
 }
 
+/**
+ * Content animating itself in and out stays visible for as long as the overlay is rendered,
+ * the overlay is removed once the content has animated out
+ */
+.root.--managed {
+	opacity: 1;
+	transition: none;
+}
+
+/**
+ * Root positioned against the document instead of the viewport, covering the whole page.
+ * iOS Safari clips fixed layers to the viewport and only renders the page content under its toolbars.
+ * It still clips its content, so the content moved outside of the page doesn't make it scrollable
+ */
+.root.--document {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: max(var(--rs-overlay-page-width, 100%), 100%);
+	height: max(var(--rs-overlay-page-height, 100dvh), 100dvh);
+}
+
 .root.--overflow-auto {
 	overflow: auto;
 	overscroll-behavior: none;

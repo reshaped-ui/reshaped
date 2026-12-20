@@ -3,4 +3,5 @@ export type {
 	Instance as OverlayInstance,
 	CloseReason as OverlayCloseReason,
 	Props as OverlayProps,
+	PrivateProps as OverlayPrivateProps,
 } from "./Overlay.types";

@@ -3,14 +3,16 @@
 import { createContext, useContext, useEffect, useMemo, useState, useRef, type FC } from "react";
 import { classNames } from "@reshaped/utilities";
 
-import Overlay, { type OverlayInstance } from "@/components/Overlay";
+import { type OverlayInstance } from "@/components/Overlay";
+import { PrivateOverlay as Overlay } from "@/components/Overlay/Overlay";
 import Text from "@/components/Text";
 import useElementId from "@/hooks/useElementId";
 import useResponsiveClientValue from "@/hooks/useResponsiveClientValue";
+import useRTL from "@/hooks/useRTL";
 import { responsiveClassNames, responsiveVariables } from "@/utilities/props";
 import type * as T from "./Modal.types";
-import useModalDrag from "./useModalDrag";
-import useModalStack, { setModalStackDragging, STACKABLE_POSITIONS } from "./useModalStack";
+import useModalSheet from "./useModalSheet";
+import useModalStack, { trackModalStack, STACKABLE_POSITIONS } from "./useModalStack";
 import s from "./Modal.module.css";
 
 const Context = createContext<T.Context>({
@@ -88,11 +90,16 @@ const Modal: FC<T.Props> = (props) => {
 	const internalRootRef = useRef<HTMLDivElement>(null);
 	const rootRef = attributes?.ref || internalRootRef;
 	const overlayRef = useRef<OverlayInstance>(null);
-	const edgeRef = useRef<HTMLDivElement>(null);
+	const scrollerRef = useRef<HTMLDivElement>(null);
 	const shouldBeContained = containerRef && contained !== false;
-	// Modals attached to the screen edges on touch devices animate like the native sheets
+	const [rtl] = useRTL();
+	// Modals attached to the screen edges slide in and out with native scrolling, so they can be swiped away
+	const swipeable = STACKABLE_POSITIONS.includes(clientPosition);
+	// Swipeable modals rendered over the viewport are positioned against the document, see Overlay
+	const documentAnchored = swipeable && !containerRef;
+	// Stacked modals attached to the screen edges on touch devices animate slower, like the native sheets
 	const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
-	const sheet = touch && STACKABLE_POSITIONS.includes(clientPosition);
+	const sheet = touch && swipeable;
 	const stack = useModalStack({
 		id,
 		active,
@@ -102,18 +109,21 @@ const Modal: FC<T.Props> = (props) => {
 	});
 	// Modal stacked in front of another modal slides in over the overlay of the modal behind it
 	const blurred = blurredOverlay && !stack.nested;
-	const { dragging, handleTouchStart, handleTransitionEnd } = useModalDrag({
+	const swipe = useModalSheet({
+		id,
+		enabled: swipeable,
 		position: clientPosition,
+		rtl,
+		active,
+		disabled: disableSwipeGesture,
+		documentAnchored,
+		transparentOverlay,
+		scrollerRef,
 		rootRef,
 		overlayRef,
-		edgeRef,
-		active,
-		containerRef,
-		transparentOverlay,
-		disabled: disableSwipeGesture,
 		onClose,
-		// Modals stacked behind this modal follow its swipe gesture
-		onDraggingChange: (dragging) => setModalStackDragging(id, dragging),
+		// Modals stacked behind this modal follow it while it's scrolling
+		onScroll: () => trackModalStack(id),
 	});
 
 	const value = useMemo(
@@ -136,21 +146,22 @@ const Modal: FC<T.Props> = (props) => {
 			disableCloseOnClick={disableCloseOnOutsideClick}
 			active={active}
 			transparent={transparentOverlay}
-			blurred={blurred}
+			// Swipeable modals blur the page with the backdrop, so the blur follows the backdrop opacity
+			blurred={blurred && !swipeable}
 			overflow={clientPosition === "center" ? "auto" : "hidden"}
-			className={[
-				// Modal stays opaque while it's moving and only the backdrop fades,
-				// except for the blur that is applied to the overlay itself
-				sheet && (blurred ? s["overlay--sheet-fade"] : s["overlay--sheet"]),
-				stack.nested && s["overlay--nested"],
-				overlayClassName,
+			className={overlayClassName}
+			backdropClassName={[
+				swipeable && s["backdrop--sheet"],
+				swipeable && blurred && s["backdrop--blurred"],
+				swipe.timeline && s["backdrop--timeline"],
+				stack.nested && s["backdrop--nested"],
 			]}
-			backdropClassName={[sheet && s["overlay--sheet-fade"], stack.nested && s["backdrop--nested"]]}
+			backdropStyle={swipe.backdropStyle}
+			onEnter={swipeable ? swipe.onEnter : undefined}
+			onExit={swipeable ? swipe.onExit : undefined}
+			anchor={documentAnchored ? "document" : undefined}
 			contained={contained}
 			containerRef={containerRef}
-			attributes={{
-				onTouchStart: handleTouchStart,
-			}}
 		>
 			{({ active }) => {
 				const rootClassNames = classNames(
@@ -158,7 +169,7 @@ const Modal: FC<T.Props> = (props) => {
 					className,
 					active && s["--active"],
 					sheet && s["--sheet"],
-					dragging && s["--dragging"],
+					swipe.timeline && s["--timeline"],
 					stack.stacked && s["--stacked"],
 					overflow && s[`--overflow-${overflow}`],
 					shouldBeContained && s["--contained"],
@@ -170,33 +181,75 @@ const Modal: FC<T.Props> = (props) => {
 					)
 				);
 
+				/**
+				 * Swipeable modals are rendered in a stage scrolled in and out of their frame,
+				 * the structure is kept for the other positions with display: contents,
+				 * so changing the position doesn't mount the modal content again
+				 */
+				const frameClassNames = classNames(
+					s.frame,
+					swipeable && s["frame--swipeable"],
+					documentAnchored && s["frame--document"],
+					transparentOverlay && s["frame--click-through"]
+				);
+				const scrollerClassNames = classNames(
+					s.scroller,
+					swipeable && s[`scroller--${swipe.axis}`],
+					swipeable && swipe.side === "left" && s["scroller--before"],
+					disableSwipeGesture && s["scroller--locked"]
+				);
+
 				return (
 					<Context.Provider value={value}>
-						{/* Rendered before the modal so it stays behind it */}
-						{active && clientPosition === "bottom" && !shouldBeContained && (
-							<div className={s.edge} ref={edgeRef} aria-hidden="true" />
-						)}
 						<div
-							{...attributes}
-							style={
-								{
-									...responsiveVariables("--rs-modal-size", size),
-									...responsiveVariables("--rs-modal-p", padding),
-									"--rs-modal-drag": "0px",
-								} as React.CSSProperties
-							}
-							aria-labelledby={titleMounted ? `${id}-title` : undefined}
-							aria-describedby={subtitleMounted ? `${id}-subtitle` : undefined}
-							aria-label={ariaLabel || attributes?.["aria-label"]}
-							className={rootClassNames}
-							aria-modal="true"
-							// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-							role="dialog"
-							tabIndex={!autoFocus ? -1 : undefined}
-							ref={stack.ref}
-							onTransitionEnd={handleTransitionEnd}
+							className={frameClassNames}
+							style={swipeable ? swipe.frameStyle : undefined}
+							ref={swipe.frameRef}
+							data-rs-modal-frame
+							data-rs-overlay-outside
 						>
-							{children}
+							<div
+								className={scrollerClassNames}
+								ref={scrollerRef}
+								data-rs-gesture-scroll={swipeable || undefined}
+								data-rs-overlay-outside
+							>
+								{swipeable && (
+									<div className={classNames(s.snap, s["snap--start"])} data-rs-overlay-outside />
+								)}
+								<div
+									className={s.stage}
+									// Scroll container is always left-to-right, so the modal gets the document direction back
+									style={swipeable ? { direction: rtl ? "rtl" : "ltr" } : undefined}
+									data-rs-modal-stage
+									data-rs-overlay-outside
+								>
+									<div
+										{...attributes}
+										style={
+											{
+												...responsiveVariables("--rs-modal-size", size),
+												...responsiveVariables("--rs-modal-p", padding),
+												...swipe.rootStyle,
+											} as React.CSSProperties
+										}
+										aria-labelledby={titleMounted ? `${id}-title` : undefined}
+										aria-describedby={subtitleMounted ? `${id}-subtitle` : undefined}
+										aria-label={ariaLabel || attributes?.["aria-label"]}
+										className={rootClassNames}
+										aria-modal="true"
+										// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+										role="dialog"
+										tabIndex={!autoFocus ? -1 : undefined}
+										ref={stack.ref}
+									>
+										{children}
+									</div>
+								</div>
+								{swipeable && (
+									<div className={classNames(s.snap, s["snap--end"])} data-rs-overlay-outside />
+								)}
+							</div>
 						</div>
 					</Context.Provider>
 				);
