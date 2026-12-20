@@ -19,8 +19,8 @@ import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useScrollLock from "@/hooks/useScrollLock";
 import useToggle from "@/hooks/useToggle";
 import { checkTransitions } from "@/utilities/animation";
-import dimPageBackground from "./dimPageBackground";
 import type * as T from "./Overlay.types";
+import { dimPageBackground } from "./Overlay.utilities";
 import s from "./Overlay.module.css";
 
 const getKeyboardHeight = () => getVirtualKeyboard().height;
