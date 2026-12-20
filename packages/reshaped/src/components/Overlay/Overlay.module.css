@@ -26,11 +26,11 @@
 	position: fixed;
 
 	/**
-	 * Content positioned outside the screen stays clipped by the overlay without making it a scroll container:
-	 * flyouts opened inside the overlay that don't fit the screen and modals moved outside of it while they animate.
-	 * iOS Safari otherwise let the page or the overlay scroll to that content while the page scroll was locked
+	 * Only clips horizontally, vertical overflow is clipped by .clip inside of it.
+	 * iOS Safari fills its toolbars based on the fixed elements attached to the screen edges,
+	 * so the styles affecting how this element is painted at the top and bottom edges are kept off it
 	 */
-	overflow: clip;
+	overflow-x: clip;
 	-webkit-overflow-scrolling: touch;
 
 	/* Not using logical properties here because offset is calculated with scrollLeft */
@@ -43,6 +43,19 @@
 	opacity: 0;
 	outline: none;
 	isolation: isolate;
+}
+
+/**
+ * Contains everything rendered in the overlay, including the flyouts and overlays opened from it.
+ * Content positioned outside the screen stays clipped without making the overlay a scroll container:
+ * flyouts that don't fit the screen and modals moved outside of it while they animate.
+ * iOS Safari otherwise let the page or the overlay scroll to that content while the page scroll was locked.
+ * Not applied to the root since it's a fixed element attached to the screen edges, see above
+ */
+.clip {
+	position: relative;
+	height: 100%;
+	overflow: clip;
 }
 
 .wrapper {
@@ -128,7 +141,7 @@
 	height: calc(100% + 2px);
 }
 
-.root.--click-through > *:not(.wrapper) {
+.root.--click-through > .clip > *:not(.wrapper) {
 	pointer-events: all;
 }
 
@@ -171,4 +184,9 @@
 .root.--overflow-auto {
 	overflow: auto;
 	overscroll-behavior: none;
+}
+
+/* Content taller than the screen overflows to the root, which scrolls it */
+.root.--overflow-auto > .clip {
+	overflow: visible;
 }
