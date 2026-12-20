@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { page } from "vitest/browser";
 
 import { handOverKeyboardPan } from "../keyboardPan";
 
@@ -454,6 +455,136 @@ describe("keyboard/handOverKeyboardPan", () => {
 			await wait(400);
 
 			expect(window.scrollY).toBe(300);
+		});
+	});
+
+	describe("keyboard resizing the layout", () => {
+		const initial = { width: window.innerWidth, height: window.innerHeight };
+
+		/** Pages with interactive-widget=resizes-content get their layout resized together with the visual viewport */
+		const resizeLayout = async (height: number) => {
+			await page.viewport(initial.width, height);
+			resize(window.innerHeight);
+		};
+
+		/** Scrollable layer with a field close to its end, filling the viewport by default */
+		const renderLayer = (args?: { style?: string; fields?: string }) => {
+			document.body.style.overflow = "hidden";
+			const scrollEl = document.createElement("div");
+			scrollEl.style.cssText = `position: fixed; inset: 0; overflow: auto; ${args?.style ?? ""}`;
+			scrollEl.innerHTML = `
+				<div style="height: ${initial.height - 60}px"></div>
+				${args?.fields ?? '<input style="display: block; height: 20px" />'}
+				<div style="height: 1000px"></div>
+			`;
+			document.body.appendChild(scrollEl);
+
+			return { scrollEl, fieldEl: scrollEl.querySelector("input")! };
+		};
+
+		const isVisible = (el: Element, container: Element) => {
+			const rect = el.getBoundingClientRect();
+			const { top, bottom } = container.getBoundingClientRect();
+			return rect.top >= Math.max(0, top) && rect.bottom <= Math.min(window.innerHeight, bottom);
+		};
+
+		afterEach(() => resizeLayout(initial.height));
+
+		test("reveals the tapped field in its container", async () => {
+			const { scrollEl, fieldEl } = renderLayer();
+			release = handOverKeyboardPan();
+
+			tap(fieldEl);
+			await resizeLayout(initial.height - 300);
+
+			await expect.poll(() => isVisible(fieldEl, scrollEl)).toBe(true);
+			expect(window.scrollY).toBe(0);
+		});
+
+		test("reveals the field focused without a tap and the next one focused after it", async () => {
+			const { scrollEl, fieldEl } = renderLayer({
+				fields: `
+					<input style="display: block; height: 20px" />
+					<div style="height: 400px"></div>
+					<input data-next style="display: block; height: 20px" />
+				`,
+			});
+			const nextEl = scrollEl.querySelector<HTMLElement>("[data-next]")!;
+			release = handOverKeyboardPan();
+
+			fieldEl.focus({ preventScroll: true });
+			await resizeLayout(initial.height - 300);
+			await expect.poll(() => isVisible(fieldEl, scrollEl)).toBe(true);
+
+			nextEl.focus({ preventScroll: true });
+			await expect.poll(() => isVisible(nextEl, scrollEl)).toBe(true);
+		});
+
+		test("doesn't scroll past the field while its container is still at its old position", async () => {
+			const { scrollEl, fieldEl } = renderLayer();
+			release = handOverKeyboardPan();
+
+			tap(fieldEl);
+			// Safari resizes the bottom sheet right away and moves it above the keyboard later
+			scrollEl.style.inset = `${initial.height - 200}px 0 auto`;
+			scrollEl.style.height = "200px";
+			await resizeLayout(initial.height - 300);
+
+			const isInContainer = () =>
+				fieldEl.getBoundingClientRect().top >= scrollEl.getBoundingClientRect().top &&
+				fieldEl.getBoundingClientRect().bottom <= scrollEl.getBoundingClientRect().bottom;
+			await expect.poll(isInContainer).toBe(true);
+			const { scrollTop } = scrollEl;
+
+			scrollEl.style.inset = "auto 0 0";
+			await wait(700);
+
+			expect(isVisible(fieldEl, scrollEl)).toBe(true);
+			expect(scrollEl.scrollTop).toBe(scrollTop);
+		});
+
+		test("reveals the field in a container that isn't resized with the layout", async () => {
+			const { scrollEl, fieldEl } = renderLayer({
+				style: `bottom: auto; height: ${initial.height}px`,
+			});
+			release = handOverKeyboardPan();
+
+			tap(fieldEl);
+			await resizeLayout(initial.height - 300);
+
+			await expect.poll(() => isVisible(fieldEl, scrollEl)).toBe(true);
+		});
+
+		test("doesn't scroll back the content the user has scrolled", async () => {
+			const { scrollEl, fieldEl } = renderLayer();
+			release = handOverKeyboardPan();
+
+			tap(fieldEl);
+			await resizeLayout(initial.height - 300);
+			await expect.poll(() => isVisible(fieldEl, scrollEl)).toBe(true);
+
+			// Reveal scheduled by the resize itself
+			await frame();
+			await frame();
+
+			touch("touchstart");
+			scrollEl.scrollTop = 0;
+			touch("touchend");
+			await wait(700);
+
+			expect(scrollEl.scrollTop).toBe(0);
+		});
+
+		test("leaves a page the user can scroll alone", async () => {
+			const { scrollEl, fieldEl } = renderLayer();
+			document.body.style.overflow = "";
+			release = handOverKeyboardPan();
+
+			fieldEl.focus({ preventScroll: true });
+			await resizeLayout(initial.height - 300);
+			await wait(700);
+
+			expect(scrollEl.scrollTop).toBe(0);
 		});
 	});
 });

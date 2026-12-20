@@ -114,7 +114,7 @@ const isLayoutShrunk = () => {
  * anything and its height is 0. Nothing reports such keyboard, so it's detected by the height the layout has lost
  * since the last field was focused
  */
-const isKeyboardOpen = () => getVirtualKeyboard().height > 0 || isLayoutShrunk();
+export const isKeyboardOpen = () => getVirtualKeyboard().height > 0 || isLayoutShrunk();
 
 const update = () => {
 	const next = measure();
