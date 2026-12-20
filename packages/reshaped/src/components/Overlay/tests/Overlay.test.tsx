@@ -546,6 +546,36 @@ describe("Utility components/Overlay", () => {
 			await expect.element(page.getByText("Opened")).toBeInTheDocument();
 		});
 
+		test("waits for the keyboard that resizes the layout instead of covering it", async () => {
+			const initial = { width: window.innerWidth, height: window.innerHeight };
+			// Pages with interactive-widget=resizes-content get their layout resized together with the visual viewport
+			const resizeLayout = async (height: number) => {
+				await page.viewport(initial.width, height);
+				resize(window.innerHeight);
+			};
+
+			await render(
+				<Component>
+					<Button onClick={() => {}}>Action</Button>
+				</Component>
+			);
+			const field = page.getByRole("textbox", { name: "Page field" }).element() as HTMLElement;
+
+			field.focus();
+			await resizeLayout(initial.height - 300);
+			// Trigger blurring the field before opening the overlay, like a toolbar above the keyboard
+			field.blur();
+			(page.getByRole("button", { name: "Open overlay" }).element() as HTMLElement).click();
+
+			await expect.element(page.getByRole("button", { name: "Action" })).toHaveFocus();
+			await new Promise(requestAnimationFrame);
+			await expect.element(page.getByText("Closed")).toBeInTheDocument();
+
+			await resizeLayout(initial.height);
+
+			await expect.element(page.getByText("Opened")).toBeInTheDocument();
+		});
+
 		test("trapFocusMode false opens over the keyboard of the field keeping the focus", async () => {
 			await render(
 				<Component trapFocusMode={false}>
