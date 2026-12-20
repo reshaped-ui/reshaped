@@ -41,7 +41,7 @@ let blurredAt = -Infinity;
 let slideOutStartedAt = -Infinity;
 /** Layout size before the keyboard was opened for the focused field */
 let restLayout: { width: number; height: number } | undefined;
-let layoutResized = false;
+let open = false;
 
 const getClosedKeyboard = (): VirtualKeyboard => ({ height: 0, top: window.innerHeight });
 
@@ -109,28 +109,23 @@ const isLayoutShrunk = () => {
 };
 
 /**
+ * Whether the keyboard is reported open, either covering the layout or resizing it.
  * Pages with `interactive-widget=resizes-content` get their layout resized to fit above the keyboard, so it doesn't cover
  * anything and its height is 0. Nothing reports such keyboard, so it's detected by the height the layout has lost
- * since its field was focused, and only for that field to leave out the other reasons for the window to be resized
+ * since the last field was focused
  */
-const isLayoutResizedByKeyboard = () =>
-	(isKeyboardField(document.activeElement) || isRecentlyBlurred()) && isLayoutShrunk();
-
-/** Whether the keyboard is reported open, either covering the layout or resizing it */
-const isKeyboardOpen = () => getVirtualKeyboard().height > 0 || isLayoutResizedByKeyboard();
+const isKeyboardOpen = () => getVirtualKeyboard().height > 0 || isLayoutShrunk();
 
 const update = () => {
 	const next = measure();
-	const wasOpen = Boolean(state?.height) || layoutResized;
-	layoutResized = isLayoutResizedByKeyboard();
 	if (state && next.height === state.height && next.top === state.top) return;
 
-	if (wasOpen && !next.height && !layoutResized) {
-		const now = performance.now();
-		// Keyboard closed without a recent blur started sliding out when it was reported closed
-		slideOutStartedAt = isRecentlyBlurred() ? blurredAt : now;
-	}
+	const wasOpen = open;
 	state = next;
+	open = isKeyboardOpen();
+
+	// Keyboard closed without a recent blur started sliding out when it was reported closed
+	if (wasOpen && !open) slideOutStartedAt = isRecentlyBlurred() ? blurredAt : performance.now();
 	listeners.forEach((listener) => listener());
 };
 
@@ -172,9 +167,9 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 		document.addEventListener("focusin", handleFocusIn, true);
 		document.addEventListener("focusout", handleFocusOut, true);
 		restLayout = isKeyboardField(document.activeElement) ? getLayoutSize() : undefined;
-		layoutResized = false;
 		// Value kept from the last subscriber may be stale, so a change from it isn't treated as the keyboard closing
 		state = measure();
+		open = isKeyboardOpen();
 	}
 
 	listeners.add(listener);
