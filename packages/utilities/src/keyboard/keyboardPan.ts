@@ -2,10 +2,21 @@ import { StyleCache } from "@/css";
 import { canScrollWithDrag, findClosestScrollableContainer } from "@/dom";
 import { isIOS } from "@/platform";
 import { getViewportScroller } from "@/scroll/lockSafari";
-import { getVirtualKeyboard, isKeyboardField, subscribeVirtualKeyboard } from "./virtualKeyboard";
+import {
+	getVirtualKeyboard,
+	isKeyboardField,
+	isKeyboardOpen,
+	subscribeVirtualKeyboard,
+} from "./virtualKeyboard";
 
 /** Time the page has to hold still before it's handed over, longer than the pan Safari animates with the keyboard */
 const SETTLE_DELAY = 200;
+
+/**
+ * Time in ms Safari can keep the fixed content at its old position for after the keyboard has resized the layout.
+ * It's 415-440ms in the simulators
+ */
+const RESIZE_SETTLE_DELAY = 600;
 
 /** Distance in px a touch moves before its direction is known, small enough to cancel the drag before the page follows it */
 const DRAG_THRESHOLD = 6;
@@ -45,6 +56,9 @@ const focusWithoutPan = (field: TextControl) => {
 	}
 };
 
+/** Page is resized to fit above the open keyboard instead of being covered by it, see isKeyboardOpen */
+const isLayoutResized = () => isKeyboardOpen() && !getVirtualKeyboard().height;
+
 /** Caret goes where the field was tapped when the browser can resolve it, and stays where the focus has put it otherwise */
 const placeCaret = (field: TextControl, x: number, y: number) => {
 	const position = document.caretPositionFromPoint?.(x, y);
@@ -75,6 +89,8 @@ const canScrollVertically = (el: Element | null, distance: number) => {
  * - Taps on inputs and textareas are taken over to focus them without the pan, see handleTap
  * - Pan of a focus moved any other way is scrolled back once Safari is done, see handOver
  * - Drags that would pan the page while the keyboard is open are canceled, see handleTouchMove
+ * - Pages resized by the keyboard don't stay panned, but Safari leaves the field behind the end of its container there,
+ *   so it's revealed no matter how it was focused, see reveal
  *
  * Pages the user can scroll are left alone, since the user can scroll the pan back.
  */
@@ -87,6 +103,7 @@ export const handOverKeyboardPan = () => {
 	let restY = window.scrollY;
 	let timeout: ReturnType<typeof setTimeout> | undefined;
 	let frame: number | undefined;
+	let settledTimeout: ReturnType<typeof setTimeout> | undefined;
 	let touching = false;
 	let slack: { el: HTMLElement; paddingBottom: string } | null = null;
 	// Touch that could turn into a tap or a drag, contained once its direction is known
@@ -172,23 +189,32 @@ export const handOverKeyboardPan = () => {
 	/**
 	 * Field focused without the pan is revealed here instead: by its container when it can scroll,
 	 * and by the page for the part that is still behind the keyboard.
-	 * Page that has panned anyway is left to the hand over
+	 * Page that has panned anyway is left to the hand over.
+	 * Fixed content of a resized page isn't in its final place until it has settled,
+	 * so the field is only revealed within its container before that
 	 */
-	const reveal = () => {
+	const reveal = (args?: { settled?: boolean }) => {
 		const field = document.activeElement;
 		const keyboard = getVirtualKeyboard();
+		const resized = isLayoutResized();
 
-		if (field !== tapped || !isTextControl(field) || !keyboard.height) return;
+		if (!isTextControl(field) || !isKeyboardOpen()) return;
+		if (field !== tapped && !(resized && isPageScrollLocked())) return;
 		if (viewport.scale !== 1 || window.scrollY - restY >= 1) return;
 
 		const container = getContainer(field);
+		const containerOnly = container && resized && !args?.settled;
+		const containerRect = container?.getBoundingClientRect();
+		const containerBottom = containerRect?.bottom ?? keyboard.top;
 		const rect = field.getBoundingClientRect();
 		// Container ending above the keyboard is the one clipping the field
-		const edge = Math.min(keyboard.top, container?.getBoundingClientRect().bottom ?? keyboard.top);
+		const edge = containerOnly ? containerBottom : Math.min(keyboard.top, containerBottom);
 		const hidden = rect.bottom - edge;
-
 		// Field taller than the visible area keeps its start on screen
-		if (hidden >= 1) scrollContainer(container, Math.min(hidden + REVEAL_GAP, rect.top));
+		const room = Math.max(0, rect.top - Math.max(0, containerRect?.top ?? 0));
+
+		if (hidden >= 1) scrollContainer(container, Math.min(hidden + REVEAL_GAP, room));
+		if (containerOnly) return;
 
 		const left = field.getBoundingClientRect().bottom - keyboard.top;
 		if (left >= 1) scrollPage(restY + left);
@@ -212,7 +238,17 @@ export const handOverKeyboardPan = () => {
 	/** Content laid out against the keyboard is in place by the next frame, and there is no pan to wait for */
 	const scheduleReveal = () => {
 		if (frame) cancelAnimationFrame(frame);
-		frame = requestAnimationFrame(reveal);
+		frame = requestAnimationFrame(() => reveal());
+
+		clearTimeout(settledTimeout);
+		if (!isLayoutResized()) return;
+		settledTimeout = setTimeout(() => reveal({ settled: true }), RESIZE_SETTLE_DELAY);
+	};
+
+	const handleFocusIn = () => {
+		scheduleHandOver();
+		// Keyboard that is already open doesn't report anything for the next field
+		if (isLayoutResized()) scheduleReveal();
 	};
 
 	/**
@@ -252,6 +288,8 @@ export const handOverKeyboardPan = () => {
 
 	const handleTouch = (e: TouchEvent) => {
 		touching = e.touches.length > 0;
+		// Content scrolled by the user isn't scrolled back to the field
+		if (touching) clearTimeout(settledTimeout);
 		if (!touching) scheduleHandOver();
 		if (e.type === "touchend") handleTap(e);
 
@@ -285,23 +323,27 @@ export const handOverKeyboardPan = () => {
 		if (drag.contained && e.cancelable) e.preventDefault();
 	};
 
-	// Non-passive listener makes the scrolling wait for it, so it's only added while the keyboard is open
 	const handleKeyboardChange = () => {
-		if (getVirtualKeyboard().height) {
+		if (isKeyboardOpen()) {
 			scheduleHandOver();
 			scheduleReveal();
-			document.addEventListener("touchmove", handleTouchMove, { passive: false });
-			return;
+		} else {
+			clearTimeout(settledTimeout);
+			resetSlack();
 		}
 
-		resetSlack();
-		document.removeEventListener("touchmove", handleTouchMove);
+		// Non-passive listener makes the scrolling wait for it, so it's only added while the keyboard covers the page
+		if (getVirtualKeyboard().height) {
+			document.addEventListener("touchmove", handleTouchMove, { passive: false });
+		} else {
+			document.removeEventListener("touchmove", handleTouchMove);
+		}
 	};
 
 	const unsubscribeKeyboard = subscribeVirtualKeyboard(handleKeyboardChange);
 	window.addEventListener("scroll", handleScroll, { passive: true });
 	viewport.addEventListener("scroll", scheduleHandOver);
-	document.addEventListener("focusin", scheduleHandOver);
+	document.addEventListener("focusin", handleFocusIn);
 	document.addEventListener("touchstart", handleTouch, { passive: true, capture: true });
 	// Taps are canceled from it
 	document.addEventListener("touchend", handleTouch, { passive: false, capture: true });
@@ -309,12 +351,13 @@ export const handOverKeyboardPan = () => {
 
 	return () => {
 		clearTimeout(timeout);
+		clearTimeout(settledTimeout);
 		if (frame) cancelAnimationFrame(frame);
 		resetSlack();
 		unsubscribeKeyboard();
 		window.removeEventListener("scroll", handleScroll);
 		viewport.removeEventListener("scroll", scheduleHandOver);
-		document.removeEventListener("focusin", scheduleHandOver);
+		document.removeEventListener("focusin", handleFocusIn);
 		document.removeEventListener("touchstart", handleTouch, { capture: true });
 		document.removeEventListener("touchend", handleTouch, { capture: true });
 		document.removeEventListener("touchcancel", handleTouch, { capture: true });
