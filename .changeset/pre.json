@@ -2,9 +2,9 @@
   "mode": "exit",
   "tag": "canary",
   "initialVersions": {
-    "reshaped": "4.4.0-canary.11",
-    "@reshaped/theming": "4.4.0-canary.11",
-    "@reshaped/utilities": "4.4.0-canary.11"
+    "reshaped": "4.4.0-canary.12",
+    "@reshaped/theming": "4.4.0-canary.12",
+    "@reshaped/utilities": "4.4.0-canary.12"
   },
   "changesets": [
     "agent-skills-package",
@@ -21,6 +21,7 @@
     "flyout-nested-outside-click",
     "flyout-scroll-area-fade",
     "freeze-export",
+    "keyboard-home-screen-height",
     "keyboard-mode-autofill",
     "keyboard-mode-modifier-keys",
     "keyboard-mode-text-fields",
@@ -30,6 +31,7 @@
     "keyboard-tap-focus",
     "loader-xsmall-size",
     "menu-item-border-radius",
+    "modal-first-swipe-scroll",
     "modal-full-screen-end",
     "modal-keyboard-inset-overlay",
     "modal-stack-side-shift",

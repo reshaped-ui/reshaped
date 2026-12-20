@@ -1,5 +1,11 @@
 # @reshaped/utilities
 
+## 4.4.0-canary.13
+
+### Patch Changes
+
+- [#759](https://github.com/reshaped-ui/reshaped/pull/759) [`d3cc57b`](https://github.com/reshaped-ui/reshaped/commit/d3cc57b9061fad45653882f9e88a2d5a1fcfa11e) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `useVirtualKeyboard` and modals no longer measure the on-screen keyboard one bottom safe area too short in web apps added to the iOS Home Screen, so content stays above the bar iOS shows over the keyboard. They also no longer keep reporting a keyboard after iOS resizes the page at launch
+
 ## 4.4.0-canary.12
 
 ### Patch Changes
