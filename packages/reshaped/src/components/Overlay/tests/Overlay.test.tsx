@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import Button from "@/components/Button";
+import DropdownMenu from "@/components/DropdownMenu";
 import Overlay from "@/components/Overlay";
 import View from "@/components/View";
 import useToggle from "@/hooks/useToggle";
@@ -306,6 +307,84 @@ describe("Utility components/Overlay", () => {
 		await new Promise(requestAnimationFrame);
 
 		expect(overlay.element().getAnimations()).toHaveLength(1);
+	});
+
+	describe("content outside of the screen", () => {
+		/** Attempts scrolling the overlay and the page, including the scrolling done by the browser to reveal the element */
+		const expectNotScrollable = (root: Element, el: Element) => {
+			const pageEl = document.scrollingElement!;
+
+			expect(root.scrollHeight).toBe(root.clientHeight);
+			expect(pageEl.scrollHeight).toBe(pageEl.clientHeight);
+
+			el.scrollIntoView({ block: "end" });
+			root.scrollTop = 100;
+
+			expect(root.scrollTop).toBe(0);
+			expect(pageEl.scrollTop).toBe(0);
+		};
+
+		const Menu = () => (
+			<DropdownMenu active position="bottom-start" fallbackPositions={[]}>
+				<DropdownMenu.Trigger>
+					{(attributes) => <Button attributes={attributes}>Open menu</Button>}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content>
+					{Array.from({ length: 50 }, (_, i) => (
+						<DropdownMenu.Item key={i}>{`Item ${i + 1}`}</DropdownMenu.Item>
+					))}
+				</DropdownMenu.Content>
+			</DropdownMenu>
+		);
+
+		test("flyout that doesn't fit the screen doesn't make the overlay or the page scrollable", async () => {
+			await render(
+				<Overlay active attributes={{ "data-testid": "overlay" }}>
+					<Menu />
+				</Overlay>
+			);
+
+			const item = page.getByRole("menuitem", { name: "Item 50" });
+			await expect.element(item).toBeInTheDocument();
+			const root = page.getByTestId("overlay").element();
+			// Makes sure the flyout is rendered in the overlay and reaches outside of the screen
+			expect(root).toContainElement(item.element() as HTMLElement);
+			await expect
+				.poll(() => page.getByRole("menu").element().getBoundingClientRect().bottom)
+				.toBeGreaterThan(window.innerHeight);
+
+			expectNotScrollable(root, page.getByRole("menu").element());
+		});
+
+		test("content moved outside of the screen doesn't make the overlay or the page scrollable", async () => {
+			await render(
+				<Overlay active attributes={{ "data-testid": "overlay" }}>
+					<div data-testid="content" style={{ position: "absolute", top: "100%", height: 300 }}>
+						Content
+					</div>
+				</Overlay>
+			);
+
+			const content = page.getByTestId("content");
+			await expect.element(content).toBeInTheDocument();
+
+			expectNotScrollable(page.getByTestId("overlay").element(), content.element());
+		});
+
+		test("overflow auto scrolls the content taller than the screen", async () => {
+			await render(
+				<Overlay active overflow="auto" attributes={{ "data-testid": "overlay" }}>
+					<div style={{ height: 3000 }}>Content</div>
+				</Overlay>
+			);
+
+			await expect.element(page.getByText("Content")).toBeInTheDocument();
+			const root = page.getByTestId("overlay").element();
+			root.scrollTop = root.scrollHeight;
+
+			expect(root.scrollHeight).toBeGreaterThanOrEqual(3000);
+			expect(root.scrollTop).toBe(root.scrollHeight - root.clientHeight);
+		});
 	});
 
 	describe("on-screen keyboard", () => {

@@ -19,6 +19,7 @@ import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useScrollLock from "@/hooks/useScrollLock";
 import useToggle from "@/hooks/useToggle";
 import { checkTransitions } from "@/utilities/animation";
+import dimPageBackground from "./dimPageBackground";
 import type * as T from "./Overlay.types";
 import s from "./Overlay.module.css";
 
@@ -102,7 +103,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 
 	const isInsideContent = (el: HTMLElement) => {
 		// Clicked on another portal rendered above the overlay so it's considered as a part of the modal
-		if (!scopeRef.current?.contains(el)) return true;
+		if (!rootRef.current?.contains(el)) return true;
 
 		if (el === contentRef.current && el.firstElementChild) return false;
 		return Boolean(contentRef.current?.contains(el));
@@ -264,6 +265,15 @@ const Overlay: React.FC<T.Props> = (props) => {
 		backdropEl.style.setProperty("left", `${-rect.left}px`);
 	}, [rendered, mounted, shouldBeContained]);
 
+	// Only the iOS backdrop is positioned absolutely, see above. Other browsers don't render the page outside of the viewport
+	useIsomorphicLayoutEffect(() => {
+		const backdropEl = backdropRef.current;
+		if (!visible || !backdropEl || transparent || shouldBeContained) return;
+		if (window.getComputedStyle(backdropEl).position !== "absolute") return;
+
+		return dimPageBackground(backdropEl);
+	}, [visible, transparent, shouldBeContained]);
+
 	// Unlock scroll on unmount
 	React.useEffect(() => {
 		return () => unlockScroll();
@@ -312,10 +322,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 				{(ref) => (
 					<div
 						{...attributes}
-						ref={(node) => {
-							rootRef.current = node;
-							ref.current = node;
-						}}
+						ref={rootRef}
 						style={rootStyle}
 						// Clicking the backdrop is a pointer shortcut, keyboard users close it with Escape
 						role="presentation"
@@ -325,10 +332,13 @@ const Overlay: React.FC<T.Props> = (props) => {
 						onMouseUp={handleMouseUp}
 						onTransitionEnd={handleTransitionEnd}
 					>
-						<div className={s.wrapper}>
-							<div className={s.inner}>
-								<div className={s.content} ref={contentRef}>
-									{typeof children === "function" ? children({ active: visible }) : children}
+						{/* Flyouts opened inside the overlay are rendered here to be clipped together with its content */}
+						<div className={s.clip} ref={ref}>
+							<div className={s.wrapper}>
+								<div className={s.inner}>
+									<div className={s.content} ref={contentRef}>
+										{typeof children === "function" ? children({ active: visible }) : children}
+									</div>
 								</div>
 							</div>
 						</div>
