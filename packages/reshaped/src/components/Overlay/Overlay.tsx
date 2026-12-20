@@ -36,6 +36,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 		onAfterClose,
 		onAfterOpen,
 		disableCloseOnClick,
+		trapFocusMode = "dialog",
 		containerRef,
 		contained,
 		className,
@@ -212,7 +213,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 	}, [rendered, mounted, reveal, lockScroll, transparent]);
 
 	React.useEffect(() => {
-		if (!rendered || !contentRef.current) return;
+		if (!rendered || !contentRef.current || !trapFocusMode) return;
 
 		const trapFocus = new TrapFocus();
 
@@ -223,7 +224,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 		});
 
 		return () => trapFocus.release();
-	}, [rendered]);
+	}, [rendered, trapFocusMode]);
 
 	/**
 	 * On-screen keyboard slides out when the overlay takes the focus from its field or when the field is blurred to open it,
@@ -231,12 +232,15 @@ const Overlay: React.FC<T.Props> = (props) => {
 	 * so the content positioned against the visible area doesn't move right after it's shown.
 	 * Runs after the focus is trapped and shows the overlay right away when the keyboard stays or isn't open.
 	 * Field outside of the overlay can keep the focus after it's trapped, when the overlay content mounts later
-	 * or the field is blurred after the overlay is opened, so the keyboard is still waited for in that case
+	 * or the field is blurred after the overlay is opened, so the keyboard is still waited for in that case.
+	 * Without the focus trap, the field outside of the overlay keeps the focus and its keyboard stays open
 	 */
 	React.useEffect(() => {
 		if (!rendered || !mounted) return;
-		return waitForVirtualKeyboardClose(reveal, { container: contentRef.current });
-	}, [rendered, mounted, reveal]);
+		return waitForVirtualKeyboardClose(reveal, {
+			container: trapFocusMode ? contentRef.current : undefined,
+		});
+	}, [rendered, mounted, reveal, trapFocusMode]);
 
 	/**
 	 * iOS Safari tints its toolbars with the color of the fixed elements attached to the screen edges,

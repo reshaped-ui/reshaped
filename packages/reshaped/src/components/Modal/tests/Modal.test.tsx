@@ -277,6 +277,48 @@ describe("Components/Modal", () => {
 		});
 	});
 
+	test("trapFocusMode false", async () => {
+		const handleClose = vi.fn();
+		const Component = () => {
+			const overlayToggle = useToggle();
+
+			return (
+				<>
+					<input aria-label="Page field" />
+					<Button onClick={() => overlayToggle.activate()}>Open overlay</Button>
+					<Modal
+						active={overlayToggle.active}
+						trapFocusMode={false}
+						ariaLabel="Actions"
+						onClose={(closeArgs) => {
+							overlayToggle.deactivate();
+							handleClose(closeArgs);
+						}}
+					>
+						<Button onClick={() => {}}>Action</Button>
+					</Modal>
+				</>
+			);
+		};
+		await render(<Component />);
+		const field = page.getByRole("textbox", { name: "Page field" });
+
+		(field.element() as HTMLElement).focus();
+		// Clicked programmatically, so the focus stays in the field the way a tap on iOS keeps it
+		(page.getByRole("button", { name: "Open overlay" }).element() as HTMLElement).click();
+
+		const dialog = page.getByRole("dialog", { name: "Actions" });
+		await expect.element(dialog).toBeVisible();
+		await expect.element(dialog).not.toHaveAttribute("aria-modal");
+		await expect.element(field).toHaveFocus();
+
+		await userEvent.keyboard("{Escape}");
+
+		await vi.waitFor(() => expect(handleClose).toHaveBeenCalledWith({ reason: "escape-key" }));
+		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(field).toHaveFocus();
+	});
+
 	test("className, attributes", async () => {
 		await render(
 			<Modal active className="test-classname" attributes={{ "data-testid": "test-id" }}>
