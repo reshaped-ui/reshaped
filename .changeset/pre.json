@@ -2,9 +2,9 @@
   "mode": "exit",
   "tag": "canary",
   "initialVersions": {
-    "reshaped": "4.4.0-canary.10",
-    "@reshaped/theming": "4.4.0-canary.10",
-    "@reshaped/utilities": "4.4.0-canary.10"
+    "reshaped": "4.4.0-canary.11",
+    "@reshaped/theming": "4.4.0-canary.11",
+    "@reshaped/utilities": "4.4.0-canary.11"
   },
   "changesets": [
     "agent-skills-package",
