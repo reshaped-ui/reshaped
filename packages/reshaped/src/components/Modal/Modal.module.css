@@ -405,7 +405,6 @@
 
 .frame--swipeable .scroller--y {
 	height: 200%;
-	overflow-y: auto;
 	scroll-snap-type: y mandatory;
 	overscroll-behavior: none contain;
 
@@ -426,7 +425,6 @@
 
 .frame--swipeable .scroller--x {
 	width: 200%;
-	overflow-x: auto;
 	scroll-snap-type: x mandatory;
 	overscroll-behavior: contain none;
 
@@ -458,7 +456,20 @@
 	scroll-snap-align: end;
 }
 
-/* Swipe gesture is disabled, the modal is still scrolled in and out programmatically */
+/**
+ * Swipe gesture is used only on touch devices, so mouse wheel and trackpad scrolling don't move the modal.
+ * Scroll container stays overflow hidden otherwise, the modal is still scrolled in and out programmatically
+ */
+@media (pointer: coarse) {
+	.frame--swipeable .scroller--y {
+		overflow-y: auto;
+	}
+
+	.frame--swipeable .scroller--x {
+		overflow-x: auto;
+	}
+}
+
 .frame--swipeable .scroller--locked {
 	overflow: hidden;
 }

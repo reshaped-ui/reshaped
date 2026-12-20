@@ -1,6 +1,7 @@
+/// <reference types="@vitest/browser-playwright" />
 import React from "react";
-import { describe, expect, test, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
 import { isVirtualKeyboardOnScreen } from "@reshaped/utilities/internal";
 
 import Button from "@/components/Button";
@@ -11,6 +12,17 @@ import { render } from "@/tests/render";
 import { getSheetOpenFraction } from "../useModalSheet";
 
 type SwipePosition = "bottom" | "start" | "end";
+
+/** Swipe gesture is used only on touch devices, touch emulation makes the primary pointer coarse */
+const emulateTouch = () => {
+	beforeEach(async () => {
+		await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+	});
+
+	afterEach(async () => {
+		await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
+	});
+};
 
 /** Scroll container moving the modal in and out of the screen */
 const getScroller = (el: Element) => el.closest<HTMLElement>("[data-rs-gesture-scroll]")!;
@@ -341,7 +353,20 @@ describe("Components/Modal", () => {
 		}
 	);
 
+	test("mouse wheel doesn't swipe the modal on devices without touch", async () => {
+		const handleClose = vi.fn();
+		const { el } = await openSwipeDemo({ onClose: handleClose });
+
+		await swipe(el, { by: 400 });
+		await waitForScrollEnd(getScroller(el));
+
+		expect(getOpenFraction(el)).toBe(1);
+		expect(handleClose).not.toHaveBeenCalled();
+	});
+
 	describe("swipe gesture", () => {
+		emulateTouch();
+
 		test("closes the modal swiped out of the screen", async () => {
 			const handleClose = vi.fn();
 			const { dialog } = await openSwipeDemo({ onClose: handleClose });
@@ -561,6 +586,8 @@ describe("Components/Modal", () => {
 		});
 	});
 	describe("stacking", () => {
+		emulateTouch();
+
 		test("swiping the nested modal closes only the nested modal", async () => {
 			const handleClose = vi.fn();
 			const handleNestedClose = vi.fn();

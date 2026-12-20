@@ -55,10 +55,7 @@ export type Props = {
 	transparentOverlay?: boolean;
 	/** Make the overlay blurred */
 	blurredOverlay?: boolean;
-	/**
-	 * Disable swiping the component out to close it, the gesture is not used for the "center" position.
-	 * Swiping works with touch, mouse wheel and trackpad scrolling
-	 */
+	/** Disable swipe gesture to close the component on touch devices, the gesture is not used for the "center" position */
 	disableSwipeGesture?: boolean;
 	/** Disable closing the component on outside click, it can still be closed with the Escape key */
 	disableCloseOnOutsideClick?: boolean;
