@@ -111,19 +111,32 @@ describe("keyboard/virtualKeyboard", () => {
 		expect(isVirtualKeyboardOnScreen()).toBe(false);
 	});
 
-	test("counts the bottom safe area covered by the keyboard once", async () => {
+	// Web apps added to the iOS Home Screen keep reporting the area while the keyboard covers it
+	test("includes the bottom safe area in the area covered by the keyboard", async () => {
 		await setSafeAreaBottom(34);
 		unsubscribe = subscribeVirtualKeyboard(() => {});
 
-		resize({ height: window.innerHeight - 334 });
-		expect(getVirtualKeyboard()).toEqual({ height: 300, top: window.innerHeight - 300 });
-
-		// Still 0 when the area is left out of the visual viewport with the keyboard closed
-		resize({ height: window.innerHeight - 34 });
 		expect(getVirtualKeyboard()).toEqual({ height: 0, top: window.innerHeight });
 
-		resize({ height: window.innerHeight });
-		expect(getVirtualKeyboard().height).toBe(0);
+		resize({ height: window.innerHeight - 396 });
+
+		expect(getVirtualKeyboard()).toEqual({ height: 396, top: window.innerHeight - 396 });
+	});
+
+	// iOS resizes the visual viewport before the viewport units, without an event once they match again
+	test("drops the area reported while the viewport is settling", async () => {
+		viewport.height = window.innerHeight - 62;
+		unsubscribe = subscribeVirtualKeyboard(() => {});
+		expect(getVirtualKeyboard().height).toBe(62);
+
+		viewport.height = window.innerHeight;
+		await vi.waitFor(() => expect(getVirtualKeyboard().height).toBe(0));
+
+		resize({ height: window.innerHeight - 62 });
+		expect(getVirtualKeyboard().height).toBe(62);
+
+		viewport.height = window.innerHeight;
+		await vi.waitFor(() => expect(getVirtualKeyboard().height).toBe(0));
 	});
 
 	describe("waitForVirtualKeyboardClose", () => {

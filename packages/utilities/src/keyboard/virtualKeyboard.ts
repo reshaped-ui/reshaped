@@ -32,8 +32,11 @@ const SLIDE_OUT_DURATION = 250;
 /** Height in px the layout loses to the keyboard at least, larger than what the browser toolbars take when they expand */
 const MIN_RESIZE_HEIGHT = 120;
 
-/** Dynamic and small viewport heights and the bottom safe area, measured with elements of these heights */
-const PROBE_HEIGHTS = ["100dvh", "100svh", "env(safe-area-inset-bottom, 0px)"];
+/** Time the viewport units take to follow the visual viewport, with a margin over the 50ms measured in iOS web apps */
+const SETTLE_TIMEOUT = 250;
+
+/** Dynamic and small viewport heights, measured with elements of these heights */
+const PROBE_HEIGHTS = ["100dvh", "100svh"];
 
 const listeners = new Set<Listener>();
 let state: VirtualKeyboard | undefined;
@@ -42,6 +45,7 @@ let slideOutStartedAt = -Infinity;
 /** Layout size before the keyboard was opened for the focused field */
 let restLayout: { width: number; height: number } | undefined;
 let open = false;
+let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
 const getClosedKeyboard = (): VirtualKeyboard => ({ height: 0, top: window.innerHeight });
 
@@ -58,7 +62,7 @@ export const isKeyboardField = (el: EventTarget | null | undefined): el is HTMLE
 /**
  * iOS, and Android by default, keep the layout as it is when the on-screen keyboard opens and only shrink the visual viewport,
  * so the keyboard covers the part of the dynamic viewport the visual viewport doesn't reach.
- * Viewport units and the safe area are measured with an element since there is no other way to resolve them
+ * Viewport units are measured with an element since there is no other way to resolve them
  */
 const measure = (): VirtualKeyboard => {
 	const viewport = window.visualViewport;
@@ -72,7 +76,7 @@ const measure = (): VirtualKeyboard => {
 		""
 	);
 	document.body.appendChild(probeEl);
-	const [dynamicHeight, smallHeight, safeAreaHeight] = Array.from(
+	const [dynamicHeight, smallHeight] = Array.from(
 		probeEl.children,
 		(el) => el.getBoundingClientRect().height
 	);
@@ -85,10 +89,7 @@ const measure = (): VirtualKeyboard => {
 	const visibleHeight = viewport.height * viewport.scale;
 
 	// Rounded down to keep the subpixel difference of a zoomed page from being treated as a keyboard
-	const coveredHeight = Math.floor(layoutHeight - visibleHeight);
-	// Keyboard covers the bottom safe area, while browsers that keep reporting the area
-	// leave it out of the visual viewport on top of the keyboard, so it's counted once
-	const height = Math.max(0, coveredHeight - safeAreaHeight);
+	const height = Math.max(0, Math.floor(layoutHeight - visibleHeight));
 
 	return { height, top: layoutHeight - height };
 };
@@ -129,6 +130,20 @@ const update = () => {
 	listeners.forEach((listener) => listener());
 };
 
+/**
+ * iOS can resize the visual viewport before the viewport units, for example when a web app is launched,
+ * and doesn't report when they catch up, so the difference would be kept as an open keyboard
+ */
+const updateOnceSettled = () => {
+	clearTimeout(settleTimer);
+	settleTimer = setTimeout(update, SETTLE_TIMEOUT);
+};
+
+const handleResize = () => {
+	update();
+	updateOnceSettled();
+};
+
 const handleFocusIn = (e: FocusEvent) => {
 	if (!isKeyboardField(e.target)) return;
 	// Focus has moved from another field, so its keyboard is still there
@@ -163,13 +178,15 @@ export const getSafeAreaVariables = (keyboardHeight: number) => ({
 
 export const subscribeVirtualKeyboard = (listener: Listener) => {
 	if (!listeners.size) {
-		window.visualViewport?.addEventListener("resize", update);
+		window.visualViewport?.addEventListener("resize", handleResize);
 		document.addEventListener("focusin", handleFocusIn, true);
 		document.addEventListener("focusout", handleFocusOut, true);
 		restLayout = isKeyboardField(document.activeElement) ? getLayoutSize() : undefined;
 		// Value kept from the last subscriber may be stale, so a change from it isn't treated as the keyboard closing
 		state = measure();
 		open = isKeyboardOpen();
+		// Viewport may have been resized right before subscribing
+		updateOnceSettled();
 	}
 
 	listeners.add(listener);
@@ -178,7 +195,8 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 		listeners.delete(listener);
 		if (listeners.size) return;
 
-		window.visualViewport?.removeEventListener("resize", update);
+		clearTimeout(settleTimer);
+		window.visualViewport?.removeEventListener("resize", handleResize);
 		document.removeEventListener("focusin", handleFocusIn, true);
 		document.removeEventListener("focusout", handleFocusOut, true);
 	};
