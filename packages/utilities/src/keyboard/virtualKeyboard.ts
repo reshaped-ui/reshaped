@@ -1,4 +1,5 @@
 import { isTextField } from "@/a11y";
+import { debugKeyboard } from "./debug";
 
 type Listener = () => void;
 
@@ -78,24 +79,57 @@ const measure = (): VirtualKeyboard => {
 	// leave it out of the visual viewport on top of the keyboard, so it's counted once
 	const height = Math.max(0, coveredHeight - safeAreaHeight);
 
+	// DEBUG
+	lastMeasure = {
+		dvh: dynamicHeight,
+		svh: smallHeight,
+		safeArea: safeAreaHeight,
+		clientHeight: document.documentElement.clientHeight,
+		layout: layoutHeight,
+		vvHeight: viewport.height,
+		vvScale: viewport.scale,
+		vvTop: viewport.offsetTop,
+		inner: window.innerHeight,
+		scrollY: window.scrollY,
+		height,
+	};
+
 	return { height, top: layoutHeight - height };
 };
 
+// DEBUG
+let lastMeasure: Record<string, unknown> = {};
+
 const update = () => {
 	const next = measure();
-	if (state && next.height === state.height && next.top === state.top) return;
+	const changed = !state || next.height !== state.height || next.top !== state.top;
+	debugKeyboard("kb:resize", { ...lastMeasure, prevHeight: state?.height, changed });
+	if (!changed) return;
 
 	if (state?.height && !next.height) {
 		const now = performance.now();
 		// Keyboard closed without a recent blur started sliding out when it was reported closed
 		slideOutStartedAt = now - blurredAt <= CLOSE_TIMEOUT ? blurredAt : now;
+		debugKeyboard("kb:reported-closed", {
+			sinceBlur: now - blurredAt,
+			slideOutFromBlur: slideOutStartedAt === blurredAt,
+			slideOutLeft: getSlideOutTimeout(),
+		});
+	} else if (!state?.height && next.height) {
+		debugKeyboard("kb:reported-open", { height: next.height });
 	}
 	state = next;
 	listeners.forEach((listener) => listener());
 };
 
 const handleFocusOut = (e: FocusEvent) => {
-	if (isKeyboardField(e.target)) blurredAt = performance.now();
+	const keyboardField = isKeyboardField(e.target);
+	if (keyboardField) blurredAt = performance.now();
+	debugKeyboard("kb:focusout", {
+		target: e.target as Element,
+		to: e.relatedTarget as Element | null,
+		keyboardField,
+	});
 };
 
 /**
@@ -124,6 +158,7 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 		document.addEventListener("focusout", handleFocusOut, true);
 		// Value kept from the last subscriber may be stale, so a change from it isn't treated as the keyboard closing
 		state = measure();
+		debugKeyboard("kb:first-subscriber", { ...lastMeasure });
 	}
 
 	listeners.add(listener);
@@ -154,21 +189,45 @@ export const isVirtualKeyboardOnScreen = () =>
  * Checked against a recent blur since iOS can keep reporting a covered area after the keyboard has closed
  */
 const getClosingTimeout = (args: { container?: Element | null; startedAt: number }) => {
+	const { timeout, reason } = getClosingState(args);
+	lastClosingReason = reason;
+	return timeout;
+};
+
+// DEBUG
+let lastClosingReason = "";
+
+const getClosingState = (args: {
+	container?: Element | null;
+	startedAt: number;
+}): { timeout: number; reason: string } => {
 	const { container, startedAt } = args;
 	const activeEl = document.activeElement;
 
 	if (isKeyboardField(activeEl)) {
-		if (!container || container.contains(activeEl) || !getVirtualKeyboard().height) return 0;
+		if (!container) return { timeout: 0, reason: "field-focused-no-container" };
+		if (container.contains(activeEl)) return { timeout: 0, reason: "field-inside-container" };
+		if (!getVirtualKeyboard().height) return { timeout: 0, reason: "field-outside-no-keyboard" };
 
 		// Field outside of the container is about to lose the focus to it, which closes the keyboard.
 		// The focus can move there later, for example once the container content has mounted,
 		// so the keyboard is only treated as staying open once the field has kept the focus for a while
-		return Math.max(0, startedAt + CLOSE_TIMEOUT - performance.now());
+		return {
+			timeout: Math.max(0, startedAt + CLOSE_TIMEOUT - performance.now()),
+			reason: "field-outside-waiting",
+		};
 	}
 
-	if (!getVirtualKeyboard().height) return getSlideOutTimeout();
+	if (!getVirtualKeyboard().height) {
+		const timeout = getSlideOutTimeout();
+		return { timeout, reason: timeout ? "reported-closed-sliding-out" : "no-keyboard" };
+	}
 
-	return Math.max(0, blurredAt + CLOSE_TIMEOUT - performance.now());
+	const timeout = Math.max(0, blurredAt + CLOSE_TIMEOUT - performance.now());
+	return {
+		timeout,
+		reason: timeout ? "keyboard-after-recent-blur" : "keyboard-without-recent-blur",
+	};
 };
 
 /**
@@ -184,24 +243,45 @@ export const waitForVirtualKeyboardClose = (
 ) => {
 	const timeoutArgs = { container: options?.container, startedAt: performance.now() };
 	const timeout = getClosingTimeout(timeoutArgs);
+	debugKeyboard("wait:start", {
+		timeout,
+		reason: lastClosingReason,
+		active: document.activeElement,
+		container: options?.container,
+		kb: getVirtualKeyboard().height,
+		sinceBlur: performance.now() - blurredAt,
+	});
 
 	if (!timeout) {
+		debugKeyboard("wait:done-now", { reason: lastClosingReason });
 		callback();
 		return () => {};
 	}
 
+	let done = false;
 	const cancel = () => {
+		if (!done) debugKeyboard("wait:cancel");
+		done = true;
 		clearTimeout(timer);
 		unsubscribe();
 		document.removeEventListener("focusin", handleChange, true);
 		document.removeEventListener("focusout", handleChange, true);
 	};
 	const finish = () => {
+		debugKeyboard("wait:done", { reason: lastClosingReason });
+		done = true;
 		cancel();
 		callback();
 	};
-	const handleChange = () => {
+	const handleChange = (e?: Event) => {
 		const nextTimeout = getClosingTimeout(timeoutArgs);
+		debugKeyboard("wait:change", {
+			event: e?.type ?? "keyboard",
+			timeout: nextTimeout,
+			reason: lastClosingReason,
+			active: document.activeElement,
+			kb: getVirtualKeyboard().height,
+		});
 		if (!nextTimeout) {
 			finish();
 			return;
@@ -209,10 +289,16 @@ export const waitForVirtualKeyboardClose = (
 
 		// Keyboard reported closed waits for the rest of its slide out from now on
 		clearTimeout(timer);
-		timer = setTimeout(finish, nextTimeout);
+		timer = setTimeout(() => {
+			debugKeyboard("wait:timer");
+			finish();
+		}, nextTimeout);
 	};
 
-	let timer = setTimeout(finish, timeout);
+	let timer = setTimeout(() => {
+		debugKeyboard("wait:timer");
+		finish();
+	}, timeout);
 	// Listener is only called on later changes, after it's assigned.
 	// Subscribed before the focus listeners, so the blur is stored before they read it
 	const unsubscribe = subscribeVirtualKeyboard(handleChange);

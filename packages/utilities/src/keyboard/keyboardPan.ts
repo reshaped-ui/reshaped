@@ -2,6 +2,7 @@ import { StyleCache } from "@/css";
 import { canScrollWithDrag, findClosestScrollableContainer } from "@/dom";
 import { isIOS } from "@/platform";
 import { getViewportScroller } from "@/scroll/lockSafari";
+import { debugKeyboard } from "./debug";
 import { getVirtualKeyboard, isKeyboardField, subscribeVirtualKeyboard } from "./virtualKeyboard";
 
 /** Time the page has to hold still before it's handed over, longer than the pan Safari animates with the keyboard */
@@ -96,6 +97,7 @@ export const handOverKeyboardPan = () => {
 
 	const resetSlack = () => {
 		if (!slack) return;
+		debugKeyboard("pan:reset-slack", { el: slack.el });
 		slack.el.style.paddingBottom = slack.paddingBottom;
 		slack = null;
 	};
@@ -108,6 +110,7 @@ export const handOverKeyboardPan = () => {
 		}
 
 		const padding = parseFloat(window.getComputedStyle(el).paddingBottom) || 0;
+		debugKeyboard("pan:add-slack", { el, value, padding });
 		el.style.paddingBottom = `${padding + Math.ceil(value)}px`;
 	};
 
@@ -129,12 +132,20 @@ export const handOverKeyboardPan = () => {
 
 		const scrollTop = container.scrollTop;
 		container.scrollTop = scrollTop + value;
+		debugKeyboard("pan:scroll-container", {
+			container,
+			value,
+			scrolled: container.scrollTop - scrollTop,
+		});
 
 		return container.scrollTop - scrollTop;
 	};
 
 	/** Instant behavior ignores the smooth scrolling that could be enabled for the page */
-	const scrollPage = (top: number) => window.scrollTo({ left: restX, top, behavior: "instant" });
+	const scrollPage = (top: number) => {
+		debugKeyboard("pan:scroll-page", { from: window.scrollY, to: top });
+		window.scrollTo({ left: restX, top, behavior: "instant" });
+	};
 
 	/**
 	 * Safari pans the page only for a focused field, and only the page the user can't scroll stays panned.
@@ -156,6 +167,7 @@ export const handOverKeyboardPan = () => {
 		const pan = window.scrollY - restY;
 		const field = document.activeElement as HTMLElement;
 		if (pan < 1) return;
+		debugKeyboard("pan:hand-over", { pan, field, keyboardTop: keyboard.top });
 
 		// Page goes back to where it rested first: positions are then measured against the visible area,
 		// whichever of the viewports the browser reports them against while the page is panned
@@ -231,6 +243,7 @@ export const handOverKeyboardPan = () => {
 		if (Math.hypot(touch.clientX - drag.x, touch.clientY - drag.y) > TAP_DISTANCE) return;
 
 		e.preventDefault();
+		debugKeyboard("pan:tap-focus", { field });
 		focusWithoutPan(field);
 		// Field that has refused the focus, or passed it on, isn't ours to handle
 		tapped = document.activeElement === field ? field : null;

@@ -8,3 +8,14 @@ export {
 	type VirtualKeyboard,
 	waitForVirtualKeyboardClose,
 } from "./virtualKeyboard";
+
+// DEBUG
+export {
+	clearKeyboardDebugLog,
+	debugKeyboard,
+	describeElement,
+	enableKeyboardDebug,
+	getKeyboardDebugLog,
+	isKeyboardDebugEnabled,
+	subscribeKeyboardDebugLog,
+} from "./debug";

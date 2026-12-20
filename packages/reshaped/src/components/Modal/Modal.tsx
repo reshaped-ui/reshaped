@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, useRef, type FC } from "react";
 import { classNames } from "@reshaped/utilities";
+import { debugKeyboard } from "@reshaped/utilities/internal";
 
 import Overlay, { type OverlayInstance } from "@/components/Overlay";
 import Text from "@/components/Text";
@@ -115,6 +116,17 @@ const Modal: FC<T.Props> = (props) => {
 		// Modals stacked behind this modal follow its swipe gesture
 		onDraggingChange: (dragging) => setModalStackDragging(id, dragging),
 	});
+
+	// DEBUG
+	useEffect(() => {
+		debugKeyboard(`modal${id}:active`, {
+			active,
+			position: clientPosition,
+			sheet,
+			nested: stack.nested,
+			stacked: stack.stacked,
+		});
+	}, [id, active, clientPosition, sheet, stack.nested, stack.stacked]);
 
 	const value = useMemo(
 		() => ({

@@ -3,6 +3,7 @@
 import React from "react";
 import { TrapFocus, classNames } from "@reshaped/utilities";
 import {
+	debugKeyboard,
 	type FocusableElement,
 	getSafeAreaVariables,
 	getVirtualKeyboard,
@@ -63,6 +64,9 @@ const Overlay: React.FC<T.Props> = (props) => {
 		getKeyboardHeight,
 		getServerKeyboardHeight
 	);
+
+	// DEBUG
+	const debugId = React.useId();
 
 	// Store overflow value in case we override it when rendering inside containerRef
 	const originalOverflowRef = React.useRef<string | null>(null);
@@ -195,21 +199,35 @@ const Overlay: React.FC<T.Props> = (props) => {
 		setOffset([containerEl.scrollLeft, containerEl.scrollTop]);
 	}, [rendered, mounted, containerRef]);
 
-	const reveal = React.useCallback(() => {
-		// Resolving the layout applies the hidden styles of the rendered overlay,
-		// so its transition starts in the same frame instead of waiting for the next ones
-		rootRef.current?.getBoundingClientRect();
-		show();
-	}, [show]);
+	const reveal = React.useCallback(
+		(source = "unknown") => {
+			debugKeyboard(`overlay${debugId}:reveal`, {
+				source,
+				kb: getVirtualKeyboard().height,
+				onScreen: isVirtualKeyboardOnScreen(),
+				active: document.activeElement,
+			});
+			// Resolving the layout applies the hidden styles of the rendered overlay,
+			// so its transition starts in the same frame instead of waiting for the next ones
+			rootRef.current?.getBoundingClientRect();
+			show();
+		},
+		[show, debugId]
+	);
 
 	// Show overlay after it was rendered
 	useIsomorphicLayoutEffect(() => {
 		if (!rendered || !mounted) return;
 		if (!transparent) lockScroll();
 
+		debugKeyboard(`overlay${debugId}:layout`, {
+			kb: getVirtualKeyboard().height,
+			onScreen: isVirtualKeyboardOnScreen(),
+			active: document.activeElement,
+		});
 		// Overlay opened over the on-screen keyboard is shown once its focus is trapped, see below
-		if (!isVirtualKeyboardOnScreen()) reveal();
-	}, [rendered, mounted, reveal, lockScroll, transparent]);
+		if (!isVirtualKeyboardOnScreen()) reveal("layout-effect");
+	}, [rendered, mounted, reveal, lockScroll, transparent, debugId]);
 
 	React.useEffect(() => {
 		if (!rendered || !contentRef.current) return;
@@ -221,9 +239,13 @@ const Overlay: React.FC<T.Props> = (props) => {
 				| FocusableElement
 				| undefined,
 		});
+		debugKeyboard(`overlay${debugId}:trapped`, {
+			trapped: trapFocus.trapped,
+			active: document.activeElement,
+		});
 
 		return () => trapFocus.release();
-	}, [rendered]);
+	}, [rendered, debugId]);
 
 	/**
 	 * On-screen keyboard slides out when the overlay takes the focus from its field or when the field is blurred to open it,
@@ -235,8 +257,22 @@ const Overlay: React.FC<T.Props> = (props) => {
 	 */
 	React.useEffect(() => {
 		if (!rendered || !mounted) return;
-		return waitForVirtualKeyboardClose(reveal, { container: contentRef.current });
+		return waitForVirtualKeyboardClose(() => reveal("wait-for-keyboard"), {
+			container: contentRef.current,
+		});
 	}, [rendered, mounted, reveal]);
+
+	// DEBUG
+	React.useEffect(() => {
+		if (!rendered) return;
+		debugKeyboard(`overlay${debugId}:visible`, { visible });
+	}, [visible, rendered, debugId]);
+
+	// DEBUG
+	React.useEffect(() => {
+		if (!rendered) return;
+		debugKeyboard(`overlay${debugId}:keyboard-height`, { height: keyboardHeight });
+	}, [keyboardHeight, rendered, debugId]);
 
 	/**
 	 * iOS Safari tints its toolbars with the color of the fixed elements attached to the screen edges,

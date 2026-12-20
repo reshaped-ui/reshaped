@@ -11,6 +11,8 @@ import { SingletonHotkeysProvider } from "@/hooks/_internal/useSingletonHotkeys"
 import { SingletonKeyboardModeProvider } from "@/hooks/_internal/useSingletonKeyboardMode";
 import { SingletonRTLProvider } from "@/hooks/_internal/useSingletonRTL";
 import { SingletonViewportProvider } from "@/hooks/_internal/useSingletonViewport";
+// DEBUG
+import KeyboardDebug from "./KeyboardDebug";
 import type * as T from "./Reshaped.types";
 import "./Reshaped.css";
 import s from "./Reshaped.module.css";
@@ -55,6 +57,8 @@ const Reshaped: React.FC<T.Props> = (props) => {
 						>
 							<SingletonViewportProvider defaultViewport={defaultViewport}>
 								<ToastProvider>{props.children}</ToastProvider>
+								{/* DEBUG */}
+								<KeyboardDebug />
 							</SingletonViewportProvider>
 						</PrivateTheme>
 					</GlobalColorMode>

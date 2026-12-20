@@ -32,4 +32,12 @@ export {
 	subscribeVirtualKeyboard,
 	type VirtualKeyboard,
 	waitForVirtualKeyboardClose,
+	// DEBUG
+	clearKeyboardDebugLog,
+	debugKeyboard,
+	describeElement,
+	enableKeyboardDebug,
+	getKeyboardDebugLog,
+	isKeyboardDebugEnabled,
+	subscribeKeyboardDebugLog,
 } from "./keyboard";
