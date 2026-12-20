@@ -1,5 +1,13 @@
 # @reshaped/utilities
 
+## 4.4.0-canary.12
+
+### Patch Changes
+
+- [#757](https://github.com/reshaped-ui/reshaped/pull/757) [`b218c5b`](https://github.com/reshaped-ui/reshaped/commit/b218c5b17105305f2fce8505dc8517611e86b53a) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Overlay`, `Modal` and other overlay-based components wait for the closing on-screen keyboard on pages using `interactive-widget=resizes-content`, supported by Safari since iOS 27.3. The browser resizes the page to fit above the keyboard there, so no keyboard was detected and the overlay opened right away, then moved once the page got its height back. Overlays also wait for the keyboard longer, since Safari can report it closed later than 500ms after the field is blurred
+
+- [#758](https://github.com/reshaped-ui/reshaped/pull/758) [`5635e01`](https://github.com/reshaped-ui/reshaped/commit/5635e01c8a9a4311dd325f837110284185a6643a) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Focused inputs in modals and other locked scroll areas are scrolled into view on iOS when the page is resized by the on-screen keyboard with `interactive-widget=resizes-content`
+
 ## 4.4.0-canary.11
 
 ### Patch Changes
