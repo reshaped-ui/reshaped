@@ -498,6 +498,17 @@ describe("Components/Modal", () => {
 			expect(getDragOffset(el)).toBe(60);
 		});
 
+		// iOS Safari drops the swipe when the shadow of the scrolled modal changes under the finger
+		test("keeps the modal shadow when the swipe starts", async () => {
+			const { el, from } = await openSwipeDemo({ onClose: vi.fn() });
+			const { boxShadow } = window.getComputedStyle(el);
+
+			await swipe(el, { from, by: { y: -30 }, release: "touchmove" });
+
+			expect(getDragOffset(el)).toBeLessThan(0);
+			expect(window.getComputedStyle(el).boxShadow).toBe(boxShadow);
+		});
+
 		test("disableSwipeGesture", async () => {
 			const { el, from } = await openSwipeDemo({ onClose: vi.fn(), disableSwipeGesture: true });
 

@@ -290,9 +290,6 @@ const useModalDrag = (args: {
 		const seed = renderedOffset < 0 ? undampOvershoot(renderedOffset) : renderedOffset;
 		const origin = axis === "y" ? touch.clientY : touch.clientX;
 
-		// Background of the bottom modal is extended below it while it's dragged past its open position
-		if (axis === "y") rootEl?.style.setProperty("--rs-modal-height", `${rootEl.offsetHeight}px`);
-
 		// The previous gesture can be left unresolved, e.g. when the modal stays open after a drag close
 		stateRef.current = {
 			...getInitialState(),

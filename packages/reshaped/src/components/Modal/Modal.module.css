@@ -9,13 +9,6 @@
 	inherits: false;
 }
 
-/* Height of the bottom modal, set when it's dragged and used for extending its background below it */
-@property --rs-modal-height {
-	syntax: "<length>";
-	initial-value: 0;
-	inherits: false;
-}
-
 .root {
 	--rs-modal-container-width: 100vw;
 	--rs-modal-container-height: 100vh;
@@ -131,12 +124,12 @@
 
 		/**
 		 * Modal dragged past its open position moves away from the screen edge,
-		 * so its background is extended below it with a shadow of its own height.
-		 * Extension overlaps the modal to cover its rounded corners and is painted above its regular shadow
+		 * so its background is extended below it with a shadow painted above its regular shadow.
+		 * Drag is damped with a square root, so 40px cover it on any screen.
+		 * Shadow stays the same during the gesture, iOS Safari drops the swipe when it changes under the finger
 		 */
 		box-shadow:
-			0 max(0px, var(--rs-modal-height) - var(--rs-radius-large)) 0 0
-				var(--rs-color-background-elevation-overlay),
+			0 40px 0 0 var(--rs-color-background-elevation-overlay),
 			var(--rs-shadow-overlay);
 		width: 100%;
 		height: var(--rs-modal-size);
