@@ -317,7 +317,11 @@ describe("Utility components/Overlay", () => {
 			viewport.dispatchEvent(new Event("resize"));
 		};
 
-		const Component = (props: { children: React.ReactNode; mountOnOpen?: boolean }) => {
+		const Component = (props: {
+			children: React.ReactNode;
+			mountOnOpen?: boolean;
+			trapFocusMode?: false;
+		}) => {
 			const overlayToggle = useToggle();
 
 			return (
@@ -325,7 +329,7 @@ describe("Utility components/Overlay", () => {
 					<input aria-label="Page field" />
 					<Button onClick={() => overlayToggle.activate()}>Open overlay</Button>
 					{(!props.mountOnOpen || overlayToggle.active) && (
-						<Overlay active={overlayToggle.active}>
+						<Overlay active={overlayToggle.active} trapFocusMode={props.trapFocusMode}>
 							{(args) => (
 								<>
 									{args.active ? "Opened" : "Closed"}
@@ -459,6 +463,40 @@ describe("Utility components/Overlay", () => {
 
 			await new Promise(requestAnimationFrame);
 			await expect.element(page.getByText("Closed")).toBeInTheDocument();
+
+			await expect.element(page.getByText("Opened")).toBeInTheDocument();
+		});
+
+		test("trapFocusMode false opens over the keyboard of the field keeping the focus", async () => {
+			await render(
+				<Component trapFocusMode={false}>
+					<Button onClick={() => {}}>Action</Button>
+				</Component>
+			);
+
+			openOverKeyboard();
+
+			await expect.element(page.getByText("Opened")).toBeInTheDocument();
+			await expect.element(page.getByRole("textbox", { name: "Page field" })).toHaveFocus();
+		});
+
+		test("trapFocusMode false waits for the keyboard of the field blurred to open it", async () => {
+			await render(
+				<Component trapFocusMode={false}>
+					<Button onClick={() => {}}>Action</Button>
+				</Component>
+			);
+
+			const field = page.getByRole("textbox", { name: "Page field" }).element() as HTMLElement;
+			field.focus();
+			resize(window.innerHeight - 300);
+			field.blur();
+			(page.getByRole("button", { name: "Open overlay" }).element() as HTMLElement).click();
+
+			await new Promise(requestAnimationFrame);
+			await expect.element(page.getByText("Closed")).toBeInTheDocument();
+
+			resize(window.innerHeight);
 
 			await expect.element(page.getByText("Opened")).toBeInTheDocument();
 		});

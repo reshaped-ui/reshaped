@@ -75,6 +75,7 @@ const Modal: FC<T.Props> = (props) => {
 		autoFocus = true,
 		disableSwipeGesture,
 		disableCloseOnOutsideClick,
+		trapFocusMode,
 		containerRef,
 		contained,
 		overlayClassName,
@@ -134,6 +135,7 @@ const Modal: FC<T.Props> = (props) => {
 			onAfterClose={onAfterClose}
 			onAfterOpen={onAfterOpen}
 			disableCloseOnClick={disableCloseOnOutsideClick}
+			trapFocusMode={trapFocusMode}
 			active={active}
 			transparent={transparentOverlay}
 			blurred={blurred}
@@ -189,7 +191,8 @@ const Modal: FC<T.Props> = (props) => {
 							aria-describedby={subtitleMounted ? `${id}-subtitle` : undefined}
 							aria-label={ariaLabel || attributes?.["aria-label"]}
 							className={rootClassNames}
-							aria-modal="true"
+							// Page behind the modal stays reachable when the focus isn't trapped
+							aria-modal={trapFocusMode === false ? undefined : "true"}
 							// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
 							role="dialog"
 							tabIndex={!autoFocus ? -1 : undefined}

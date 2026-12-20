@@ -1,5 +1,6 @@
 import type React from "react";
 import type { ClassName } from "@reshaped/utilities";
+import type { TrapMode } from "@reshaped/utilities/internal";
 
 import type { Attributes } from "@/types/global";
 
@@ -35,6 +36,11 @@ export type Props = {
 	onAfterOpen?: () => void;
 	/** Disable closing the component on outside click, it can still be closed with the Escape key */
 	disableCloseOnClick?: boolean;
+	/** Keyboard navigation mode of the content, "dialog" moves the focus inside the content and traps the Tab navigation there.
+	 * Pass false to leave the focus where it was, for example to keep a field outside of the component focused with its on-screen keyboard open
+	 * @default "dialog"
+	 */
+	trapFocusMode?: Extract<TrapMode, "dialog"> | false;
 	/** Element to render the component in using a portal, instead of document.body.
 	 * The component covers this element instead of the viewport and locks its scrolling instead of the page scrolling
 	 */
