@@ -6,10 +6,24 @@
 	--rs-toast-lift: -1;
 	--rs-toast-collapsed-count: max(0, min(var(--rs-toast-count) - 1, 2));
 
+	/* Edge offset is added to the safe areas, so toasts keep the same gap to the on-screen keyboard and the screen edges */
+	--rs-toast-inset-top: calc(var(--rs-toast-edge-offset) + env(safe-area-inset-top, 0px));
+
+	/* Covers the on-screen keyboard while it's open, set in ToastRegion.tsx */
+	--rs-toast-inset-bottom: calc(
+		var(--rs-toast-edge-offset) + var(--rs-safe-area-bottom, env(safe-area-inset-bottom, 0px))
+	);
+	--rs-toast-inset-left: calc(var(--rs-toast-edge-offset) + env(safe-area-inset-left, 0px));
+	--rs-toast-inset-right: calc(var(--rs-toast-edge-offset) + env(safe-area-inset-right, 0px));
+
 	position: fixed;
-	inset-inline: var(--rs-toast-edge-offset);
-	bottom: var(--rs-toast-edge-offset);
-	max-width: calc(100% - var(--rs-toast-edge-offset) * 2);
+	right: var(--rs-toast-inset-right);
+	bottom: var(--rs-toast-inset-bottom);
+	left: var(--rs-toast-inset-left);
+	max-width: calc(100% - var(--rs-toast-inset-left) - var(--rs-toast-inset-right));
+
+	/* Shown toasts follow the on-screen keyboard when it opens or closes */
+	transition: bottom var(--rs-duration-slow) var(--rs-easing-standard);
 
 	/* Region and toasts are aligned with auto margins, since both have an explicit width */
 	margin-inline: var(--rs-toast-margin);
@@ -32,14 +46,20 @@
 		);
 	}
 
+	/* Safe areas only apply to the viewport edges */
 	&--nested {
+		--rs-toast-inset-top: var(--rs-toast-edge-offset);
+		--rs-toast-inset-bottom: var(--rs-toast-edge-offset);
+		--rs-toast-inset-left: var(--rs-toast-edge-offset);
+		--rs-toast-inset-right: var(--rs-toast-edge-offset);
+
 		position: absolute;
 	}
 
 	&--top {
 		--rs-toast-lift: 1;
 
-		top: var(--rs-toast-edge-offset);
+		top: var(--rs-toast-inset-top);
 		bottom: auto;
 	}
 

@@ -2,8 +2,9 @@
 
 import React from "react";
 import { classNames } from "@reshaped/utilities";
-import { focusableSelector } from "@reshaped/utilities/internal";
+import { focusableSelector, getSafeAreaVariables } from "@reshaped/utilities/internal";
 
+import useVirtualKeyboard from "@/hooks/useVirtualKeyboard";
 import { resolveWidth } from "./Toast.constants";
 import ToastContext from "./Toast.context";
 import * as T from "./Toast.types";
@@ -13,6 +14,7 @@ import s from "./Toast.module.css";
 const ToastRegion: React.FC<T.RegionProps> = (props) => {
 	const { position, nested } = props;
 	const { queues } = React.useContext(ToastContext);
+	const { height: keyboardHeight } = useVirtualKeyboard();
 	const [inspecting, setInspecting] = React.useState(false);
 	const [heights, setHeights] = React.useState<Record<string, number>>({});
 	const ignoreHoverRef = React.useRef(false);
@@ -114,6 +116,8 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 			ref={rootRef}
 			style={
 				{
+					// Nested regions are positioned against their container instead of the viewport
+					...(nested ? undefined : getSafeAreaVariables(keyboardHeight)),
 					"--rs-toast-front-height": `${frontHeight}px`,
 					"--rs-toast-stack-height": `${stackHeight}px`,
 					"--rs-toast-front-width": frontWidth,

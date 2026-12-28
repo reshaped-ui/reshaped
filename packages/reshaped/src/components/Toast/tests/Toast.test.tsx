@@ -132,4 +132,57 @@ describe("Components/Toast", () => {
 		await userEvent.click(page.getByRole("button", { name: "Hide global toast" }));
 		await expect.element(globalToast).not.toBeInTheDocument();
 	});
+
+	test("stays above the on-screen keyboard", async () => {
+		const Trigger = ({ name }: { name: string }) => {
+			const toast = useToast();
+
+			return (
+				<Button onClick={() => toast.show({ text: `${name} content`, timeout: 0 })}>{name}</Button>
+			);
+		};
+		const Component = () => {
+			const ref = React.useRef<HTMLDivElement>(null);
+
+			return (
+				<>
+					<Trigger name="Global" />
+					<ToastProvider containerRef={ref}>
+						<Trigger name="Contained" />
+						<View attributes={{ ref }} position="relative" width="100%" height="200px" />
+					</ToastProvider>
+				</>
+			);
+		};
+		await render(<Component />);
+		const viewport = window.visualViewport!;
+		const keyboardTop = window.innerHeight - 300;
+		const getBottom = (text: string) =>
+			page.getByRole("region").filter({ hasText: text }).element().getBoundingClientRect().bottom;
+
+		await userEvent.click(page.getByRole("button", { name: "Global" }));
+		await userEvent.click(page.getByRole("button", { name: "Contained" }));
+		await expect.element(page.getByText("Global content")).toBeVisible();
+		await expect.element(page.getByText("Contained content")).toBeVisible();
+
+		const globalBottom = getBottom("Global content");
+		const containedBottom = getBottom("Contained content");
+		const edgeOffset = window.innerHeight - globalBottom;
+
+		try {
+			// On-screen keyboard shrinks the visual viewport without changing the layout
+			Object.defineProperty(viewport, "height", { configurable: true, value: keyboardTop });
+			viewport.dispatchEvent(new Event("resize"));
+
+			await expect.poll(() => getBottom("Global content")).toBe(keyboardTop - edgeOffset);
+			// Container is not attached to the viewport edges, so its toasts don't move
+			expect(getBottom("Contained content")).toBe(containedBottom);
+		} finally {
+			// @ts-expect-error Removes the stubbed value from the viewport itself
+			delete viewport.height;
+			viewport.dispatchEvent(new Event("resize"));
+		}
+
+		await expect.poll(() => getBottom("Global content")).toBe(globalBottom);
+	});
 });
