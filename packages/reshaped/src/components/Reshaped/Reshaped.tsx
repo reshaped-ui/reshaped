@@ -11,6 +11,7 @@ import { SingletonHotkeysProvider } from "@/hooks/_internal/useSingletonHotkeys"
 import { SingletonKeyboardModeProvider } from "@/hooks/_internal/useSingletonKeyboardMode";
 import { SingletonRTLProvider } from "@/hooks/_internal/useSingletonRTL";
 import { SingletonViewportProvider } from "@/hooks/_internal/useSingletonViewport";
+import { trackTouch } from "@/utilities/touch";
 import type * as T from "./Reshaped.types";
 import "./Reshaped.css";
 import s from "./Reshaped.module.css";
@@ -36,6 +37,8 @@ const Reshaped: React.FC<T.Props> = (props) => {
 	// Keyboard is tracked before any overlay is opened, so an overlay opened after a field was blurred
 	// waits for the keyboard that started sliding out or was already reported closed
 	React.useEffect(() => subscribeVirtualKeyboard(() => {}), []);
+	// Touches are tracked before any tooltip is mounted, since its trigger can be rendered as a result of a touch
+	React.useEffect(() => trackTouch(), []);
 
 	return (
 		<SingletonRTLProvider defaultRTL={defaultRTL}>

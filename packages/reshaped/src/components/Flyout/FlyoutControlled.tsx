@@ -16,6 +16,7 @@ import useIsDismissible from "@/hooks/useIsDismissible";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useOnClickOutside from "@/hooks/useOnClickOutside";
 import { checkTransitions } from "@/utilities/animation";
+import { checkRecentTouch } from "@/utilities/touch";
 import * as timeouts from "./Flyout.constants";
 import {
 	Provider,
@@ -109,8 +110,6 @@ const FlyoutControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 	// Touch devices trigger onMouseEnter but we don't need to apply regular hover timeouts
 	// So we're saving a flag on touch start and then change the mouse enter behavior
 	const hoverTriggeredWithTouchEventRef = React.useRef(false);
-	// Mouse enter emulated after a touch should be ignored when touch interactions are disabled
-	const ignoreTouchMouseEnterRef = React.useRef(false);
 	// Other triggers got pointer-events disabled by this flyout and still have to be restored
 	const triggersDisabledRef = React.useRef(false);
 	// Interaction started inside the content React tree, including nested flyouts portaled outside of the content element
@@ -239,13 +238,7 @@ const FlyoutControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 	}, [handleOpen, triggerType]);
 
 	const handleTouchStart = React.useCallback(() => {
-		if (triggerType !== "hover") return;
-
-		if (disableTouchTrigger) {
-			ignoreTouchMouseEnterRef.current = true;
-			return;
-		}
-
+		if (triggerType !== "hover" || disableTouchTrigger) return;
 		hoverTriggeredWithTouchEventRef.current = true;
 	}, [triggerType, disableTouchTrigger]);
 
@@ -269,10 +262,9 @@ const FlyoutControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 
 	const handleTriggerMouseEnter = React.useCallback(
 		(e: React.MouseEvent) => {
-			if (ignoreTouchMouseEnterRef.current) {
-				ignoreTouchMouseEnterRef.current = false;
-				return;
-			}
+			// Emulated mouse enter can come from a touch outside of the trigger, for example when the trigger
+			// appears under the finger, and React can call the handler more than once for the same touch
+			if (disableTouchTrigger && checkRecentTouch()) return;
 
 			if (e.currentTarget === triggerElRef.current) {
 				safeAreaRef.current?.cleanup();
@@ -280,7 +272,7 @@ const FlyoutControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 
 			handleContentMouseEnter();
 		},
-		[triggerElRef, handleContentMouseEnter]
+		[triggerElRef, handleContentMouseEnter, disableTouchTrigger]
 	);
 
 	const handleMouseLeave = React.useCallback(

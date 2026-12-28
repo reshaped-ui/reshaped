@@ -1,7 +1,9 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import Portal from "@/components/_private/Portal";
 import Button from "@/components/Button";
+import * as timeouts from "@/components/Flyout/Flyout.constants";
 import Tooltip from "@/components/Tooltip";
 import View from "@/components/View";
 import { render } from "@/tests/render";
@@ -19,7 +21,30 @@ const moveMouseAway = () => {
 	);
 };
 
+/**
+ * There is no state to wait for when the hover is ignored, so waiting until its open timer would have fired
+ */
+const waitForHoverTimeout = () =>
+	new Promise((resolve) => setTimeout(resolve, timeouts.mouseEnter + 100));
+
+const touch = (el: Element) => {
+	el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, composed: true }));
+	el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, composed: true }));
+};
+
 describe("Components/Tooltip", () => {
+	beforeEach(async () => {
+		// Browser hovers elements rendered under the pointer, so it can't stay where the previous test left it
+		await userEvent.hover(document.body, {
+			position: { x: window.innerWidth - 10, y: window.innerHeight - 10 },
+			force: true,
+		});
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
 	test("uncontrolled", async () => {
 		const handleOpen = vi.fn();
 		const handleClose = vi.fn();
@@ -81,5 +106,78 @@ describe("Components/Tooltip", () => {
 		await userEvent.unhover(trigger);
 
 		await vi.waitFor(() => expect(handleClose).toHaveBeenCalledTimes(1), { timeout: 500 });
+	});
+
+	test("touch on the trigger", async () => {
+		const handleOpen = vi.fn();
+		await render(
+			<>
+				{/* React calls onMouseEnter twice for a pointer coming from the body once something is portaled there */}
+				<Portal>Portal</Portal>
+				<Tooltip text="Content" onOpen={handleOpen}>
+					{(attributes) => <Button attributes={attributes}>Trigger</Button>}
+				</Tooltip>
+			</>
+		);
+		const trigger = page.getByRole("button", { name: "Trigger" });
+
+		touch(trigger.element());
+		await userEvent.hover(trigger);
+		await waitForHoverTimeout();
+
+		expect(handleOpen).not.toHaveBeenCalled();
+	});
+
+	test("touch outside of the trigger", async () => {
+		const handleOpen = vi.fn();
+		await render(
+			<>
+				<div data-testid="outside" onTouchStart={(e) => e.stopPropagation()}>
+					Outside
+				</div>
+				<Tooltip text="Content" onOpen={handleOpen}>
+					{(attributes) => <Button attributes={attributes}>Trigger</Button>}
+				</Tooltip>
+			</>
+		);
+
+		touch(page.getByTestId("outside").element());
+		await userEvent.hover(page.getByRole("button", { name: "Trigger" }));
+		await waitForHoverTimeout();
+
+		expect(handleOpen).not.toHaveBeenCalled();
+	});
+
+	test("touch before the tooltip is mounted", async () => {
+		const handleOpen = vi.fn();
+		const { rerender } = await render(<div data-testid="outside">Outside</div>);
+
+		touch(page.getByTestId("outside").element());
+		await rerender(
+			<Tooltip text="Content" onOpen={handleOpen}>
+				{(attributes) => <Button attributes={attributes}>Trigger</Button>}
+			</Tooltip>
+		);
+		await userEvent.hover(page.getByRole("button", { name: "Trigger" }));
+		await waitForHoverTimeout();
+
+		expect(handleOpen).not.toHaveBeenCalled();
+	});
+
+	test("mouse hover some time after a touch", async () => {
+		await render(
+			<Tooltip text="Content">
+				{(attributes) => <Button attributes={attributes}>Trigger</Button>}
+			</Tooltip>
+		);
+		const trigger = page.getByRole("button", { name: "Trigger" });
+
+		touch(trigger.element());
+
+		const now = Date.now;
+		vi.spyOn(Date, "now").mockImplementation(() => now() + 2000);
+		await userEvent.hover(trigger);
+
+		await expect.element(page.getByText("Content")).toBeInTheDocument();
 	});
 });
