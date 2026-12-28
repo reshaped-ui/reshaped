@@ -153,9 +153,7 @@ const CalendarControlled: React.FC<T.ControlledProps & T.BaseProps> = (props) =>
 					const hideNext =
 						bounds.isLastMonth ||
 						(selectionMode === "date" && monthsToRender > 0 && index < monthsToRender - 1);
-					const currentMonthDate = new Date(monthDate);
-
-					currentMonthDate.setMonth(currentMonthDate.getMonth() + index);
+					const currentMonthDate = setMonthTo(monthDate, monthDate.getMonth() + index);
 
 					return (
 						<View.Item grow key={index}>
@@ -189,8 +187,7 @@ const CalendarControlled: React.FC<T.ControlledProps & T.BaseProps> = (props) =>
 			>
 				{selectionMode === "date" &&
 					Array.from({ length: monthsToRender }).map((_, index) => {
-						const currentMonthDate = new Date(monthDate);
-						currentMonthDate.setMonth(currentMonthDate.getMonth() + index);
+						const currentMonthDate = setMonthTo(monthDate, monthDate.getMonth() + index);
 
 						return (
 							<View.Item grow key={index}>

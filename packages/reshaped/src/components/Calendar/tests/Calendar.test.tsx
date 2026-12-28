@@ -81,6 +81,16 @@ describe("Components/Calendar", () => {
 		expect(handleMonthChange).toHaveBeenLastCalledWith({ date: new Date(2020, 3) });
 	});
 
+	test("monthsToRender, last day of the month", async () => {
+		// February has no 31st, so it should follow January instead of being skipped
+		await render(<Calendar defaultMonth={new Date(2026, 0, 31)} monthsToRender={2} />);
+		const titles = page.getByRole("button", { name: "Select a month" });
+
+		await expect.element(titles.nth(0)).toHaveAccessibleName("January 2026 Select a month");
+		await expect.element(titles.nth(1)).toHaveAccessibleName("February 2026 Select a month");
+		expect(page.getByRole("grid").nth(1).getByRole("gridcell").all()).toHaveLength(28);
+	});
+
 	test("defaultValue", async () => {
 		const handleChange = vi.fn();
 		await render(
