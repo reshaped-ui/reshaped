@@ -2,7 +2,3 @@
 	color: var(--rs-color-foreground-neutral);
 	display: contents;
 }
-
-.--hidden {
-	display: none;
-}

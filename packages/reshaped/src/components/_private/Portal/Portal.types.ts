@@ -6,8 +6,6 @@ export type Props = {
 	children?: React.ReactNode;
 	targetRef?: React.RefObject<HTMLElement | ShadowRoot | null>;
 	colorMode?: ThemeProps["colorMode"];
-	/** Keep the children in the dom but hide them from the page */
-	hidden?: boolean;
 };
 
 export type ScopeProps<T extends HTMLElement> = {

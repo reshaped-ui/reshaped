@@ -40,8 +40,6 @@ export type Props = {
 export type PrivateProps = Props & {
 	scoped?: boolean;
 	scopeRef?: React.RefObject<HTMLDivElement | null>;
-	/** Keep the children in the dom but remove them from the layout, tab order and accessibility tree */
-	hidden?: boolean;
 };
 
 export type GlobalColorModeProps = {

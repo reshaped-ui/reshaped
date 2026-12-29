@@ -160,4 +160,48 @@ describe("a11y/TrapScreenReader", () => {
 		// Should not throw error when encountering text nodes
 		expect(() => trap.trap()).not.toThrow();
 	});
+
+	test("displays the target hidden by another trap", () => {
+		container.innerHTML = `
+			<div id="first">First</div>
+			<div id="parent">
+				<div id="second">Second</div>
+			</div>
+		`;
+
+		const first = container.querySelector("#first") as HTMLElement;
+		const parent = container.querySelector("#parent") as HTMLElement;
+		const second = container.querySelector("#second") as HTMLElement;
+
+		const firstTrap = new TrapScreenReader(first);
+		const secondTrap = new TrapScreenReader(second);
+
+		firstTrap.trap();
+		expect(parent.getAttribute("aria-hidden")).toBe("true");
+
+		secondTrap.trap();
+		expect(parent.hasAttribute("aria-hidden")).toBe(false);
+		expect(first.getAttribute("aria-hidden")).toBe("true");
+
+		secondTrap.release();
+		firstTrap.release();
+		expect(first.hasAttribute("aria-hidden")).toBe(false);
+		expect(parent.hasAttribute("aria-hidden")).toBe(false);
+	});
+
+	test("keeps aria-hidden set by the page on the target parent", () => {
+		container.innerHTML = `
+			<div id="parent" aria-hidden="true">
+				<div id="target">Target</div>
+			</div>
+		`;
+
+		const parent = container.querySelector("#parent") as HTMLElement;
+		const trap = new TrapScreenReader(container.querySelector("#target") as HTMLElement);
+
+		trap.trap();
+		expect(parent.getAttribute("aria-hidden")).toBe("true");
+		trap.release();
+		expect(parent.getAttribute("aria-hidden")).toBe("true");
+	});
 });

@@ -86,8 +86,12 @@ const Overlay: React.FC<T.Props> = (props) => {
 	const isDismissible = useIsDismissible({ active, contentRef });
 	const shouldBeContained = containerRef && contained !== false;
 
+	// Closed overlay that is kept mounted, displayed as soon as it's active to be measured in the same commit
+	const hidden = !rendered && !active;
+
 	const rootClassNames = classNames(
 		s.root,
+		hidden && s["--hidden"],
 		visible && s["--visible"],
 		transparent && s["--click-through"],
 		blurred && s["--blurred"],
@@ -99,6 +103,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 
 	const backdropClassNames = classNames(
 		s.backdrop,
+		hidden && s["--hidden"],
 		visible && s["--visible"],
 		transparent && s["--click-through"],
 		animated && s["--animated"],
@@ -316,8 +321,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 	} as React.CSSProperties;
 
 	return (
-		// Displayed as soon as it's active, so it can be measured in the same commit
-		<Portal targetRef={containerRef} hidden={!rendered && !active}>
+		<Portal targetRef={containerRef}>
 			{/* Rendered outside the root to avoid being a part of its fixed container */}
 			<div
 				className={backdropClassNames}
