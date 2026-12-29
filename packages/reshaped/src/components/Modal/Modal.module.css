@@ -311,6 +311,7 @@
  * so the page behind the modal isn't uncovered while the keyboard is still sliding in
  */
 .--covered {
+	/* Drops the safe area from the padding of the bottom modal, since the keyboard already covers it */
 	padding-block-end: var(--rs-modal-padding);
 	border-block-end: max(0px, var(--rs-modal-covered)) solid transparent;
 }

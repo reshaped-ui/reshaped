@@ -127,7 +127,7 @@ export const preventKeyboardPan = () => {
 		if (el.clientHeight !== clientHeight) styleCache.reset(el);
 	};
 
-	/** Scrolls the field above the keyboard, only as far as it takes to see the line the user is going to type in */
+	/** Scrolls the line the user is going to type in to the middle of the visible area, only when it can't be seen */
 	const reveal = () => {
 		const field = getField();
 		if (!field || !isKeyboardOpen()) return;
@@ -139,35 +139,42 @@ export const preventKeyboardPan = () => {
 		// Resized page ends above the keyboard, and so do its containers
 		const keyboardTop = keyboard.height ? keyboard.top : Infinity;
 
-		/**
-		 * Distance to scroll by to have the tapped line between the edges, nothing moves when it's already there.
-		 * Without a tap it's the whole field, or its start when the field is taller than that
-		 */
-		const getDistance = (top: number, bottom: number) => {
+		/** Tapped line. Without a tap it's the whole field, or its start when the field is taller than the visible area */
+		const getLine = (visibleHeight: number) => {
 			const rect = field.getBoundingClientRect();
-			const fits = rect.height + REVEAL_GAP <= bottom - top;
-			const lineEnd = Math.min(rect.bottom, rect.top + (tapOffset ?? 0) + REVEAL_GAP);
-			const end = tapOffset === null && fits ? rect.bottom : lineEnd;
+			if (tapOffset === null && rect.height + REVEAL_GAP <= visibleHeight) return rect;
 
-			return end <= bottom ? 0 : end + REVEAL_GAP - bottom;
+			const center = rect.top + (tapOffset ?? 0);
+			return {
+				top: Math.max(rect.top, center - REVEAL_GAP),
+				bottom: Math.min(rect.bottom, center + REVEAL_GAP),
+			};
 		};
 
 		getContainers(field).forEach((el) => {
 			const rect = el.getBoundingClientRect();
-			const top = Math.max(0, rect.top);
+			const style = window.getComputedStyle(el);
 			// Content is scrolled inside of the borders
-			const bottom = rect.bottom - parseFloat(window.getComputedStyle(el).borderBottomWidth);
-			addSpace(el, bottom - keyboardTop);
-			el.scrollTop += getDistance(top, Math.min(bottom, keyboardTop));
+			const end = rect.bottom - parseFloat(style.borderBottomWidth);
+			addSpace(el, end - keyboardTop);
+
+			const top = Math.max(0, rect.top);
+			// Scroll padding is the space covered by the content sticking to the end of the container
+			const bottom = Math.min(end - (parseFloat(style.scrollPaddingBottom) || 0), keyboardTop);
+			const line = getLine(bottom - top);
+			if (line.bottom > bottom) el.scrollTop += (line.top + line.bottom - top - bottom) / 2;
 		});
 
 		// Page only moves for the part its containers couldn't scroll by.
 		// Its end is above the keyboard once it moves by the keyboard height, and Safari resizes the viewport when it goes past it
-		const distance = Math.min(getDistance(0, keyboardTop), keyboard.height);
-		if (!distance) return;
+		const { bottom } = getLine(keyboardTop);
+		if (bottom <= keyboardTop) return;
 
 		restY = window.scrollY;
-		window.scrollTo({ top: restY + distance, behavior: "instant" });
+		window.scrollTo({
+			top: restY + Math.min(bottom + REVEAL_GAP - keyboardTop, keyboard.height),
+			behavior: "instant",
+		});
 	};
 
 	const observer = new ResizeObserver(reveal);
