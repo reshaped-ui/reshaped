@@ -15,6 +15,12 @@ export const usePortalScope = () => {
 	return React.useContext(PortalScopeContext);
 };
 
+/** Components opened from an overlay that is closed but kept mounted are closed together with it */
+export const useScopedActive = (active?: boolean) => {
+	const scope = usePortalScope();
+	return scope.hidden ? false : active;
+};
+
 /**
  * Disclaimer: Works only for components that don't show the portal immediately
  * That gives Portal time to receive scope on first render
@@ -63,12 +69,11 @@ export function PortalScope(props: T.ScopeProps<HTMLDivElement>): React.ReactNod
 	const parentScope = usePortalScope();
 	const internalRef = React.useRef<HTMLDivElement>(null);
 	const ref = scopeRef || internalRef;
+	const scopeHidden = hidden || parentScope.hidden;
+	// Memoized to only update the components opened from the scope when its visibility changes
+	const value = React.useMemo(() => ({ scopeRef: ref, hidden: scopeHidden }), [ref, scopeHidden]);
 
-	return (
-		<PortalScopeContext.Provider value={{ scopeRef: ref, hidden: hidden || parentScope.hidden }}>
-			{children(ref)}
-		</PortalScopeContext.Provider>
-	);
+	return <PortalScopeContext.Provider value={value}>{children(ref)}</PortalScopeContext.Provider>;
 }
 
 Portal.displayName = "Portal";

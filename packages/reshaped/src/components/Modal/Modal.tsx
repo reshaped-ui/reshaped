@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, useRef, type FC } from "react";
 import { classNames } from "@reshaped/utilities";
 
-import { usePortalScope } from "@/components/_private/Portal";
+import { useScopedActive } from "@/components/_private/Portal";
 import Overlay, { type OverlayInstance } from "@/components/Overlay";
 import Text from "@/components/Text";
 import useElementId from "@/hooks/useElementId";
@@ -85,9 +85,7 @@ const Modal: FC<T.Props> = (props) => {
 		attributes,
 	} = props;
 	const id = useElementId();
-	// Modal opened from another modal that is closed but kept mounted is closed together with it
-	const parentScope = usePortalScope();
-	const active = passedActive && !parentScope.hidden;
+	const active = useScopedActive(passedActive);
 	const clientPosition = resolvePosition(useResponsiveClientValue(position)!);
 	const [titleMounted, setTitleMounted] = useState(false);
 	const [subtitleMounted, setSubtitleMounted] = useState(false);

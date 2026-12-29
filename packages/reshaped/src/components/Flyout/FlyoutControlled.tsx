@@ -8,7 +8,7 @@ import {
 	type FocusableElement,
 } from "@reshaped/utilities/internal";
 
-import { usePortalScope } from "@/components/_private/Portal";
+import { useScopedActive } from "@/components/_private/Portal";
 import usePrevious from "@/hooks/_internal/usePrevious";
 import useElementId from "@/hooks/useElementId";
 import useHandlerRef from "@/hooks/useHandlerRef";
@@ -71,9 +71,7 @@ const FlyoutControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 	const onCloseRef = useHandlerRef(onClose);
 	const onAfterOpenRef = useHandlerRef(onAfterOpen);
 	const onAfterCloseRef = useHandlerRef(onAfterClose);
-	// Flyout opened from an overlay that is closed but kept mounted is closed together with it
-	const parentScope = usePortalScope();
-	const active = disabled === true || parentScope.hidden ? false : passedActive;
+	const active = useScopedActive(disabled === true ? false : passedActive);
 	const prevActive = usePrevious(active);
 	const parentFlyoutContext = useFlyoutContext();
 	const { elRef: parentTriggerRef } = useFlyoutTriggerContext() || {};

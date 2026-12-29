@@ -184,7 +184,7 @@ const update = () => {
 const getOpenFraction = (entry: Entry) => {
 	const { el, position } = entry;
 	// Closed modal is either removed or hidden when it's kept mounted
-	if (!el.isConnected || !el.getClientRects().length) return 0;
+	if (!el.getClientRects().length) return 0;
 
 	const style = window.getComputedStyle(el);
 	const drag = getDragAxis(position, style.direction === "rtl");

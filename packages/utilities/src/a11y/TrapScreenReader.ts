@@ -52,9 +52,8 @@ class TrapScreenReader {
 		// And stop at shadow root
 		while (currentEl !== document.body && currentEl.parentElement) {
 			// Content that was already in the dom could be hidden by the trap activated before this one
-			if (TrapScreenReader.hiddenByTraps.has(currentEl)) {
+			if (TrapScreenReader.hiddenByTraps.delete(currentEl)) {
 				currentEl.removeAttribute("aria-hidden");
-				TrapScreenReader.hiddenByTraps.delete(currentEl);
 			}
 
 			this.hideSiblingsFromScreenReader(currentEl);

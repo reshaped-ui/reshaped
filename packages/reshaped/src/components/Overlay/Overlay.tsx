@@ -11,7 +11,7 @@ import {
 	waitForVirtualKeyboardClose,
 } from "@reshaped/utilities/internal";
 
-import Portal, { usePortalScope } from "@/components/_private/Portal";
+import Portal, { useScopedActive } from "@/components/_private/Portal";
 import useHandlerRef from "@/hooks/useHandlerRef";
 import useHotkeys from "@/hooks/useHotkeys";
 import useIsDismissible from "@/hooks/useIsDismissible";
@@ -47,9 +47,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 		attributes,
 	} = props;
 
-	// Overlay opened from another overlay that is closed but kept mounted is closed together with it
-	const parentScope = usePortalScope();
-	const active = passedActive && !parentScope.hidden;
+	const active = useScopedActive(passedActive);
 
 	// Selectors wrapped with refs to simplify working with useEffect dependency array
 	const onCloseRef = useHandlerRef(onClose);
@@ -260,9 +258,8 @@ const Overlay: React.FC<T.Props> = (props) => {
 	 * Page scroll is locked with overflow only on iOS, so the scroll position stays the same while it's rendered
 	 */
 	useIsomorphicLayoutEffect(() => {
-		// Backdrop is only in the dom once the overlay is rendered and mounted
 		const backdropEl = backdropRef.current;
-		if (!backdropEl || shouldBeContained) return;
+		if (!rendered || !backdropEl || shouldBeContained) return;
 
 		const style = window.getComputedStyle(backdropEl);
 		if (style.position !== "absolute") return;
@@ -329,6 +326,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 				ref={backdropRef}
 				aria-hidden="true"
 			/>
+			{/* Displayed after the overlay itself, so the overlays opened from it are registered after it */}
 			<Portal.Scope scopeRef={scopeRef} hidden={!rendered}>
 				{(ref) => (
 					<div

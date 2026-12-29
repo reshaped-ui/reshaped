@@ -309,18 +309,6 @@ const useModalDrag = (args: {
 		setDragging(true);
 	};
 
-	const handleTransitionEnd = (e: React.TransitionEvent) => {
-		if (e.propertyName !== "transform") return;
-		if (e.currentTarget !== e.target) return;
-
-		resetReleaseTransition();
-
-		// Once modal is closed - reset its drag data
-		if (active) return;
-		reset();
-		setScrollLock(false);
-	};
-
 	/**
 	 * Modal kept mounted is hidden once its overlay is closed, which cancels its transition without ending it,
 	 * so the gesture styles are cleared before it's opened again
@@ -329,6 +317,16 @@ const useModalDrag = (args: {
 		resetReleaseTransition();
 		reset();
 		setScrollLock(false);
+	};
+
+	const handleTransitionEnd = (e: React.TransitionEvent) => {
+		if (e.propertyName !== "transform") return;
+		if (e.currentTarget !== e.target) return;
+
+		resetReleaseTransition();
+
+		// Once modal is closed - reset its drag data
+		if (!active) handleAfterClose();
 	};
 
 	useEffect(() => () => clearTimeout(keepOpenTimerRef.current), []);

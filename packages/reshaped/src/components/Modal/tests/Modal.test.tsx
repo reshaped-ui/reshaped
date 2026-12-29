@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect } from "react";
 import { describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { isVirtualKeyboardOnScreen } from "@reshaped/utilities/internal";
@@ -742,26 +742,22 @@ describe("Components/Modal", () => {
 	});
 
 	describe("keepMounted", () => {
+		const KeepMountedContent = (props: { onMount?: () => void }) => {
+			const { onMount } = props;
+
+			useEffect(() => {
+				onMount?.();
+			}, [onMount]);
+
+			return <input aria-label="Modal field" />;
+		};
+
 		const KeepMountedDemo = (props: {
-			children?: React.ReactNode;
 			position?: "bottom" | "center";
 			onMount?: () => void;
-			onUnmount?: () => void;
 			onAfterClose?: () => void;
 		}) => {
 			const { active, activate, deactivate } = useToggle();
-			const { onMount, onUnmount } = props;
-			const Content = useMemo(
-				() => () => {
-					useEffect(() => {
-						onMount?.();
-						return () => onUnmount?.();
-					}, []);
-
-					return <input aria-label="Modal field" />;
-				},
-				[onMount, onUnmount]
-			);
 
 			return (
 				<>
@@ -777,9 +773,8 @@ describe("Components/Modal", () => {
 						onAfterClose={props.onAfterClose}
 						attributes={{ "data-testid": "kept" }}
 					>
-						<Content />
+						<KeepMountedContent onMount={props.onMount} />
 						<Button onClick={deactivate}>Close dialog</Button>
-						{props.children}
 					</Modal>
 				</>
 			);
@@ -791,14 +786,9 @@ describe("Components/Modal", () => {
 
 		test("preserves the content between opens", async () => {
 			const handleMount = vi.fn();
-			const handleUnmount = vi.fn();
 			const handleAfterClose = vi.fn();
 			const { unmount } = await render(
-				<KeepMountedDemo
-					onMount={handleMount}
-					onUnmount={handleUnmount}
-					onAfterClose={handleAfterClose}
-				/>
+				<KeepMountedDemo onMount={handleMount} onAfterClose={handleAfterClose} />
 			);
 
 			// Content is mounted before the first open
@@ -807,7 +797,6 @@ describe("Components/Modal", () => {
 			expect(handleAfterClose).not.toHaveBeenCalled();
 			// Effects run twice on mount in the strict mode
 			const mounts = handleMount.mock.calls.length;
-			const unmounts = handleUnmount.mock.calls.length;
 			expect(mounts).toBeGreaterThan(0);
 			const el = kept.element();
 
@@ -822,7 +811,6 @@ describe("Components/Modal", () => {
 			await expect.element(page.getByRole("textbox", { name: "Modal field" })).toHaveValue("Value");
 			expect(kept.element()).toBe(el);
 			expect(handleMount).toHaveBeenCalledTimes(mounts);
-			expect(handleUnmount).toHaveBeenCalledTimes(unmounts);
 
 			await unmount();
 			await expect.element(kept).not.toBeInTheDocument();
