@@ -155,21 +155,6 @@ describe("a11y/TrapFocus", () => {
 			trap.release();
 		});
 
-		test("doesn't move focus back inside when another element is removed", async () => {
-			container.innerHTML = `<button id="btn1">Button 1</button><span></span>`;
-
-			const trap = new TrapFocus();
-			trap.trap(container);
-			(document.activeElement as HTMLElement).blur();
-			container.querySelector("span")!.remove();
-
-			// Mutation observers are called before the next task
-			await new Promise((resolve) => setTimeout(resolve, 0));
-
-			expect(document.activeElement).toBe(document.body);
-			trap.release();
-		});
-
 		test("keeps focus on the element wrapping the trapped content when the content changes", async () => {
 			container.tabIndex = -1;
 			container.innerHTML = `<div id="content"><input /><span></span></div>`;

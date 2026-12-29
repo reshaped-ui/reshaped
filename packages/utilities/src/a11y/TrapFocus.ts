@@ -29,9 +29,6 @@ class TrapFocus {
 
 	#trigger: FocusableElement | null = null;
 
-	/** Last focused element inside the root, stays set after the element is removed */
-	#lastFocusedEl: HTMLElement | null = null;
-
 	#options: TrapOptions & { pseudoFocus?: boolean } = {};
 
 	trapped?: boolean;
@@ -112,8 +109,6 @@ class TrapFocus {
 	};
 
 	#removeListeners = () => {
-		this.#root?.removeEventListener("focusin", this.#handleFocusIn);
-
 		const shadowRoot = getShadowRoot(this.#root);
 		const el = shadowRoot ?? document;
 
@@ -132,24 +127,16 @@ class TrapFocus {
 		});
 	};
 
-	#handleFocusIn = (event: FocusEvent) => {
-		this.#lastFocusedEl = event.target as HTMLElement;
-	};
-
 	/**
 	 * Browsers reset the focus to the body when the focused element is removed.
-	 * Focus moved any other way, e.g. by pressing the modal overlay, is not lost and stays where it is
+	 * Focus moved to another element, e.g. by pressing the modal overlay, stays where it is
 	 */
 	#isFocusLost = () => {
-		if (!this.#root) return false;
-
 		const activeEl = getActiveElement(this.#root);
-		if (this.#root.contains(activeEl)) return false;
-		// Real focus always stays outside with the pseudo focus, so it's only missing when its element is removed
-		if (this.#options.pseudoFocus) return true;
-		if (activeEl && activeEl !== document.body) return false;
 
-		return !this.#root.contains(this.#lastFocusedEl);
+		// Real focus stays on the trigger with the pseudo focus
+		if (this.#options.pseudoFocus) return !this.#root?.contains(activeEl);
+		return !activeEl || activeEl === document.body;
 	};
 
 	/**
@@ -231,9 +218,6 @@ class TrapFocus {
 
 		this.#mutationObserver.observe(root, { childList: true, subtree: true });
 
-		this.#lastFocusedEl = root.contains(this.#trigger) ? this.#trigger : null;
-		root.addEventListener("focusin", this.#handleFocusIn);
-
 		this.#activate();
 	};
 
@@ -248,7 +232,6 @@ class TrapFocus {
 			// A deferred (never-trapped) empty container may still be observing for
 			// focusable content — disconnect it so it can't trap after release.
 			this.#mutationObserver?.disconnect();
-			this.#removeListeners();
 			return;
 		}
 		this.trapped = false;
