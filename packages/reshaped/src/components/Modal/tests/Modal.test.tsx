@@ -574,7 +574,7 @@ describe("Components/Modal", () => {
 			await expect.poll(() => getStackProperty(parentEl, "progress")).toBe("");
 		});
 
-		test("modal behind a larger modal moves only together with its edge", async () => {
+		test("modal behind a larger modal slides with its edge and slows down to its own position", async () => {
 			const { parent, nested } = await openStackDemo({ sizes: ["200px", "400px"] });
 			const nestedEl = nested.element();
 			const parentEl = parent.element();
@@ -589,16 +589,29 @@ describe("Components/Modal", () => {
 			// Modal behind peeks out from behind the top side of the modal in front of it
 			expect(gap).toBeGreaterThan(0);
 
-			// Modal behind is pushed by the dragged modal, so it keeps peeking out from behind it
-			await swipe(nestedEl, { from, by: { y: 50 }, release: "touchmove" });
-			await expect.poll(getGap).toBe(gap);
+			const getTop = () => parentEl.getBoundingClientRect().top;
+			const dragTo = async (y: number) => {
+				const previous = getTop();
+				fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + y });
+				await expect.poll(getTop).toBeGreaterThan(previous);
+				return getTop() - previous;
+			};
 
-			// Modal behind stops at its own position once the dragged modal moves past it
-			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 260 });
-			await expect
-				.poll(() => Math.round(parentEl.getBoundingClientRect().top))
-				.toBe(window.innerHeight - 200);
-			expect(getGap()).toBeGreaterThan(gap);
+			// Modal behind starts sliding together with the dragged modal and keeps peeking out from behind it
+			const initialTop = getTop();
+			await swipe(nestedEl, { from, by: { y: 20 }, release: "touchmove" });
+			await expect.poll(getTop).toBeGreaterThan(initialTop);
+			expect(getTop() - initialTop).toBeGreaterThan(18);
+			expect(getGap()).toBeGreaterThanOrEqual(gap);
+
+			// Every next part of the swipe moves it less, until it reaches its own position
+			const distances: number[] = [];
+			for (const y of [120, 220, 320]) distances.push(await dragTo(y));
+			expect(distances).toEqual([...distances].sort((a, b) => b - a));
+			expect(distances[2]).toBeLessThan(distances[0] / 2);
+
+			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 400 });
+			await expect.poll(() => Math.round(getTop())).toBe(window.innerHeight - 200);
 		});
 
 		test("side modal behind a modal of the same size keeps its width", async () => {
