@@ -1,0 +1,18 @@
+{
+  "mode": "exit",
+  "tag": "canary",
+  "initialVersions": {
+    "reshaped": "4.4.0",
+    "@reshaped/theming": "4.4.0",
+    "@reshaped/utilities": "4.4.0"
+  },
+  "changesets": [
+    "calendar-last-day-of-month",
+    "calendar-tap-highlight",
+    "modal-keep-mounted",
+    "modal-overlay-tap-focus",
+    "modal-stack-easing",
+    "toast-safe-area",
+    "trap-screen-reader-hidden-target"
+  ]
+}

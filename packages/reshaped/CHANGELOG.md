@@ -1,5 +1,27 @@
 # reshaped
 
+## 4.5.0-canary.0
+
+### Minor Changes
+
+- [#764](https://github.com/reshaped-ui/reshaped/pull/764) [`cd88419`](https://github.com/reshaped-ui/reshaped/commit/cd884191ab6b646bfb868152e0f58b36da952d23) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Modal` and `Overlay` support a `keepMounted` property that keeps their content mounted while they're closed, so it preserves its state and doesn't load its data again on the next open. Closed content is not displayed and is ignored by the keyboard navigation and screen readers. Modals and flyouts opened from it are closed together with it
+
+### Patch Changes
+
+- [#760](https://github.com/reshaped-ui/reshaped/pull/760) [`b56e171`](https://github.com/reshaped-ui/reshaped/commit/b56e171ec204234415076e41e2d97bb17519457b) Thanks [@monlex13](https://github.com/monlex13)! - `Calendar`: Fixed `monthsToRender` skipping a month when it's opened on a day the next month doesn't have, e.g. showing January and March on January 31
+
+- [#766](https://github.com/reshaped-ui/reshaped/pull/766) [`7b55d5f`](https://github.com/reshaped-ui/reshaped/commit/7b55d5fa043094286a17db6e9d7494ae5af5ee96) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Calendar`: Removed the browser tap highlight shown around dates and months when tapping them on touch devices
+
+- [#763](https://github.com/reshaped-ui/reshaped/pull/763) [`dc3e757`](https://github.com/reshaped-ui/reshaped/commit/dc3e75706e7c225fa51a859deb524c5ba2a07a72) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `TrapFocus` only moves the focus back to its content when it's lost together with a removed element, and no longer when it was moved to another element outside. `Modal` with the `bottom` position no longer focuses and highlights its first field while closing after a tap on the overlay
+
+- [#765](https://github.com/reshaped-ui/reshaped/pull/765) [`b1aebb5`](https://github.com/reshaped-ui/reshaped/commit/b1aebb52f72dfa34cdb72db61e3f6de382f61910) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Modal` stacked behind a larger modal gradually slows down to its own position while the front modal is swiped, opened or closed, instead of stopping instantly
+
+- [#762](https://github.com/reshaped-ui/reshaped/pull/762) [`8a5f9e7`](https://github.com/reshaped-ui/reshaped/commit/8a5f9e7c70be4305d56651aed5fcd81ae6e6e8dd) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Toast` stays above the on-screen keyboard and inside the device safe areas, so toasts are no longer hidden behind the keyboard, the notch or the home indicator on mobile devices. Toasts that are already shown move together with the keyboard when it opens or closes. Toasts rendered in a `containerRef` or a nested `ToastProvider` are unaffected
+
+- Updated dependencies [[`dc3e757`](https://github.com/reshaped-ui/reshaped/commit/dc3e75706e7c225fa51a859deb524c5ba2a07a72), [`cd88419`](https://github.com/reshaped-ui/reshaped/commit/cd884191ab6b646bfb868152e0f58b36da952d23)]:
+  - @reshaped/utilities@4.5.0-canary.0
+  - @reshaped/theming@4.5.0-canary.0
+
 ## 4.4.0
 
 ### Minor Changes

@@ -1,5 +1,13 @@
 # @reshaped/utilities
 
+## 4.5.0-canary.0
+
+### Patch Changes
+
+- [#763](https://github.com/reshaped-ui/reshaped/pull/763) [`dc3e757`](https://github.com/reshaped-ui/reshaped/commit/dc3e75706e7c225fa51a859deb524c5ba2a07a72) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `TrapFocus` only moves the focus back to its content when it's lost together with a removed element, and no longer when it was moved to another element outside. `Modal` with the `bottom` position no longer focuses and highlights its first field while closing after a tap on the overlay
+
+- [#764](https://github.com/reshaped-ui/reshaped/pull/764) [`cd88419`](https://github.com/reshaped-ui/reshaped/commit/cd884191ab6b646bfb868152e0f58b36da952d23) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `TrapFocus` in the dialog mode only applies the last activated trap to screen readers. Content that was already in the page is now available to them when it's trapped on top of another trap, and the page stays hidden when the traps are released in a different order. Releasing a trap keeps the previous one active when the element it was opened from is no longer in the page
+
 ## 4.4.0
 
 ### Minor Changes
