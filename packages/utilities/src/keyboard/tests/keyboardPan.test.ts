@@ -311,20 +311,22 @@ describe("keyboard/handOverKeyboardPan", () => {
 	});
 
 	describe("taps", () => {
-		test("focuses the tapped field without scrolling to it and passes the click on", () => {
+		test("focuses the tapped field without scrolling to it and passes the click with its mouse events on", () => {
 			const { scrollEl, fieldEl } = render({ blurred: true });
 			const handleClick = vi.fn();
 			release = handOverKeyboardPan();
 			scrollEl.scrollTop = 0;
 			fieldEl.style.opacity = "0.5";
-			fieldEl.addEventListener("click", handleClick);
+			["mousedown", "mouseup", "click"].forEach((type) =>
+				fieldEl.addEventListener(type, (e) => handleClick(e.type))
+			);
 
 			const end = tap(fieldEl);
 
 			expect(end.defaultPrevented).toBe(true);
 			expect(document.activeElement).toBe(fieldEl);
 			expect(scrollEl.scrollTop).toBe(0);
-			expect(handleClick).toHaveBeenCalledTimes(1);
+			expect(handleClick.mock.calls).toEqual([["mousedown"], ["mouseup"], ["click"]]);
 			expect(fieldEl.style.opacity).toBe("0.5");
 			expect(fieldEl.style.transform).toBe("");
 			expect(fieldEl.style.transition).toBe("");

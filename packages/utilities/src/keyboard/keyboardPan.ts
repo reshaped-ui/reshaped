@@ -320,7 +320,8 @@ export const handOverKeyboardPan = () => {
 
 	/**
 	 * Tap on a field that isn't focused yet focuses it here instead of the browser, which lets it prevent the pan.
-	 * Canceling the touch also cancels its click, so one is dispatched in its place.
+	 * Canceling the touch also cancels its mouse events and click, so they're dispatched in their place.
+	 * Editors handle the taps on their content, like mentions, with them.
 	 * Longer touches and the taps on the focused field stay native, they select the text and move the caret
 	 */
 	const handleTap = (e: TouchEvent) => {
@@ -339,16 +340,17 @@ export const handOverKeyboardPan = () => {
 		tapped = document.activeElement === field ? field : null;
 		if (tapped) placeCaret(field, touch.clientX, touch.clientY);
 
-		e.target?.dispatchEvent(
-			new PointerEvent("click", {
-				bubbles: true,
-				cancelable: true,
-				clientX: touch.clientX,
-				clientY: touch.clientY,
-				detail: 1,
-				view: window,
-			})
-		);
+		const eventInit = {
+			bubbles: true,
+			cancelable: true,
+			clientX: touch.clientX,
+			clientY: touch.clientY,
+			detail: 1,
+			view: window,
+		};
+		e.target?.dispatchEvent(new MouseEvent("mousedown", { ...eventInit, buttons: 1 }));
+		e.target?.dispatchEvent(new MouseEvent("mouseup", eventInit));
+		e.target?.dispatchEvent(new PointerEvent("click", eventInit));
 
 		if (tapped) scheduleReveal();
 	};
