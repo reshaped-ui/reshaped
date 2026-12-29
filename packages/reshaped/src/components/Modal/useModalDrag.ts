@@ -48,11 +48,8 @@ type State = {
 	distance: number;
 	/** Modal can be dragged past its open position, false when its content can scroll in that direction */
 	overshoot: boolean;
-	/**
-	 * Elements under the touch that can scroll their content towards the closing direction.
-	 * They scroll first and the modal starts following the finger once they reach their edge
-	 */
-	scrollers: HTMLElement[];
+	/** Content under the touch could scroll towards the closing direction when the gesture started */
+	contentScrolls: boolean;
 	/** Offset the modal is currently rendered at, resolved from the seed and the distance */
 	offset: number;
 	/** Distance on the drag axis in px from the open to the closed position, used as the closing target */
@@ -61,7 +58,8 @@ type State = {
 	samples: { time: number; coordinate: number }[];
 	/**
 	 * Resolved once the gesture travels past the direction threshold:
-	 * swipe when it moves along the drag axis, scroll when it moves along the perpendicular axis
+	 * scroll when it moves along the perpendicular axis or in a direction the content can scroll in, swipe otherwise.
+	 * Modal doesn't move for the rest of a scroll gesture, so it can only be swiped with the next touch
 	 */
 	intent: "swipe" | "scroll" | null;
 	/** Gesture is released and the modal is closing */
@@ -77,7 +75,7 @@ const getInitialState = (): State => ({
 	seed: 0,
 	distance: 0,
 	overshoot: false,
-	scrollers: [],
+	contentScrolls: false,
 	offset: 0,
 	size: 1,
 	samples: [],
@@ -264,12 +262,12 @@ const useModalDrag = (args: {
 		const touch = e.targetTouches[0];
 		let currentEl = e.target as HTMLElement | null;
 		let overshoot = true;
-		const scrollers: HTMLElement[] = [];
+		let contentScrolls = false;
 
 		while (currentEl && (currentEl === rootEl || rootEl?.contains(currentEl))) {
-			// Content that can scroll on the drag axis takes priority over the modal until it reaches its edge,
+			// Content that can scroll on the drag axis takes priority over the modal for the whole gesture,
 			// scrolling on the perpendicular axis is resolved from the gesture direction instead
-			if (canScrollWithDrag(currentEl, { axis, direction: closingSign })) scrollers.push(currentEl);
+			if (canScrollWithDrag(currentEl, { axis, direction: closingSign })) contentScrolls = true;
 			// Start dragging only when starting on static elements
 			if (currentEl.matches("input,textarea")) return;
 			// Content scrolling in the opposite direction takes priority over dragging past the open position
@@ -298,7 +296,7 @@ const useModalDrag = (args: {
 			previous: origin,
 			seed,
 			overshoot,
-			scrollers,
+			contentScrolls,
 			size,
 		};
 
@@ -351,30 +349,25 @@ const useModalDrag = (args: {
 			if (!state.intent) {
 				if (Math.max(travel, oppositeTravel) < DIRECTION_THRESHOLD) return;
 
-				state.intent = travel > oppositeTravel ? "swipe" : "scroll";
-				if (state.intent === "swipe") onDraggingChangeRef.current?.(true);
+				const closing = (coordinate - state.origin) * closingSign > 0;
+				// Modal caught while returning to its open position can be pushed back to it before its content scrolls
+				const scrollsOpposite = !closing && !state.overshoot && state.seed <= 0;
+				const scroll = travel <= oppositeTravel || state.contentScrolls || scrollsOpposite;
+
+				state.intent = scroll ? "scroll" : "swipe";
+
+				if (state.intent === "swipe") {
+					setScrollLock(true);
+					onDraggingChangeRef.current?.(true);
+				}
 			}
 
 			if (state.intent === "scroll") return;
-
-			const rootEl = rootRef.current;
-			const contentScrolls = [...state.scrollers, rootEl].some((el) => {
-				return el && canScrollWithDrag(el, { axis, direction: closingSign });
-			});
-
-			// Content scrolls with the finger until it reaches its edge and the modal follows it from that point,
-			// so the distance travelled while scrolling the content doesn't move the modal
-			if (contentScrolls) {
-				state.previous = coordinate;
-				return;
-			}
 
 			// Positive when moving towards the closing direction
 			const delta = (coordinate - state.previous) * closingSign;
 
 			state.previous = coordinate;
-
-			if (delta > 0) setScrollLock(true);
 
 			state.distance += delta;
 			// Clamped at the open position when the content scrolls in that direction instead
