@@ -190,3 +190,9 @@
 .root.--overflow-auto > .clip {
 	overflow: visible;
 }
+
+/* Closed overlay that is kept mounted, not available for the pointer, keyboard and screen readers */
+.root.--hidden,
+.backdrop.--hidden {
+	display: none;
+}

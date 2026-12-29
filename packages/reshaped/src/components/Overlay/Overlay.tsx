@@ -11,7 +11,7 @@ import {
 	waitForVirtualKeyboardClose,
 } from "@reshaped/utilities/internal";
 
-import Portal from "@/components/_private/Portal";
+import Portal, { useScopedActive } from "@/components/_private/Portal";
 import useHandlerRef from "@/hooks/useHandlerRef";
 import useHotkeys from "@/hooks/useHotkeys";
 import useIsDismissible from "@/hooks/useIsDismissible";
@@ -28,7 +28,8 @@ const getServerKeyboardHeight = () => 0;
 
 const Overlay: React.FC<T.Props> = (props) => {
 	const {
-		active,
+		active: passedActive,
+		keepMounted,
 		children,
 		transparent,
 		blurred,
@@ -45,6 +46,8 @@ const Overlay: React.FC<T.Props> = (props) => {
 		instanceRef,
 		attributes,
 	} = props;
+
+	const active = useScopedActive(passedActive);
 
 	// Selectors wrapped with refs to simplify working with useEffect dependency array
 	const onCloseRef = useHandlerRef(onClose);
@@ -81,8 +84,12 @@ const Overlay: React.FC<T.Props> = (props) => {
 	const isDismissible = useIsDismissible({ active, contentRef });
 	const shouldBeContained = containerRef && contained !== false;
 
+	// Closed overlay that is kept mounted, displayed as soon as it's active to be measured in the same commit
+	const hidden = !rendered && !active;
+
 	const rootClassNames = classNames(
 		s.root,
+		hidden && s["--hidden"],
 		visible && s["--visible"],
 		transparent && s["--click-through"],
 		blurred && s["--blurred"],
@@ -94,6 +101,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 
 	const backdropClassNames = classNames(
 		s.backdrop,
+		hidden && s["--hidden"],
 		visible && s["--visible"],
 		transparent && s["--click-through"],
 		animated && s["--animated"],
@@ -250,9 +258,8 @@ const Overlay: React.FC<T.Props> = (props) => {
 	 * Page scroll is locked with overflow only on iOS, so the scroll position stays the same while it's rendered
 	 */
 	useIsomorphicLayoutEffect(() => {
-		// Backdrop is only in the dom once the overlay is rendered and mounted
 		const backdropEl = backdropRef.current;
-		if (!backdropEl || shouldBeContained) return;
+		if (!rendered || !backdropEl || shouldBeContained) return;
 
 		const style = window.getComputedStyle(backdropEl);
 		if (style.position !== "absolute") return;
@@ -296,7 +303,8 @@ const Overlay: React.FC<T.Props> = (props) => {
 		[transparent, isDismissible]
 	);
 
-	if (!rendered || !mounted) return null;
+	if (!mounted) return null;
+	if (!rendered && !keepMounted) return null;
 
 	const offsetStyle = {
 		"--rs-overlay-offset-x": containerRef ? `${offset[0]}px` : undefined,
@@ -318,7 +326,8 @@ const Overlay: React.FC<T.Props> = (props) => {
 				ref={backdropRef}
 				aria-hidden="true"
 			/>
-			<Portal.Scope scopeRef={scopeRef}>
+			{/* Displayed after the overlay itself, so the overlays opened from it are registered after it */}
+			<Portal.Scope scopeRef={scopeRef} hidden={!rendered}>
 				{(ref) => (
 					<div
 						{...attributes}

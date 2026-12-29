@@ -1,4 +1,4 @@
-import type React from "react";
+import React, { useEffect } from "react";
 import { describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { isVirtualKeyboardOnScreen } from "@reshaped/utilities/internal";
@@ -6,6 +6,7 @@ import { isVirtualKeyboardOnScreen } from "@reshaped/utilities/internal";
 import Button from "@/components/Button";
 import Dismissible from "@/components/Dismissible";
 import Modal from "@/components/Modal";
+import Popover from "@/components/Popover";
 import useToggle from "@/hooks/useToggle";
 import { render } from "@/tests/render";
 
@@ -737,6 +738,247 @@ describe("Components/Modal", () => {
 			});
 
 			expect(getDragOffset(parent.element())).toBe(0);
+		});
+	});
+
+	describe("keepMounted", () => {
+		const KeepMountedContent = (props: { onMount?: () => void }) => {
+			const { onMount } = props;
+
+			useEffect(() => {
+				onMount?.();
+			}, [onMount]);
+
+			return <input aria-label="Modal field" />;
+		};
+
+		const KeepMountedDemo = (props: {
+			position?: "bottom" | "center";
+			onMount?: () => void;
+			onAfterClose?: () => void;
+		}) => {
+			const { active, activate, deactivate } = useToggle();
+
+			return (
+				<>
+					<Button onClick={activate}>Open dialog</Button>
+					<Button onClick={() => {}}>Page action</Button>
+					<Modal
+						active={active}
+						keepMounted
+						position={props.position}
+						size={props.position === "bottom" ? "300px" : undefined}
+						ariaLabel="Kept"
+						onClose={deactivate}
+						onAfterClose={props.onAfterClose}
+						attributes={{ "data-testid": "kept" }}
+					>
+						<KeepMountedContent onMount={props.onMount} />
+						<Button onClick={deactivate}>Close dialog</Button>
+					</Modal>
+				</>
+			);
+		};
+
+		const kept = page.getByTestId("kept");
+		const dialog = page.getByRole("dialog", { name: "Kept" });
+		const open = () => userEvent.click(page.getByRole("button", { name: "Open dialog" }));
+
+		test("preserves the content between opens", async () => {
+			const handleMount = vi.fn();
+			const handleAfterClose = vi.fn();
+			const { unmount } = await render(
+				<KeepMountedDemo onMount={handleMount} onAfterClose={handleAfterClose} />
+			);
+
+			// Content is mounted before the first open
+			await expect.element(kept).toBeInTheDocument();
+			await expect.element(kept).not.toBeVisible();
+			expect(handleAfterClose).not.toHaveBeenCalled();
+			// Effects run twice on mount in the strict mode
+			const mounts = handleMount.mock.calls.length;
+			expect(mounts).toBeGreaterThan(0);
+			const el = kept.element();
+
+			await open();
+			await userEvent.fill(page.getByRole("textbox", { name: "Modal field" }), "Value");
+			await userEvent.keyboard("{Escape}");
+			await vi.waitFor(() => expect(handleAfterClose).toHaveBeenCalledTimes(1));
+			await expect.element(kept).not.toBeVisible();
+
+			await open();
+			await expect.element(dialog).toBeVisible();
+			await expect.element(page.getByRole("textbox", { name: "Modal field" })).toHaveValue("Value");
+			expect(kept.element()).toBe(el);
+			expect(handleMount).toHaveBeenCalledTimes(mounts);
+
+			await unmount();
+			await expect.element(kept).not.toBeInTheDocument();
+		});
+
+		test("closed modal is ignored by the page", async () => {
+			await render(<KeepMountedDemo />);
+
+			const pageAction = page.getByRole("button", { name: "Page action" });
+			const expectIgnored = async () => {
+				await expect.element(kept).not.toBeVisible();
+				// Not in the accessibility tree
+				await expect.element(dialog).not.toBeInTheDocument();
+				// Doesn't take any space or cover the page
+				expect(kept.element().getClientRects()).toHaveLength(0);
+				expect(getBackdrop(kept.element()).getClientRects()).toHaveLength(0);
+				expect(getComputedStyle(document.documentElement).overflow).not.toBe("hidden");
+
+				// Not in the tab order, in both directions
+				for (const key of ["{Tab}", "{Shift>}{Tab}{/Shift}"]) {
+					(pageAction.element() as HTMLElement).focus();
+					for (let i = 0; i < 4; i++) {
+						await userEvent.keyboard(key);
+						expect(kept.element().contains(document.activeElement)).toBe(false);
+					}
+				}
+			};
+
+			await expect.element(kept).toBeInTheDocument();
+			await expectIgnored();
+
+			await open();
+			await expect.element(page.getByRole("textbox", { name: "Modal field" })).toHaveFocus();
+			await userEvent.keyboard("{Escape}");
+
+			// Focus returns to the trigger and the rest of the page is available again
+			await expect.element(page.getByRole("button", { name: "Open dialog" })).toHaveFocus();
+			await expect.element(pageAction).toBeInTheDocument();
+			await expectIgnored();
+		});
+
+		test("stays available to screen readers when opened from another modal", async () => {
+			const Demo = () => {
+				const first = useToggle();
+				const second = useToggle();
+
+				return (
+					<>
+						<Button onClick={first.activate}>Open first</Button>
+						<Modal active={first.active} onClose={first.deactivate} ariaLabel="First">
+							<Button onClick={second.activate}>Open second</Button>
+						</Modal>
+						<Modal
+							active={second.active}
+							onClose={second.deactivate}
+							keepMounted
+							ariaLabel="Second"
+						>
+							<Button onClick={second.deactivate}>Close second</Button>
+						</Modal>
+					</>
+				);
+			};
+			await render(<Demo />);
+
+			const second = page.getByRole("dialog", { name: "Second" });
+
+			await userEvent.click(page.getByRole("button", { name: "Open first" }));
+
+			// Roles are only resolved for the elements that are not hidden from the screen readers
+			for (let i = 0; i < 2; i++) {
+				await userEvent.click(page.getByRole("button", { name: "Open second" }));
+				await expect.element(second).toBeVisible();
+				await expect.element(page.getByRole("button", { name: "Close second" })).toHaveFocus();
+				await userEvent.keyboard("{Escape}");
+				await expect.element(second).not.toBeInTheDocument();
+				await expect.element(page.getByRole("dialog", { name: "First" })).toBeVisible();
+			}
+		});
+
+		test("closes the overlays opened from it", async () => {
+			const Demo = () => {
+				const parent = useToggle();
+				const nested = useToggle();
+
+				return (
+					<>
+						<Button onClick={parent.activate}>Open dialog</Button>
+						<Modal
+							active={parent.active}
+							onClose={parent.deactivate}
+							keepMounted
+							position="bottom"
+							ariaLabel="Parent"
+						>
+							<Button onClick={nested.activate}>Open nested</Button>
+							<Modal
+								active={nested.active}
+								onClose={nested.deactivate}
+								position="bottom"
+								ariaLabel="Nested"
+							>
+								<Button onClick={parent.deactivate}>Close all</Button>
+								<Popover defaultActive>
+									<Popover.Trigger>
+										{(attributes) => <Button attributes={attributes}>Popover</Button>}
+									</Popover.Trigger>
+									<Popover.Content>
+										<Button onClick={() => {}}>Popover action</Button>
+									</Popover.Content>
+								</Popover>
+							</Modal>
+						</Modal>
+					</>
+				);
+			};
+			await render(<Demo />);
+
+			const trigger = page.getByRole("button", { name: "Open dialog" });
+			const parent = page.getByRole("dialog", { name: "Parent" });
+			const nested = page.getByRole("dialog", { name: "Nested" });
+
+			await userEvent.click(trigger);
+			await userEvent.click(page.getByRole("button", { name: "Open nested" }));
+			await expect.element(page.getByRole("button", { name: "Popover action" })).toHaveFocus();
+			(page.getByText("Close all").element() as HTMLElement).click();
+
+			await expect.element(parent).not.toBeInTheDocument();
+			await expect.element(page.getByText("Close all")).not.toBeInTheDocument();
+			// Page isn't locked by the nested modal that is still active
+			await expect
+				.poll(() => getComputedStyle(document.documentElement).overflow)
+				.not.toBe("hidden");
+			await expect.element(trigger).toHaveFocus();
+
+			// Nested modal opens again in front of its parent and they're closed one by one
+			await userEvent.click(trigger);
+			await expect.element(page.getByRole("button", { name: "Popover action" })).toHaveFocus();
+			await userEvent.keyboard("{Escape}");
+			await expect.element(page.getByText("Popover action")).not.toBeInTheDocument();
+			await expect.element(nested).toBeVisible();
+			await userEvent.keyboard("{Escape}");
+			await expect.element(nested).not.toBeInTheDocument();
+			await expect.element(parent).toBeVisible();
+			await userEvent.keyboard("{Escape}");
+			await expect.element(parent).not.toBeInTheDocument();
+		});
+
+		test("opens at its regular position after it was swiped away", async () => {
+			const handleAfterClose = vi.fn();
+			await render(<KeepMountedDemo position="bottom" onAfterClose={handleAfterClose} />);
+
+			for (let i = 1; i <= 2; i++) {
+				await open();
+				await expect.element(dialog).toBeVisible();
+				const el = dialog.element() as HTMLElement;
+				await waitForAnimations(el);
+
+				expect(Math.round(el.getBoundingClientRect().bottom)).toBe(window.innerHeight);
+				expect(getDragOffset(el)).toBe(0);
+				expect(el.style.overflow).toBe("");
+				expect(el.style.transitionDuration).toBe("");
+				await expect.element(page.elementLocator(getBackdrop(el))).toHaveStyle({ opacity: "1" });
+
+				await swipe(el, { from: getSwipeOrigin(el), by: { y: 250 } });
+				await vi.waitFor(() => expect(handleAfterClose).toHaveBeenCalledTimes(i));
+				await expect.element(kept).not.toBeVisible();
+			}
 		});
 	});
 });

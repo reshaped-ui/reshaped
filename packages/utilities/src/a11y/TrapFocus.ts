@@ -240,24 +240,11 @@ class TrapFocus {
 			this.#trigger.focus({ preventScroll: !checkKeyboardMode() });
 		}
 
-		const wasTail = TrapFocus.chain.tailId === this.#chainId;
-
-		TrapFocus.chain.removePreviousTill(this.#chainId, (item) =>
-			document.body.contains(item.data.#trigger)
-		);
+		TrapFocus.chain.remove(this.#chainId);
 		this.#mutationObserver?.disconnect();
 
 		this.#removeListeners();
 		this.#screenReaderTrap?.release();
-
-		if (wasTail) {
-			const previousItem = TrapFocus.chain.tailId && TrapFocus.chain.get(TrapFocus.chain.tailId);
-
-			if (previousItem && previousItem.data.#root) {
-				const trapInstance = new TrapFocus();
-				trapInstance.trap(previousItem.data.#root, previousItem.data.#options);
-			}
-		}
 	};
 }
 

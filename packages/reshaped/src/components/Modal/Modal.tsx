@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, useRef, type FC } from "react";
 import { classNames } from "@reshaped/utilities";
 
+import { useScopedActive } from "@/components/_private/Portal";
 import Overlay, { type OverlayInstance } from "@/components/Overlay";
 import Text from "@/components/Text";
 import useElementId from "@/hooks/useElementId";
@@ -64,7 +65,8 @@ const Modal: FC<T.Props> = (props) => {
 		onClose,
 		onAfterClose,
 		onAfterOpen,
-		active,
+		active: passedActive,
+		keepMounted,
 		size,
 		padding = 4,
 		position = "center",
@@ -83,6 +85,7 @@ const Modal: FC<T.Props> = (props) => {
 		attributes,
 	} = props;
 	const id = useElementId();
+	const active = useScopedActive(passedActive);
 	const clientPosition = resolvePosition(useResponsiveClientValue(position)!);
 	const [titleMounted, setTitleMounted] = useState(false);
 	const [subtitleMounted, setSubtitleMounted] = useState(false);
@@ -137,6 +140,7 @@ const Modal: FC<T.Props> = (props) => {
 			disableCloseOnClick={disableCloseOnOutsideClick}
 			trapFocusMode={trapFocusMode}
 			active={active}
+			keepMounted={keepMounted}
 			transparent={transparentOverlay}
 			blurred={blurred}
 			overflow={clientPosition === "center" ? "auto" : "hidden"}

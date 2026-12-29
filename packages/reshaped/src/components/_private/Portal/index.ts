@@ -8,3 +8,4 @@ PortalRoot.Scope = PortalScope;
 
 export default PortalRoot;
 export type { Props as PortalProps } from "./Portal.types";
+export { useScopedActive } from "./Portal";

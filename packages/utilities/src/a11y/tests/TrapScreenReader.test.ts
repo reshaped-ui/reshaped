@@ -160,4 +160,54 @@ describe("a11y/TrapScreenReader", () => {
 		// Should not throw error when encountering text nodes
 		expect(() => trap.trap()).not.toThrow();
 	});
+
+	describe("multiple traps", () => {
+		const setup = () => {
+			container.innerHTML = `
+				<div id="page">Page</div>
+				<div id="app" aria-hidden="true">Hidden by the page</div>
+				<div id="first">First</div>
+				<div id="second">Second</div>
+			`;
+			const get = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+
+			return {
+				first: new TrapScreenReader(get("first")),
+				second: new TrapScreenReader(get("second")),
+				getHidden: () => {
+					return ["page", "app", "first", "second"].filter((id) => {
+						return get(id).getAttribute("aria-hidden") === "true";
+					});
+				},
+			};
+		};
+
+		test("applies the last trap and returns to the previous one after its release", () => {
+			const { first, second, getHidden } = setup();
+
+			first.trap();
+			expect(getHidden()).toEqual(["page", "app", "second"]);
+
+			second.trap();
+			expect(getHidden()).toEqual(["page", "app", "first"]);
+
+			second.release();
+			expect(getHidden()).toEqual(["page", "app", "second"]);
+
+			first.release();
+			expect(getHidden()).toEqual(["app"]);
+		});
+
+		test("keeps the last trap applied when the previous one is released first", () => {
+			const { first, second, getHidden } = setup();
+
+			first.trap();
+			second.trap();
+			first.release();
+			expect(getHidden()).toEqual(["page", "app", "first"]);
+
+			second.release();
+			expect(getHidden()).toEqual(["app"]);
+		});
+	});
 });

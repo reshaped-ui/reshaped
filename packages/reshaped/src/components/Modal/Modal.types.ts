@@ -73,5 +73,11 @@ export type Props = {
 	attributes?: Attributes<"div"> & { ref?: React.RefObject<HTMLDivElement | null> };
 } & Pick<
 	OverlayProps,
-	"onAfterOpen" | "onAfterClose" | "active" | "containerRef" | "contained" | "trapFocusMode"
+	| "onAfterOpen"
+	| "onAfterClose"
+	| "active"
+	| "keepMounted"
+	| "containerRef"
+	| "contained"
+	| "trapFocusMode"
 >;
