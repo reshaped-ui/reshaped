@@ -44,16 +44,9 @@
 	color: var(--rs-color-foreground-neutral);
 	border: 0 solid var(--rs-color-border-neutral-faded);
 
-	/**
-	 * Part of the modal behind the keyboard. Modal attached to the bottom of the screen keeps its size and position
-	 * while the keyboard slides over it, and only its content stays above, so the page behind it is never uncovered
-	 */
-	--rs-modal-covered: 0px;
-
-	scroll-padding-block-end: var(--rs-modal-covered);
-
 	/* Safe area insets are added on the sides attached to the screen edges when --rs-modal-safe is 1 */
-	padding-block: var(--rs-modal-padding) calc(var(--rs-modal-padding) + var(--rs-modal-covered));
+	padding-block: var(--rs-modal-padding)
+		calc(var(--rs-modal-padding) + var(--rs-modal-env-bottom) * var(--rs-modal-safe));
 	padding-inline: calc(var(--rs-modal-padding) + var(--rs-modal-env-start) * var(--rs-modal-safe))
 		calc(var(--rs-modal-padding) + var(--rs-modal-env-end) * var(--rs-modal-safe));
 	will-change: transform, opacity;
@@ -165,6 +158,11 @@
 			transform: translate(0, var(--rs-modal-drag));
 		}
 
+		/* Keeps its size above the keyboard, resolved to auto when the size is not set since auto can't be used in calc */
+		&.--covered {
+			height: calc(var(--rs-modal-size) + var(--rs-modal-covered));
+		}
+
 		/**
 		 * Moves to the top side of the modal in front of it instead of changing its height,
 		 * its bottom part stays outside of the screen or behind the modal in front of it.
@@ -190,7 +188,7 @@
 	@value start {
 		--rs-modal-size-s: calc(var(--rs-unit-x1) * 100);
 		--rs-modal-safe: 0;
-		--rs-modal-covered: max(0px, var(--rs-modal-keyboard-bottom) - var(--rs-modal-inset-bottom));
+		--rs-modal-covered: calc(var(--rs-modal-keyboard-bottom) - var(--rs-modal-inset-bottom));
 
 		box-shadow: var(--rs-modal-floating-shadow);
 		width: var(--rs-modal-size);
@@ -249,7 +247,7 @@
 	@value end {
 		--rs-modal-size-s: calc(var(--rs-unit-x1) * 100);
 		--rs-modal-safe: 0;
-		--rs-modal-covered: max(0px, var(--rs-modal-keyboard-bottom) - var(--rs-modal-inset-bottom));
+		--rs-modal-covered: calc(var(--rs-modal-keyboard-bottom) - var(--rs-modal-inset-bottom));
 
 		box-shadow: var(--rs-modal-floating-shadow);
 		width: var(--rs-modal-size);
@@ -304,6 +302,17 @@
 			transform: translate(var(--rs-modal-stack-shift), 0) scale(var(--rs-modal-stack-scale));
 		}
 	}
+}
+
+/**
+ * Modal attached to the bottom of the screen while the on-screen keyboard is open.
+ * Its part behind the keyboard turns into a border, so the area its content is laid out and scrolled in ends
+ * above the keyboard, the same way as if the modal was shorter. Modal background is rendered under the border,
+ * so the page behind the modal isn't uncovered while the keyboard is still sliding in
+ */
+.--covered {
+	padding-block-end: var(--rs-modal-padding);
+	border-block-end: max(0px, var(--rs-modal-covered)) solid transparent;
 }
 
 /**

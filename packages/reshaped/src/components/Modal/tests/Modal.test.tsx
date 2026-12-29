@@ -344,6 +344,9 @@ describe("Components/Modal", () => {
 							<Dismissible onClose={deactivate} closeAriaLabel="Close modal">
 								<Modal.Title>Modal title</Modal.Title>
 							</Dismissible>
+							<div data-testid="footer" style={{ position: "absolute", bottom: 0 }}>
+								Footer
+							</div>
 						</Modal>
 					</>
 				);
@@ -355,13 +358,12 @@ describe("Components/Modal", () => {
 			await userEvent.click(page.getByRole("button", { name: "Open dialog" }));
 			const root = page.getByRole("dialog");
 			await expect.element(root).toBeInTheDocument();
-			// Modal attached to the bottom reaches under the keyboard, while its content ends above it
-			const getBottom = () => {
-				const el = root.element();
-				return el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom);
-			};
+			// Attached to the bottom of the modal, the same way as the layouts filling its height
+			const getBottom = () => page.getByTestId("footer").element().getBoundingClientRect().bottom;
+			const getPadding = () => getComputedStyle(root.element()).padding;
 			await Promise.all(document.getAnimations().map((animation) => animation.finished));
 			const bottom = getBottom();
+			const padding = getPadding();
 			const box = JSON.stringify(root.element().getBoundingClientRect());
 
 			try {
@@ -370,6 +372,7 @@ describe("Components/Modal", () => {
 				viewport.dispatchEvent(new Event("resize"));
 
 				await expect.poll(getBottom).toBeLessThanOrEqual(keyboardTop);
+				expect(getPadding()).toBe(padding);
 				// Keyboard slides over the side modal, so the page behind it isn't uncovered before the keyboard is there
 				if (position === "start" || position === "end") {
 					expect(JSON.stringify(root.element().getBoundingClientRect())).toBe(box);

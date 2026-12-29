@@ -153,9 +153,12 @@ export const preventKeyboardPan = () => {
 		};
 
 		getContainers(field).forEach((el) => {
-			const { top, bottom } = el.getBoundingClientRect();
+			const rect = el.getBoundingClientRect();
+			const top = Math.max(0, rect.top);
+			// Content is scrolled inside of the borders
+			const bottom = rect.bottom - parseFloat(window.getComputedStyle(el).borderBottomWidth);
 			addSpace(el, bottom - keyboardTop);
-			el.scrollTop += getDistance(Math.max(0, top), Math.min(bottom, keyboardTop));
+			el.scrollTop += getDistance(top, Math.min(bottom, keyboardTop));
 		});
 
 		// Page only moves for the part its containers couldn't scroll by.

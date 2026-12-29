@@ -369,6 +369,20 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
 		});
 
+		test("doesn't add space to the container with its border behind the keyboard", async () => {
+			const { fieldEl, scrollEl } = render({
+				containerStyle: `border-bottom: ${KEYBOARD_HEIGHT}px solid transparent`,
+			});
+			release = preventKeyboardPan();
+			scrollEl.scrollTop -= 10;
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+
+			await expect.poll(() => getBottom(fieldEl)).toBe(viewport.height);
+			expect(scrollEl.style.paddingBottom).toBe("");
+		});
+
 		test("reveals the tapped line of the field that doesn't fit above the keyboard", async () => {
 			const { fieldEl, scrollEl } = render({
 				containerStyle: `position: fixed; inset: 0; height: auto`,
