@@ -401,7 +401,7 @@ describe("Components/Modal", () => {
 			viewport.dispatchEvent(new Event("resize"));
 			await new Promise(requestAnimationFrame);
 
-			// Keyboard is reported before it slides in, so the modal is still at its full height
+			// Final keyboard height is reported while it's still sliding in, so the modal is still at its full height
 			expect(getBottom()).toBe(bottom);
 			await waitForAnimations(el);
 			expect(getBottom()).toBe(keyboardTop);

@@ -311,22 +311,20 @@ describe("keyboard/handOverKeyboardPan", () => {
 	});
 
 	describe("taps", () => {
-		test("focuses the tapped field without scrolling to it and passes the click with its mouse events on", () => {
+		test("focuses the tapped field without scrolling to it and passes the click on", () => {
 			const { scrollEl, fieldEl } = render({ blurred: true });
 			const handleClick = vi.fn();
 			release = handOverKeyboardPan();
 			scrollEl.scrollTop = 0;
 			fieldEl.style.opacity = "0.5";
-			["mousedown", "mouseup", "click"].forEach((type) =>
-				fieldEl.addEventListener(type, (e) => handleClick(e.type))
-			);
+			fieldEl.addEventListener("click", handleClick);
 
 			const end = tap(fieldEl);
 
 			expect(end.defaultPrevented).toBe(true);
 			expect(document.activeElement).toBe(fieldEl);
 			expect(scrollEl.scrollTop).toBe(0);
-			expect(handleClick.mock.calls).toEqual([["mousedown"], ["mouseup"], ["click"]]);
+			expect(handleClick).toHaveBeenCalledTimes(1);
 			expect(fieldEl.style.opacity).toBe("0.5");
 			expect(fieldEl.style.transform).toBe("");
 			expect(fieldEl.style.transition).toBe("");
@@ -348,37 +346,6 @@ describe("keyboard/handOverKeyboardPan", () => {
 			expect((fieldEl as HTMLInputElement).selectionEnd).toBe(position.offset);
 		});
 
-		test("focuses the tapped editor with the caret where it was tapped and reveals its line", async () => {
-			const { scrollEl, endScrollTop } = render({
-				blurred: true,
-				field: `<input /><div contenteditable="true" style="line-height: 20px">
-					<p style="margin: 0">First line</p>
-					<p style="margin: 0"><b>Reshaped keyboard handling</b></p>
-				</div>`,
-			});
-			release = handOverKeyboardPan();
-			const editorEl = document.querySelector<HTMLElement>("[contenteditable]")!;
-			const textEl = editorEl.querySelector("b")!;
-			const rect = textEl.getBoundingClientRect();
-			const position = document.caretPositionFromPoint(rect.left + 20, rect.top + 10)!;
-
-			expect(tap(textEl).defaultPrevented).toBe(true);
-			expect(document.activeElement).toBe(editorEl);
-
-			const selection = window.getSelection()!;
-			expect(selection.isCollapsed).toBe(true);
-			expect(selection.anchorNode).toBe(textEl.firstChild);
-			expect(position.offset).toBeGreaterThan(0);
-			expect(selection.anchorOffset).toBe(position.offset);
-
-			resize(window.innerHeight - 100);
-			await frame();
-
-			expect(window.scrollY).toBe(0);
-			expect(scrollEl.scrollTop).toBeGreaterThan(endScrollTop);
-			expect(textEl.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight - 100);
-		});
-
 		test("leaves the taps that select the text, move the caret or scroll to the browser", () => {
 			const { fieldEl } = render({ blurred: true });
 			release = handOverKeyboardPan();
@@ -393,15 +360,14 @@ describe("keyboard/handOverKeyboardPan", () => {
 			expect(tap(fieldEl).defaultPrevented).toBe(false);
 		});
 
-		test("leaves other elements, a zoomed page and a page the user can scroll alone", () => {
+		test("leaves editors, other elements, a zoomed page and a page the user can scroll alone", () => {
 			const { fieldEl, staticEl } = render({
 				blurred: true,
-				field:
-					'<input style="display: block" /><div contenteditable="true"><p contenteditable="false">Embed</p></div>',
+				field: '<input style="display: block" /><div contenteditable="true">Editor</div>',
 			});
 			release = handOverKeyboardPan();
 
-			expect(tap(document.querySelector("[contenteditable=false]")!).defaultPrevented).toBe(false);
+			expect(tap(document.querySelector("[contenteditable]")!).defaultPrevented).toBe(false);
 			expect(tap(staticEl).defaultPrevented).toBe(false);
 
 			viewport.scale = 2;
