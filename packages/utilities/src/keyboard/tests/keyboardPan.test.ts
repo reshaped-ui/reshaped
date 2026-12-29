@@ -477,9 +477,10 @@ describe("keyboard/handOverKeyboardPan", () => {
 
 			const hidden =
 				fieldEl.getBoundingClientRect().bottom - scrollEl.getBoundingClientRect().bottom;
-			expect(hidden).toBeLessThanOrEqual(0);
-			expect(scrollEl.scrollTop).toBeGreaterThanOrEqual(endScrollTop + 100);
-			expect(parseFloat(scrollEl.style.paddingBottom) || 0).toBeLessThanOrEqual(17);
+			// Same gap as in the container that is resized at once
+			expect(Math.round(hidden)).toBe(-16);
+			expect(scrollEl.scrollTop).toBeCloseTo(endScrollTop + 116, 0);
+			expect(parseFloat(scrollEl.style.paddingBottom)).toBeLessThanOrEqual(17);
 			expect(window.scrollY).toBe(0);
 		});
 

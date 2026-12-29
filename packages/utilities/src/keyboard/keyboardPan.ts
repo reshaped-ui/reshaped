@@ -51,22 +51,6 @@ const getTappedField = (target: EventTarget | null) => {
 	return editor;
 };
 
-/**
- * Safari decides how far to pan the page at the moment the field gets focused.
- * Scrolling is prevented for the focus, and the field is also moved out of reach for the time of the call
- * since Safari can still pan for the fields inside transformed content.
- * Styles are back before the next paint
- */
-const focusWithoutPan = (field: HTMLElement) => {
-	styleCache.set(field, { transition: "none", opacity: "0", transform: "translateY(-2000px)" });
-
-	try {
-		field.focus({ preventScroll: true });
-	} finally {
-		styleCache.reset(field);
-	}
-};
-
 /** Page is resized to fit above the open keyboard instead of being covered by it, see isKeyboardOpen */
 const isLayoutResized = () => isKeyboardOpen() && !getVirtualKeyboard().height;
 
@@ -79,9 +63,10 @@ const getCaretPosition = (x: number, y: number) => {
 	return range && { node: range.startContainer, offset: range.startOffset };
 };
 
+type CaretPosition = ReturnType<typeof getCaretPosition>;
+
 /** Caret goes where the field was tapped when the browser can resolve it, and stays where the focus has put it otherwise */
-const placeCaret = (field: HTMLElement, x: number, y: number) => {
-	const position = getCaretPosition(x, y);
+const placeCaret = (field: HTMLElement, position: CaretPosition) => {
 	if (!position) return;
 
 	if (!isTextControl(field)) {
@@ -93,6 +78,23 @@ const placeCaret = (field: HTMLElement, x: number, y: number) => {
 
 	if (position.node !== field || field.selectionStart === null) return;
 	field.setSelectionRange(position.offset, position.offset);
+};
+
+/**
+ * Safari decides how far to pan the page at the moment the field gets focused, and again when the caret of an editor moves.
+ * Scrolling is prevented for the focus, and the field is also moved out of reach for the time of the call
+ * since Safari can still pan for the fields inside transformed content.
+ * Styles are back before the next paint
+ */
+const focusWithoutPan = (field: HTMLElement, position: CaretPosition) => {
+	styleCache.set(field, { transition: "none", opacity: "0", transform: "translateY(-2000px)" });
+
+	try {
+		field.focus({ preventScroll: true });
+		if (document.activeElement === field) placeCaret(field, position);
+	} finally {
+		styleCache.reset(field);
+	}
 };
 
 /** Area to keep above the keyboard: the whole input or textarea, or the line with the caret in an editor */
@@ -249,7 +251,7 @@ export const handOverKeyboardPan = () => {
 	 * Container that is still moving with the keyboard is followed on every frame, without adding room to it
 	 * since it gets the room by the time it stops
 	 */
-	const reveal = (args?: { settled?: boolean }) => {
+	const reveal = (args?: { settled?: boolean; following?: boolean }) => {
 		const field = document.activeElement;
 		const keyboard = getVirtualKeyboard();
 		const resized = isLayoutResized();
@@ -272,15 +274,17 @@ export const handOverKeyboardPan = () => {
 		// Field taller than the visible area keeps its start on screen
 		const room = Math.max(0, rect.top - Math.max(0, containerRect?.top ?? 0));
 
-		const distance = Math.min(hidden + REVEAL_GAP, room);
+		// Field that was already revealed for the moving container keeps its gap until the container stops
+		const following = hidden >= 1 || args?.following;
+		const distance = following ? Math.max(0, Math.min(hidden + REVEAL_GAP, room)) : 0;
 
 		if (moving) {
-			if (hidden >= 1) container!.scrollTop += distance;
-			frame = requestAnimationFrame(() => reveal(args));
+			container!.scrollTop += distance;
+			frame = requestAnimationFrame(() => reveal({ ...args, following }));
 			return;
 		}
 
-		if (hidden >= 1) scrollContainer(container, distance);
+		if (distance >= 1) scrollContainer(container, distance);
 		if (containerOnly) return;
 
 		const left = getFieldRect(field).bottom - keyboard.top;
@@ -335,10 +339,10 @@ export const handOverKeyboardPan = () => {
 		if (Math.hypot(touch.clientX - drag.x, touch.clientY - drag.y) > TAP_DISTANCE) return;
 
 		e.preventDefault();
-		focusWithoutPan(field);
+		// Resolved before the field is moved out of reach for the focus
+		focusWithoutPan(field, getCaretPosition(touch.clientX, touch.clientY));
 		// Field that has refused the focus, or passed it on, isn't ours to handle
 		tapped = document.activeElement === field ? field : null;
-		if (tapped) placeCaret(field, touch.clientX, touch.clientY);
 
 		const eventInit = {
 			bubbles: true,
