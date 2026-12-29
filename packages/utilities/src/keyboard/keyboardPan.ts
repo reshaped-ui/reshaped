@@ -48,21 +48,61 @@ const getTappedField = (target: Element) => {
 	return isKeyboardField(field) ? field : null;
 };
 
+/** Position in the text at the point */
+const getCaretPosition = (x: number, y: number) => {
+	const position = document.caretPositionFromPoint?.(x, y);
+	if (position) return { node: position.offsetNode, offset: position.offset };
+
+	// Safari only supports the standard method since 26.2
+	const range = document.caretRangeFromPoint?.(x, y);
+	return range && { node: range.startContainer, offset: range.startOffset };
+};
+
+/**
+ * Safari counts the position in a textarea from its last line break instead of the start of its text,
+ * so it's resolved in a copy of the textarea rendered over it for the time of the call
+ */
+const getTextareaOffset = (field: HTMLTextAreaElement, x: number, y: number) => {
+	const rect = field.getBoundingClientRect();
+	const mirrorEl = document.createElement("div");
+
+	const style = window.getComputedStyle(field);
+	for (const property of style) {
+		mirrorEl.style.setProperty(property, style.getPropertyValue(property));
+	}
+	Object.assign(mirrorEl.style, {
+		position: "fixed",
+		inset: `${rect.top}px auto auto ${rect.left}px`,
+		margin: "0",
+		transform: "none",
+		transition: "none",
+		pointerEvents: "auto",
+		zIndex: "2147483647",
+	});
+	// Line break at the end isn't rendered, so the empty last line of the text gets one more
+	mirrorEl.textContent = `${field.value}\n`;
+	document.body.appendChild(mirrorEl);
+	mirrorEl.scrollTop = field.scrollTop;
+
+	const position = getCaretPosition(x, y);
+	const resolved = position && position.node === mirrorEl.firstChild;
+	mirrorEl.remove();
+
+	return resolved ? position.offset : null;
+};
+
 /** Caret goes where the field was tapped when the browser can resolve it, and stays where the focus puts it otherwise */
 const placeCaret = (field: HTMLElement, x: number, y: number) => {
-	const position = document.caretPositionFromPoint?.(x, y);
-	// Safari only supports the standard method since 26.2
-	const range = position ? null : document.caretRangeFromPoint?.(x, y);
-	const node = position?.offsetNode ?? range?.startContainer;
-	const offset = position?.offset ?? range?.startOffset ?? 0;
+	const position = getCaretPosition(x, y);
+	if (!position || !field.contains(position.node)) return;
 
-	if (!node || !field.contains(node)) return;
-
-	// Inputs keep their own selection, separate from the one of the page
-	if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
-		if (field.selectionStart !== null) field.setSelectionRange(offset, offset);
+	if (field instanceof HTMLTextAreaElement) {
+		const offset = getTextareaOffset(field, x, y);
+		if (offset !== null) field.setSelectionRange(offset, offset);
+	} else if (field instanceof HTMLInputElement) {
+		if (field.selectionStart !== null) field.setSelectionRange(position.offset, position.offset);
 	} else {
-		window.getSelection()?.collapse(node, offset);
+		window.getSelection()?.collapse(position.node, position.offset);
 	}
 };
 

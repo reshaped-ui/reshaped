@@ -400,6 +400,39 @@ describe("keyboard/handOverKeyboardPan", () => {
 			expect(getCaret()).toEqual(caret);
 		});
 
+		test("places the caret in the tapped line of a textarea", () => {
+			const value = `First line\n${"Wrapped text ".repeat(20)}\nThird line\n\nLast line`;
+			const { fieldEl } = render({
+				blurred: true,
+				field: `<textarea style="display: block; width: 200px; height: 120px; padding: 7px; border: 3px solid; line-height: 20px; font-size: 16px">${value}</textarea>`,
+			});
+			release = handOverKeyboardPan();
+			const textareaEl = fieldEl as HTMLTextAreaElement;
+			textareaEl.scrollTop = 60;
+			const original = document.caretPositionFromPoint.bind(document);
+			const rect = textareaEl.getBoundingClientRect();
+			const expected = original(rect.left + 20, rect.top + 70)!.offset;
+			// Safari counts the position from the last line break for the text that was typed or rendered with the textarea
+			const spy = vi.spyOn(document, "caretPositionFromPoint").mockImplementation((x, y) => {
+				const position = original(x, y);
+				if (position?.offsetNode !== textareaEl) return position;
+
+				const lineStart = value.lastIndexOf("\n", position.offset - 1) + 1;
+				return { ...position, offsetNode: textareaEl, offset: position.offset - lineStart };
+			});
+
+			try {
+				tap(textareaEl, { y: 70 });
+			} finally {
+				spy.mockRestore();
+			}
+
+			expect(expected).toBeGreaterThan(value.indexOf("Wrapped"));
+			expect(textareaEl.selectionStart).toBe(expected);
+			expect(textareaEl.selectionEnd).toBe(expected);
+			expect(document.body.children).toHaveLength(1);
+		});
+
 		test.each([
 			["textarea", '<textarea style="display: block; height: 600px"></textarea>'],
 			["editor", '<div contenteditable="true" style="height: 600px"></div>'],
