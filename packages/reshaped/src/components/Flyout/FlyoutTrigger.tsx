@@ -12,6 +12,7 @@ const FlyoutTrigger: React.FC<T.TriggerProps> = (props) => {
 		flyout,
 		handleFocus,
 		handleBlur,
+		handleTriggerPointerEnter,
 		handleTriggerMouseEnter,
 		handleMouseLeave,
 		handleTouchStart,
@@ -31,6 +32,7 @@ const FlyoutTrigger: React.FC<T.TriggerProps> = (props) => {
 	}
 
 	if (triggerType === "hover") {
+		childrenAttributes.onPointerEnter = handleTriggerPointerEnter;
 		childrenAttributes.onMouseEnter = handleTriggerMouseEnter;
 		childrenAttributes.onMouseLeave = handleMouseLeave;
 		childrenAttributes.onTouchStart = handleTouchStart;
