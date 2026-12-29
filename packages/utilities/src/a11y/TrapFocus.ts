@@ -29,6 +29,9 @@ class TrapFocus {
 
 	#trigger: FocusableElement | null = null;
 
+	/** Last focused element inside the root, stays set after the element is removed */
+	#lastFocusedEl: HTMLElement | null = null;
+
 	#options: TrapOptions & { pseudoFocus?: boolean } = {};
 
 	trapped?: boolean;
@@ -109,6 +112,8 @@ class TrapFocus {
 	};
 
 	#removeListeners = () => {
+		this.#root?.removeEventListener("focusin", this.#handleFocusIn);
+
 		const shadowRoot = getShadowRoot(this.#root);
 		const el = shadowRoot ?? document;
 
@@ -127,19 +132,24 @@ class TrapFocus {
 		});
 	};
 
+	#handleFocusIn = (event: FocusEvent) => {
+		this.#lastFocusedEl = event.target as HTMLElement;
+	};
+
 	/**
-	 * Pressing the area around the trapped content, like the modal overlay, moves the focus to the element wrapping it.
-	 * That's different from losing the focus together with a removed element, which resets it to the body.
+	 * Browsers reset the focus to the body when the focused element is removed.
+	 * Focus moved any other way, e.g. by pressing the modal overlay, is not lost and stays where it is
 	 */
-	#isFocusOnWrapper = () => {
-		// Real focus always stays outside of the content when pseudo focus is used
-		if (!this.#root || this.#options.pseudoFocus) return false;
+	#isFocusLost = () => {
+		if (!this.#root) return false;
 
 		const activeEl = getActiveElement(this.#root);
-		if (!activeEl || activeEl === document.body || activeEl === document.documentElement)
-			return false;
+		if (this.#root.contains(activeEl)) return false;
+		// Real focus always stays outside with the pseudo focus, so it's only missing when its element is removed
+		if (this.#options.pseudoFocus) return true;
+		if (activeEl && activeEl !== document.body) return false;
 
-		return activeEl.contains(this.#root);
+		return !this.#root.contains(this.#lastFocusedEl);
 	};
 
 	/**
@@ -208,10 +218,11 @@ class TrapFocus {
 				return;
 			}
 
-			// Active trap: keep the focus inside the region if it escaped.
+			// Active trap: return the focus to the region if the focused element was removed.
+			// Content can have nothing to focus at that point, e.g. while it's loading,
+			// so the focus is returned once there is something focusable again.
 			if (!this.#isLast()) return;
-			if (this.#root.contains(getActiveElement(this.#root))) return;
-			if (this.#isFocusOnWrapper()) return;
+			if (!this.#isFocusLost()) return;
 
 			const focusable = this.#getFocusable();
 			if (!focusable.length) return;
@@ -219,6 +230,9 @@ class TrapFocus {
 		});
 
 		this.#mutationObserver.observe(root, { childList: true, subtree: true });
+
+		this.#lastFocusedEl = root.contains(this.#trigger) ? this.#trigger : null;
+		root.addEventListener("focusin", this.#handleFocusIn);
 
 		this.#activate();
 	};
@@ -234,6 +248,7 @@ class TrapFocus {
 			// A deferred (never-trapped) empty container may still be observing for
 			// focusable content — disconnect it so it can't trap after release.
 			this.#mutationObserver?.disconnect();
+			this.#removeListeners();
 			return;
 		}
 		this.trapped = false;
