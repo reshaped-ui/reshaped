@@ -38,11 +38,16 @@ const drag = (target: Element, distance: { x?: number; y?: number }) => {
 /** Taps the element, returns the event of the finger leaving the screen */
 const tap = (
 	target: Element,
-	args?: { duration?: number; move?: number; cancelable?: boolean }
+	args?: { duration?: number; move?: number; cancelable?: boolean; y?: number }
 ) => {
 	const rect = target.getBoundingClientRect();
 	const point = (move = 0) =>
-		new Touch({ identifier: 1, target, clientX: rect.left + 20 + move, clientY: rect.top + 10 });
+		new Touch({
+			identifier: 1,
+			target,
+			clientX: rect.left + 20 + move,
+			clientY: rect.top + (args?.y ?? 10),
+		});
 	const start = new TouchEvent("touchstart", { bubbles: true, touches: [point()] });
 	const end = new TouchEvent("touchend", {
 		bubbles: true,
@@ -311,23 +316,21 @@ describe("keyboard/handOverKeyboardPan", () => {
 	});
 
 	describe("taps", () => {
-		test("focuses the tapped field without scrolling to it and passes the click on", () => {
+		test("focuses the tapped field without scrolling to it and passes the click with its mouse events on", () => {
 			const { scrollEl, fieldEl } = render({ blurred: true });
 			const handleClick = vi.fn();
 			release = handOverKeyboardPan();
 			scrollEl.scrollTop = 0;
-			fieldEl.style.opacity = "0.5";
-			fieldEl.addEventListener("click", handleClick);
+			["mousedown", "mouseup", "click"].forEach((type) =>
+				fieldEl.addEventListener(type, (e) => handleClick(e.type))
+			);
 
 			const end = tap(fieldEl);
 
 			expect(end.defaultPrevented).toBe(true);
 			expect(document.activeElement).toBe(fieldEl);
 			expect(scrollEl.scrollTop).toBe(0);
-			expect(handleClick).toHaveBeenCalledTimes(1);
-			expect(fieldEl.style.opacity).toBe("0.5");
-			expect(fieldEl.style.transform).toBe("");
-			expect(fieldEl.style.transition).toBe("");
+			expect(handleClick.mock.calls).toEqual([["mousedown"], ["mouseup"], ["click"]]);
 		});
 
 		test("places the caret where the field was tapped", () => {
@@ -346,6 +349,71 @@ describe("keyboard/handOverKeyboardPan", () => {
 			expect((fieldEl as HTMLInputElement).selectionEnd).toBe(position.offset);
 		});
 
+		test.each([
+			["input", '<label>Label <input value="Text" /></label>', "label"],
+			["textarea", '<label for="field">Label</label><textarea id="field">Text</textarea>', "label"],
+			["editor", '<div contenteditable="true"><p>Text</p></div>', "p"],
+		])("focuses the %s before the browser does", (_, field, target) => {
+			render({ blurred: true, field });
+			release = handOverKeyboardPan();
+			const handleFocus = vi.fn();
+			const fieldEl = document.querySelector("input, textarea, [contenteditable]")!;
+			fieldEl.addEventListener("focus", handleFocus);
+
+			expect(tap(document.querySelector(target)!).defaultPrevented).toBe(true);
+			expect(document.activeElement).toBe(fieldEl);
+			expect(handleFocus).toHaveBeenCalledTimes(1);
+		});
+
+		test("places the caret of an editor where it was tapped before it's focused", () => {
+			render({
+				blurred: true,
+				field: '<div contenteditable="true"><p>First</p><p>Reshaped keyboard handling</p></div>',
+			});
+			release = handOverKeyboardPan();
+			const editorEl = document.querySelector<HTMLElement>("[contenteditable]")!;
+			const lineEl = editorEl.lastElementChild!;
+			const rect = lineEl.getBoundingClientRect();
+			const position = document.caretPositionFromPoint(rect.left + 20, rect.top + 10)!;
+			const getCaret = () => {
+				const { anchorNode, anchorOffset } = window.getSelection()!;
+				return { node: anchorNode, offset: anchorOffset };
+			};
+			const caret = { node: lineEl.firstChild, offset: position.offset };
+			let focusCaret;
+			editorEl.addEventListener("focus", () => (focusCaret = getCaret()));
+
+			tap(lineEl);
+
+			expect(position.offset).toBeGreaterThan(0);
+			expect(focusCaret).toEqual(caret);
+			expect(getCaret()).toEqual(caret);
+		});
+
+		test.each([
+			["textarea", '<textarea style="display: block; height: 600px"></textarea>'],
+			["editor", '<div contenteditable="true" style="height: 600px"></div>'],
+		])(
+			"reveals the tapped line of the %s that doesn't fit above the keyboard",
+			async (_, field) => {
+				const { scrollEl } = render({ blurred: true, field });
+				release = handOverKeyboardPan();
+				const fieldEl = document.querySelector("textarea, [contenteditable]")!;
+				// Line at the bottom of the container, 250px from the start of the field
+				scrollEl.scrollTop += fieldEl.getBoundingClientRect().top - (window.innerHeight - 270);
+				const lineY = 260;
+
+				tap(fieldEl, { y: lineY });
+				resize(window.innerHeight - 100);
+				await frame();
+
+				const lineTop = fieldEl.getBoundingClientRect().top + lineY;
+				expect(lineTop).toBeLessThan(window.innerHeight - 100);
+				expect(lineTop).toBeGreaterThan(window.innerHeight - 200);
+				expect(window.scrollY).toBe(0);
+			}
+		);
+
 		test("leaves the taps that select the text, move the caret or scroll to the browser", () => {
 			const { fieldEl } = render({ blurred: true });
 			release = handOverKeyboardPan();
@@ -360,14 +428,17 @@ describe("keyboard/handOverKeyboardPan", () => {
 			expect(tap(fieldEl).defaultPrevented).toBe(false);
 		});
 
-		test("leaves editors, other elements, a zoomed page and a page the user can scroll alone", () => {
+		test("leaves other elements, a zoomed page and a page the user can scroll alone", () => {
 			const { fieldEl, staticEl } = render({
 				blurred: true,
-				field: '<input style="display: block" /><div contenteditable="true">Editor</div>',
+				field: `<input style="display: block" />
+					<div contenteditable="true"><p contenteditable="false">Embed</p></div>
+					<label><input /><a href="#">Link</a></label>`,
 			});
 			release = handOverKeyboardPan();
 
-			expect(tap(document.querySelector("[contenteditable]")!).defaultPrevented).toBe(false);
+			expect(tap(document.querySelector("[contenteditable=false]")!).defaultPrevented).toBe(false);
+			expect(tap(document.querySelector("label a")!).defaultPrevented).toBe(false);
 			expect(tap(staticEl).defaultPrevented).toBe(false);
 
 			viewport.scale = 2;
