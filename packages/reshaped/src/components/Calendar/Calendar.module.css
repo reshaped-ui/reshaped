@@ -25,6 +25,7 @@
 	padding: var(--rs-unit-x0-5);
 	isolation: isolate;
 	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
 
 	&:empty {
 		cursor: default;
