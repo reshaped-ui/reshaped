@@ -169,22 +169,10 @@
 			--rs-modal-stack-to: calc(
 				var(--rs-modal-stack-own-height) - var(--rs-modal-stack-height) - var(--rs-modal-stack-lift)
 			);
+			--rs-modal-stack-growth: calc(var(--rs-modal-stack-from) - var(--rs-modal-stack-to));
+			--rs-modal-stack-travel: var(--rs-modal-stack-height);
 
-			/* Top side of the front modal, minus the space the modal peeks out from behind it */
-			--rs-modal-stack-edge: calc(
-				var(--rs-modal-stack-own-height) - var(--rs-modal-stack-height) *
-					var(--rs-modal-stack-open) - var(--rs-modal-stack-lift)
-			);
-
-			transform: translate(
-					0,
-					min(
-						var(--rs-modal-stack-from) +
-							max(0px, var(--rs-modal-stack-to) - var(--rs-modal-stack-from)) *
-							var(--rs-modal-stack-open),
-						var(--rs-modal-stack-edge)
-					)
-				)
+			transform: translate(0, calc(var(--rs-modal-stack-from) - var(--rs-modal-stack-change)))
 				scale(var(--rs-modal-stack-scale));
 		}
 	}
@@ -226,7 +214,7 @@
 
 		/**
 		 * Gets the width of the modal in front of it, so its width only changes when their sizes are different.
-		 * When the front modal is wider, it keeps its width until the front modal pushes it with its far side.
+		 * When the front modal is wider, its far side slides together with the front modal and slows down to its own width.
 		 * It peeks out from behind the far side of the front modal by moving towards it while it scales down,
 		 * so the modals of the same size don't resize their content
 		 */
@@ -234,19 +222,10 @@
 		[dir="rtl"] &.--active.--stacked {
 			--rs-modal-stack-from: var(--rs-modal-stack-next-width);
 			--rs-modal-stack-to: var(--rs-modal-stack-width);
+			--rs-modal-stack-growth: calc(var(--rs-modal-stack-to) - var(--rs-modal-stack-from));
+			--rs-modal-stack-travel: calc(var(--rs-modal-stack-width) + var(--rs-modal-inset-start));
 
-			/* Far side of the front modal */
-			--rs-modal-stack-edge: calc(
-				(var(--rs-modal-stack-width) + var(--rs-modal-inset-start)) * var(--rs-modal-stack-open) -
-					var(--rs-modal-inset-start)
-			);
-
-			width: max(
-				var(--rs-modal-stack-from) -
-					max(0px, var(--rs-modal-stack-from) - var(--rs-modal-stack-to)) *
-					var(--rs-modal-stack-open),
-				var(--rs-modal-stack-edge)
-			);
+			width: calc(var(--rs-modal-stack-from) + var(--rs-modal-stack-change));
 			transform: translate(var(--rs-modal-stack-shift), 0) scale(var(--rs-modal-stack-scale));
 		}
 
@@ -293,7 +272,7 @@
 
 		/**
 		 * Gets the width of the modal in front of it, so its width only changes when their sizes are different.
-		 * When the front modal is wider, it keeps its width until the front modal pushes it with its far side.
+		 * When the front modal is wider, its far side slides together with the front modal and slows down to its own width.
 		 * It peeks out from behind the far side of the front modal by moving towards it while it scales down,
 		 * so the modals of the same size don't resize their content
 		 */
@@ -301,19 +280,10 @@
 		[dir="rtl"] &.--active.--stacked {
 			--rs-modal-stack-from: var(--rs-modal-stack-next-width);
 			--rs-modal-stack-to: var(--rs-modal-stack-width);
+			--rs-modal-stack-growth: calc(var(--rs-modal-stack-to) - var(--rs-modal-stack-from));
+			--rs-modal-stack-travel: calc(var(--rs-modal-stack-width) + var(--rs-modal-inset-end));
 
-			/* Far side of the front modal */
-			--rs-modal-stack-edge: calc(
-				(var(--rs-modal-stack-width) + var(--rs-modal-inset-end)) * var(--rs-modal-stack-open) -
-					var(--rs-modal-inset-end)
-			);
-
-			width: max(
-				var(--rs-modal-stack-from) -
-					max(0px, var(--rs-modal-stack-from) - var(--rs-modal-stack-to)) *
-					var(--rs-modal-stack-open),
-				var(--rs-modal-stack-edge)
-			);
+			width: calc(var(--rs-modal-stack-from) + var(--rs-modal-stack-change));
 			transform: translate(calc(-1 * var(--rs-modal-stack-shift)), 0)
 				scale(var(--rs-modal-stack-scale));
 		}
@@ -358,7 +328,7 @@
  * Modal stacked behind other modals opened after it with the same position, sizes are applied in useModalStack.ts.
  * Its position follows the rendered position of the front modal with the open fraction of the front modal:
  * it moves from the position it has without the front modal to its stacked position,
- * and when the front modal is larger, it stays in place until the front modal pushes it with its edge
+ * and when the front modal is larger, it slides together with its edge and gradually slows down to its own position
  */
 .--stacked {
 	--rs-modal-stack-open: calc(1 - var(--rs-modal-stack-progress));
@@ -373,6 +343,22 @@
 	--rs-modal-stack-shift: calc(
 		var(--rs-modal-stack-prev-lift) +
 			(var(--rs-modal-stack-lift) - var(--rs-modal-stack-prev-lift)) * var(--rs-modal-stack-open)
+	);
+
+	/**
+	 * Growth is the size difference between the stacked position and the position without the front modal,
+	 * travel is the distance the front modal slides for.
+	 * When the front modal is larger, the change is eased with a power curve. Its exponent is travel / growth,
+	 * so it starts with the speed of the front modal, never gets behind its edge and slows down without a sudden stop.
+	 * tan(atan2()) divides lengths into a number, dividing them in calc() is not supported in all browsers
+	 */
+	--rs-modal-stack-exponent: tan(
+		atan2(var(--rs-modal-stack-travel), max(1px, var(--rs-modal-stack-growth)))
+	);
+	--rs-modal-stack-change: calc(
+		min(0px, var(--rs-modal-stack-growth)) * var(--rs-modal-stack-open) +
+			max(0px, var(--rs-modal-stack-growth)) *
+			pow(var(--rs-modal-stack-open), var(--rs-modal-stack-exponent))
 	);
 
 	pointer-events: none;
