@@ -355,13 +355,14 @@ describe("Components/Modal", () => {
 			await userEvent.click(page.getByRole("button", { name: "Open dialog" }));
 			const root = page.getByRole("dialog");
 			await expect.element(root).toBeInTheDocument();
-			// Bottom modal background reaches under the keyboard, while its content ends above it
+			// Modal attached to the bottom reaches under the keyboard, while its content ends above it
 			const getBottom = () => {
 				const el = root.element();
 				return el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom);
 			};
 			await Promise.all(document.getAnimations().map((animation) => animation.finished));
 			const bottom = getBottom();
+			const box = JSON.stringify(root.element().getBoundingClientRect());
 
 			try {
 				// On-screen keyboard shrinks the visual viewport without changing the layout
@@ -369,6 +370,10 @@ describe("Components/Modal", () => {
 				viewport.dispatchEvent(new Event("resize"));
 
 				await expect.poll(getBottom).toBeLessThanOrEqual(keyboardTop);
+				// Keyboard slides over the side modal, so the page behind it isn't uncovered before the keyboard is there
+				if (position === "start" || position === "end") {
+					expect(JSON.stringify(root.element().getBoundingClientRect())).toBe(box);
+				}
 			} finally {
 				// @ts-expect-error Removes the stubbed value from the viewport itself
 				delete viewport.height;

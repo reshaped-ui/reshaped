@@ -149,6 +149,7 @@ const Modal: FC<T.Props> = (props) => {
 				// except for the blur that is applied to the overlay itself
 				sheet && (blurred ? s["overlay--sheet-fade"] : s["overlay--sheet"]),
 				stack.nested && s["overlay--nested"],
+				clientPosition === "center" && s["overlay--center"],
 				overlayClassName,
 			]}
 			backdropClassName={[sheet && s["overlay--sheet-fade"], stack.nested && s["backdrop--nested"]]}

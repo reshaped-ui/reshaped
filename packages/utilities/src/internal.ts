@@ -27,7 +27,7 @@ export type { Coordinates } from "./types/global";
 export {
 	getSafeAreaVariables,
 	getVirtualKeyboard,
-	handOverIOSKeyboardPan,
+	preventIOSKeyboardPan,
 	isVirtualKeyboardOnScreen,
 	subscribeVirtualKeyboard,
 	type VirtualKeyboard,
