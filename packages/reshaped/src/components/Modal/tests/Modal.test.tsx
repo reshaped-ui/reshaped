@@ -6,6 +6,7 @@ import { isVirtualKeyboardOnScreen } from "@reshaped/utilities/internal";
 import Button from "@/components/Button";
 import Dismissible from "@/components/Dismissible";
 import Modal from "@/components/Modal";
+import TextField from "@/components/TextField";
 import useToggle from "@/hooks/useToggle";
 import { render } from "@/tests/render";
 
@@ -317,6 +318,44 @@ describe("Components/Modal", () => {
 		await vi.waitFor(() => expect(handleClose).toHaveBeenCalledWith({ reason: "escape-key" }));
 		await expect.element(dialog).not.toBeInTheDocument();
 		await expect.element(field).toHaveFocus();
+	});
+
+	test("closing with an overlay click doesn't focus the fields inside", async () => {
+		const handleFocus = vi.fn();
+		const handleAfterOpen = vi.fn();
+		const Component = () => {
+			const toggle = useToggle();
+
+			return (
+				<>
+					<Button onClick={() => toggle.activate()}>Open</Button>
+					<Modal
+						active={toggle.active}
+						position="bottom"
+						autoFocus={false}
+						ariaLabel="Select"
+						onClose={() => toggle.deactivate()}
+						onAfterOpen={handleAfterOpen}
+					>
+						<TextField name="option" inputAttributes={{ onFocus: handleFocus }} />
+					</Modal>
+				</>
+			);
+		};
+		await render(<Component />);
+		const trigger = page.getByRole("button", { name: "Open" });
+		const dialog = page.getByRole("dialog", { name: "Select" });
+
+		await userEvent.click(trigger);
+		await vi.waitFor(() => expect(handleAfterOpen).toHaveBeenCalledTimes(1));
+		await expect.element(dialog).toHaveFocus();
+
+		const overlay = dialog.element().closest("[role=presentation]")!;
+		await userEvent.click(overlay, { position: { x: 5, y: 5 } });
+
+		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(trigger).toHaveFocus();
+		expect(handleFocus).not.toHaveBeenCalled();
 	});
 
 	test("className, attributes", async () => {

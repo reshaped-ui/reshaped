@@ -128,6 +128,21 @@ class TrapFocus {
 	};
 
 	/**
+	 * Pressing the area around the trapped content, like the modal overlay, moves the focus to the element wrapping it.
+	 * That's different from losing the focus together with a removed element, which resets it to the body.
+	 */
+	#isFocusOnWrapper = () => {
+		// Real focus always stays outside of the content when pseudo focus is used
+		if (!this.#root || this.#options.pseudoFocus) return false;
+
+		const activeEl = getActiveElement(this.#root);
+		if (!activeEl || activeEl === document.body || activeEl === document.documentElement)
+			return false;
+
+		return activeEl.contains(this.#root);
+	};
+
+	/**
 	 * Establish the trap once there is something focusable inside.
 	 * Stays a no-op while the container is empty, so an empty container remains
 	 * deferred until its observer detects focusable content being added.
@@ -196,6 +211,7 @@ class TrapFocus {
 			// Active trap: keep the focus inside the region if it escaped.
 			if (!this.#isLast()) return;
 			if (this.#root.contains(getActiveElement(this.#root))) return;
+			if (this.#isFocusOnWrapper()) return;
 
 			const focusable = this.#getFocusable();
 			if (!focusable.length) return;

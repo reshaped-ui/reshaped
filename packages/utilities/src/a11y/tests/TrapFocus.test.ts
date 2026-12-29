@@ -128,6 +128,35 @@ describe("a11y/TrapFocus", () => {
 			expect(document.activeElement?.id).not.toBe("late");
 		});
 
+		test("moves focus back inside when the focused element is removed", async () => {
+			container.innerHTML = `<button id="btn1">Button 1</button><button id="btn2">Button 2</button>`;
+
+			const btn2 = container.querySelector("#btn2") as HTMLButtonElement;
+			const trap = new TrapFocus();
+			trap.trap(container, { initialFocusEl: btn2 });
+			btn2.remove();
+
+			await vi.waitFor(() => expect(document.activeElement?.id).toBe("btn1"));
+			trap.release();
+		});
+
+		test("keeps focus on the element wrapping the trapped content when the content changes", async () => {
+			container.tabIndex = -1;
+			container.innerHTML = `<div id="content"><input /><span></span></div>`;
+
+			const content = container.querySelector("#content") as HTMLElement;
+			const trap = new TrapFocus();
+			trap.trap(content);
+			container.focus();
+			content.querySelector("span")!.remove();
+
+			// Mutation observers are called before the next task
+			await new Promise((resolve) => setTimeout(resolve, 0));
+
+			expect(document.activeElement).toBe(container);
+			trap.release();
+		});
+
 		test("focuses initialFocusEl when provided", () => {
 			container.innerHTML = `
 				<button id="btn1">Button 1</button>
