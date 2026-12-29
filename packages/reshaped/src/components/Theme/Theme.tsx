@@ -18,7 +18,7 @@ const getThemeAttribute = (theme: NonNullable<T.Props["name"]>) => {
 const Theme: React.FC<T.Props> = (props) => <PrivateTheme {...props} />;
 
 export const PrivateTheme: React.FC<T.PrivateProps> = (props) => {
-	const { name, defaultName, colorMode, scoped, scopeRef, children, className } = props;
+	const { name, defaultName, colorMode, scoped, scopeRef, hidden, children, className } = props;
 	const [mounted, setMounted] = React.useState(false);
 	const [stateTheme, setStateTheme] = React.useState<T.Props["defaultName"]>(defaultName);
 	const globalColorMode = useGlobalColorMode();
@@ -29,7 +29,7 @@ export const PrivateTheme: React.FC<T.PrivateProps> = (props) => {
 	const parentColorMode = isRootProvider || scoped ? globalColorMode.mode : parentTheme.colorMode;
 	const invertedColorMode = parentColorMode === "light" ? "dark" : "light";
 	const usedColorMode = colorMode === "inverted" ? invertedColorMode : colorMode || parentColorMode;
-	const rootClassNames = classNames(s.root, className);
+	const rootClassNames = classNames(s.root, hidden && s["--hidden"], className);
 
 	const setRootTheme: T.ThemeContextData["setRootTheme"] = React.useCallback(
 		(theme) => {
@@ -82,6 +82,9 @@ export const PrivateTheme: React.FC<T.PrivateProps> = (props) => {
 			<div
 				className={rootClassNames}
 				ref={scopeRef}
+				// Focus traps skip the elements that are already hidden, so they don't change this attribute
+				// and it's always removed once the content is displayed again
+				aria-hidden={hidden || undefined}
 				data-rs-root={scoped ? true : undefined}
 				data-rs-theme={isRootProvider ? undefined : getThemeAttribute(usedTheme)}
 				/**

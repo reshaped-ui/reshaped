@@ -11,7 +11,7 @@ import {
 	waitForVirtualKeyboardClose,
 } from "@reshaped/utilities/internal";
 
-import Portal from "@/components/_private/Portal";
+import Portal, { usePortalScope } from "@/components/_private/Portal";
 import useHandlerRef from "@/hooks/useHandlerRef";
 import useHotkeys from "@/hooks/useHotkeys";
 import useIsDismissible from "@/hooks/useIsDismissible";
@@ -28,7 +28,8 @@ const getServerKeyboardHeight = () => 0;
 
 const Overlay: React.FC<T.Props> = (props) => {
 	const {
-		active,
+		active: passedActive,
+		keepMounted,
 		children,
 		transparent,
 		blurred,
@@ -45,6 +46,10 @@ const Overlay: React.FC<T.Props> = (props) => {
 		instanceRef,
 		attributes,
 	} = props;
+
+	// Overlay opened from another overlay that is closed but kept mounted is closed together with it
+	const parentScope = usePortalScope();
+	const active = passedActive && !parentScope.hidden;
 
 	// Selectors wrapped with refs to simplify working with useEffect dependency array
 	const onCloseRef = useHandlerRef(onClose);
@@ -296,7 +301,8 @@ const Overlay: React.FC<T.Props> = (props) => {
 		[transparent, isDismissible]
 	);
 
-	if (!rendered || !mounted) return null;
+	if (!mounted) return null;
+	if (!rendered && !keepMounted) return null;
 
 	const offsetStyle = {
 		"--rs-overlay-offset-x": containerRef ? `${offset[0]}px` : undefined,
@@ -310,7 +316,8 @@ const Overlay: React.FC<T.Props> = (props) => {
 	} as React.CSSProperties;
 
 	return (
-		<Portal targetRef={containerRef}>
+		// Displayed as soon as it's active, so it can be measured in the same commit
+		<Portal targetRef={containerRef} hidden={!rendered && !active}>
 			{/* Rendered outside the root to avoid being a part of its fixed container */}
 			<div
 				className={backdropClassNames}
@@ -318,7 +325,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 				ref={backdropRef}
 				aria-hidden="true"
 			/>
-			<Portal.Scope scopeRef={scopeRef}>
+			<Portal.Scope scopeRef={scopeRef} hidden={!rendered}>
 				{(ref) => (
 					<div
 						{...attributes}

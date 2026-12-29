@@ -3,7 +3,7 @@
 import React from "react";
 import ReactDOM from "react-dom";
 
-import Theme from "@/components/Theme";
+import { PrivateTheme } from "@/components/Theme";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useToggle from "@/hooks/useToggle";
 import type * as T from "./Portal.types";
@@ -20,7 +20,7 @@ export const usePortalScope = () => {
  * That gives Portal time to receive scope on first render
  */
 const Portal: React.FC<T.Props> = (props) => {
-	const { children, targetRef, colorMode } = props;
+	const { children, targetRef, colorMode, hidden } = props;
 	const mountedToggle = useToggle();
 	const rootRef = React.useRef<HTMLDivElement>(null);
 	const shadowRootRef = React.useRef<ShadowRoot | null>(null);
@@ -52,19 +52,25 @@ const Portal: React.FC<T.Props> = (props) => {
 
 	/* Preserve the current theme when rendered in body */
 	return [
-		ReactDOM.createPortal(<Theme colorMode={colorMode}>{children}</Theme>, targetEl),
+		ReactDOM.createPortal(
+			<PrivateTheme colorMode={colorMode} hidden={hidden}>
+				{children}
+			</PrivateTheme>,
+			targetEl
+		),
 		// Make sure this element doesn't affect components using :last-child when their children use portals
 		!mountedToggle.active && <div ref={rootRef} className={s.root} key="root" />,
 	];
 };
 
 export function PortalScope(props: T.ScopeProps<HTMLDivElement>): React.ReactNode {
-	const { children, scopeRef } = props;
+	const { children, scopeRef, hidden } = props;
+	const parentScope = usePortalScope();
 	const internalRef = React.useRef<HTMLDivElement>(null);
 	const ref = scopeRef || internalRef;
 
 	return (
-		<PortalScopeContext.Provider value={{ scopeRef: ref }}>
+		<PortalScopeContext.Provider value={{ scopeRef: ref, hidden: hidden || parentScope.hidden }}>
 			{children(ref)}
 		</PortalScopeContext.Provider>
 	);

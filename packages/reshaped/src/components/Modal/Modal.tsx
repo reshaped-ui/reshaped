@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, useRef, type FC } from "react";
 import { classNames } from "@reshaped/utilities";
 
+import { usePortalScope } from "@/components/_private/Portal";
 import Overlay, { type OverlayInstance } from "@/components/Overlay";
 import Text from "@/components/Text";
 import useElementId from "@/hooks/useElementId";
@@ -64,7 +65,8 @@ const Modal: FC<T.Props> = (props) => {
 		onClose,
 		onAfterClose,
 		onAfterOpen,
-		active,
+		active: passedActive,
+		keepMounted,
 		size,
 		padding = 4,
 		position = "center",
@@ -83,6 +85,9 @@ const Modal: FC<T.Props> = (props) => {
 		attributes,
 	} = props;
 	const id = useElementId();
+	// Modal opened from another modal that is closed but kept mounted is closed together with it
+	const parentScope = usePortalScope();
+	const active = passedActive && !parentScope.hidden;
 	const clientPosition = resolvePosition(useResponsiveClientValue(position)!);
 	const [titleMounted, setTitleMounted] = useState(false);
 	const [subtitleMounted, setSubtitleMounted] = useState(false);
@@ -103,7 +108,7 @@ const Modal: FC<T.Props> = (props) => {
 	});
 	// Modal stacked in front of another modal slides in over the overlay of the modal behind it
 	const blurred = blurredOverlay && !stack.nested;
-	const { dragging, handleTouchStart, handleTransitionEnd } = useModalDrag({
+	const { dragging, handleTouchStart, handleTransitionEnd, handleAfterClose } = useModalDrag({
 		position: clientPosition,
 		rootRef,
 		overlayRef,
@@ -132,11 +137,15 @@ const Modal: FC<T.Props> = (props) => {
 		<Overlay
 			instanceRef={overlayRef}
 			onClose={onClose}
-			onAfterClose={onAfterClose}
+			onAfterClose={() => {
+				handleAfterClose();
+				onAfterClose?.();
+			}}
 			onAfterOpen={onAfterOpen}
 			disableCloseOnClick={disableCloseOnOutsideClick}
 			trapFocusMode={trapFocusMode}
 			active={active}
+			keepMounted={keepMounted}
 			transparent={transparentOverlay}
 			blurred={blurred}
 			overflow={clientPosition === "center" ? "auto" : "hidden"}

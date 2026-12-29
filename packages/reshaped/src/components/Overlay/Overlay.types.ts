@@ -28,6 +28,12 @@ export type Props = {
 	children?: React.ReactNode | ((props: { active: boolean }) => React.ReactNode);
 	/** Control the visibility of the component. The component doesn't change it itself, set it to false in the onClose handler */
 	active?: boolean;
+	/** Keep the children mounted while the component is closed, so they preserve their state and don't load their data again.
+	 * Children are mounted together with the component, before it's opened for the first time.
+	 * Closed component is not displayed and is ignored by the keyboard navigation and screen readers
+	 * @default false
+	 */
+	keepMounted?: boolean;
 	/** Callback when the Escape key is pressed or the overlay is clicked outside of its content, the component doesn't close itself */
 	onClose?: (args: { reason: CloseReason }) => void;
 	/** Callback after the component close transition is complete */
