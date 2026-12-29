@@ -64,17 +64,6 @@ class Chain<T = unknown> {
 
 		return data;
 	}
-
-	removePreviousTill(id: ID, condition: (item: Item<T>) => boolean): T | undefined {
-		const target = this.get(id);
-		const data = this.remove(id);
-
-		if (!target || !target.previousId) return data;
-
-		const keepIterating = !condition(target);
-		if (keepIterating) return this.removePreviousTill(target.previousId, condition);
-		return data;
-	}
 }
 
 export default Chain;

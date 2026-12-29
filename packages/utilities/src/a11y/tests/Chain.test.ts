@@ -82,35 +82,4 @@ describe("a11y/Chain", () => {
 
 		expect(result).toBeUndefined();
 	});
-
-	test("removes previous items until condition is met", () => {
-		const id1 = chain.add("first");
-		const id2 = chain.add("second");
-		const id3 = chain.add("third");
-		const id4 = chain.add("fourth");
-
-		const result = chain.removePreviousTill(id4, (item) => item.data === "second");
-
-		// Last deleted id
-		expect(result).toBe("second");
-
-		// Keeps only the first item
-		expect(chain.get(id1)).toEqual({ previousId: null, nextId: null, data: "first" });
-		expect(chain.get(id2)).toBeUndefined();
-		expect(chain.get(id3)).toBeUndefined();
-		expect(chain.get(id4)).toBeUndefined();
-		expect(chain.tailId).toBe(id1);
-	});
-
-	test("removePreviousTill stops at first item when condition never met", () => {
-		const id1 = chain.add("first");
-		const id2 = chain.add("second");
-
-		const result = chain.removePreviousTill(id2, () => false);
-
-		expect(result).toBe("first");
-		expect(chain.get(id1)).toBeUndefined();
-		expect(chain.get(id2)).toBeUndefined();
-		expect(chain.isEmpty()).toBe(true);
-	});
 });

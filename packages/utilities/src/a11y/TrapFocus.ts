@@ -240,9 +240,7 @@ class TrapFocus {
 			this.#trigger.focus({ preventScroll: !checkKeyboardMode() });
 		}
 
-		TrapFocus.chain.removePreviousTill(this.#chainId, (item) =>
-			document.body.contains(item.data.#trigger)
-		);
+		TrapFocus.chain.remove(this.#chainId);
 		this.#mutationObserver?.disconnect();
 
 		this.#removeListeners();

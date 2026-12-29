@@ -558,6 +558,18 @@ describe("a11y/TrapFocus", () => {
 				await vi.waitFor(() => expect(document.activeElement?.id).toBe("a"));
 				first.release();
 			});
+
+			test("keeps Tab navigation inside when the trigger of the last trap was removed", () => {
+				const { get, first, second } = setup();
+
+				get("c").remove();
+				second.release();
+				(document.activeElement as HTMLElement).blur();
+				pressTab();
+
+				expect(document.activeElement?.id).toBe("a");
+				first.release();
+			});
 		});
 	});
 
