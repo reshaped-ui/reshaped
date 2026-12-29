@@ -81,7 +81,8 @@ const placeCaret = (field: HTMLElement, position: CaretPosition) => {
 };
 
 /**
- * Safari decides how far to pan the page at the moment the field gets focused, and again when the caret of an editor moves.
+ * Safari decides how far to pan the page at the moment the field gets focused, and again when the caret
+ * of a focused editor moves behind the opening keyboard, so the caret is placed before the focus.
  * Scrolling is prevented for the focus, and the field is also moved out of reach for the time of the call
  * since Safari can still pan for the fields inside transformed content.
  * Styles are back before the next paint
@@ -90,8 +91,8 @@ const focusWithoutPan = (field: HTMLElement, position: CaretPosition) => {
 	styleCache.set(field, { transition: "none", opacity: "0", transform: "translateY(-2000px)" });
 
 	try {
+		placeCaret(field, position);
 		field.focus({ preventScroll: true });
-		if (document.activeElement === field) placeCaret(field, position);
 	} finally {
 		styleCache.reset(field);
 	}
