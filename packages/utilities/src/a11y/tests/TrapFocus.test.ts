@@ -505,6 +505,60 @@ describe("a11y/TrapFocus", () => {
 			document.body.removeChild(container1);
 			document.body.removeChild(container2);
 		});
+
+		describe("previous trap after the last one is released", () => {
+			const setup = () => {
+				container.innerHTML = `
+					<div id="first">
+						<button id="a">A</button>
+						<button id="b">B</button>
+						<button id="c">C</button>
+					</div>
+					<div id="second"><button id="d">D</button></div>
+				`;
+				const get = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+				const first = new TrapFocus();
+				const second = new TrapFocus();
+
+				first.trap(get("first"));
+				get("c").focus();
+				second.trap(get("second"));
+				expect(document.activeElement?.id).toBe("d");
+
+				return { get, first, second };
+			};
+
+			const pressTab = () => {
+				document.dispatchEvent(
+					new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true })
+				);
+			};
+
+			test("keeps Tab navigation inside", () => {
+				const { first, second } = setup();
+
+				second.release();
+				expect(document.activeElement?.id).toBe("c");
+
+				pressTab();
+				expect(document.activeElement?.id).toBe("a");
+				pressTab();
+				expect(document.activeElement?.id).toBe("b");
+
+				first.release();
+				expect(document.activeElement).toBe(trigger);
+			});
+
+			test("moves focus back inside when the focused element is removed", async () => {
+				const { get, first, second } = setup();
+
+				second.release();
+				get("c").remove();
+
+				await vi.waitFor(() => expect(document.activeElement?.id).toBe("a"));
+				first.release();
+			});
+		});
 	});
 
 	describe("release options", () => {
