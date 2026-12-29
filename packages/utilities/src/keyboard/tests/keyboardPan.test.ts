@@ -357,12 +357,22 @@ describe("keyboard/handOverKeyboardPan", () => {
 			render({ blurred: true, field });
 			release = handOverKeyboardPan();
 			const handleFocus = vi.fn();
-			const fieldEl = document.querySelector("input, textarea, [contenteditable]")!;
-			fieldEl.addEventListener("focus", handleFocus);
+			const handleClick = vi.fn();
+			const fieldEl = document.querySelector<HTMLElement>("input, textarea, [contenteditable]")!;
+			fieldEl.addEventListener("click", handleClick);
+			fieldEl.focus = (options) => {
+				handleFocus(options);
+				HTMLElement.prototype.focus.call(fieldEl, options);
+			};
+			const handleLabelClick = vi.fn((e: Event) => e.defaultPrevented);
+			document.querySelector("label")?.addEventListener("click", handleLabelClick);
 
 			expect(tap(document.querySelector(target)!).defaultPrevented).toBe(true);
 			expect(document.activeElement).toBe(fieldEl);
-			expect(handleFocus).toHaveBeenCalledTimes(1);
+			expect(handleFocus.mock.calls).toEqual([[{ preventScroll: true }]]);
+			expect(handleClick).toHaveBeenCalledTimes(1);
+			// Default action of the label focuses the field again, which Safari pans the page for
+			if (target === "label") expect(handleLabelClick.mock.results[0].value).toBe(true);
 		});
 
 		test("places the caret of an editor where it was tapped before it's focused", () => {

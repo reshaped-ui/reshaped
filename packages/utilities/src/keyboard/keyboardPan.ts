@@ -305,8 +305,9 @@ export const handOverKeyboardPan = () => {
 
 		const { clientX, clientY } = touch;
 		const rect = field.getBoundingClientRect();
+		const direct = field.contains(e.target as Element);
 		// Taps on the label don't point at any line of the field
-		const lineTop = field.contains(e.target as Element) ? Math.max(0, clientY - rect.top) : 0;
+		const lineTop = direct ? Math.max(0, clientY - rect.top) : 0;
 		placeCaret(field, clientX, clientY);
 		field.focus({ preventScroll: true });
 
@@ -324,7 +325,12 @@ export const handOverKeyboardPan = () => {
 		};
 		e.target?.dispatchEvent(new MouseEvent("mousedown", { ...eventInit, buttons: 1 }));
 		e.target?.dispatchEvent(new MouseEvent("mouseup", eventInit));
-		e.target?.dispatchEvent(new PointerEvent("click", eventInit));
+
+		const click = new PointerEvent("click", eventInit);
+		// Label would focus its field again, this time with the pan, so only its click is passed on to the field
+		if (!direct) click.preventDefault();
+		e.target?.dispatchEvent(click);
+		if (!direct) field.click();
 
 		if (tapped) scheduleReveal();
 	};
