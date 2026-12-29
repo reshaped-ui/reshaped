@@ -354,6 +354,70 @@ describe("Utility components/Flyout", () => {
 		}
 	});
 
+	describe("disableTouchTrigger", () => {
+		/**
+		 * Second flyout supports touch, so once it opens the hover timeout of the first one has already passed
+		 */
+		const renderTriggers = async () => {
+			// Browser hovers elements rendered under the pointer, so it can't stay where the previous test left it
+			await userEvent.hover(document.body, {
+				position: { x: window.innerWidth - 10, y: window.innerHeight - 10 },
+				force: true,
+			});
+
+			const handleOpen = vi.fn();
+			await render(
+				<View direction="row" gap={2}>
+					<Demo triggerType="hover" disableTouchTrigger onOpen={handleOpen} />
+					<Demo triggerType="hover">Touch content</Demo>
+				</View>
+			);
+			const triggers = page.getByRole("button", { name: "Trigger" });
+
+			return { handleOpen, trigger: triggers.nth(0), touchTrigger: triggers.nth(1) };
+		};
+
+		test("ignores hover events triggered by touch", async () => {
+			const { handleOpen, trigger, touchTrigger } = await renderTriggers();
+
+			// Same order as in the browsers, mouse events are emulated after the touch is released
+			[trigger, touchTrigger].forEach((locator) => {
+				const el = locator.element();
+				el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "touch" }));
+				el.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "touch" }));
+				el.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+			});
+
+			await expect.element(page.getByText("Touch content")).toBeInTheDocument();
+			expect(handleOpen).not.toHaveBeenCalled();
+
+			// Mouse still works after a touch on the devices supporting both
+			trigger.element().dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+			await userEvent.hover(trigger);
+			await vi.waitFor(() => expect(handleOpen).toHaveBeenCalledTimes(1));
+		});
+
+		test("ignores hover events without a hovering input", async () => {
+			const { handleOpen, trigger, touchTrigger } = await renderTriggers();
+			const matchMedia = window.matchMedia.bind(window);
+			const spy = vi
+				.spyOn(window, "matchMedia")
+				.mockImplementation((query) =>
+					matchMedia(query === "(any-hover: none)" ? "(min-width: 0px)" : query)
+				);
+
+			try {
+				await userEvent.hover(trigger);
+				await userEvent.hover(touchTrigger);
+
+				await expect.element(page.getByText("Touch content")).toBeInTheDocument();
+				expect(handleOpen).not.toHaveBeenCalled();
+			} finally {
+				spy.mockRestore();
+			}
+		});
+	});
+
 	test("test: without focusable content", async () => {
 		await render(<Demo />);
 		const trigger = page.getByRole("button", { name: "Trigger" });

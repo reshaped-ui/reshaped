@@ -110,8 +110,8 @@ const FlyoutControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 	// Touch devices trigger onMouseEnter but we don't need to apply regular hover timeouts
 	// So we're saving a flag on touch start and then change the mouse enter behavior
 	const hoverTriggeredWithTouchEventRef = React.useRef(false);
-	// Mouse enter emulated after a touch should be ignored when touch interactions are disabled
-	const ignoreTouchMouseEnterRef = React.useRef(false);
+	// Mouse events don't expose their pointer type, so it's saved from the pointer event fired before them
+	const hoverPointerTypeRef = React.useRef<string>(null);
 	// Other triggers got pointer-events disabled by this flyout and still have to be restored
 	const triggersDisabledRef = React.useRef(false);
 	// Interaction started inside the content React tree, including nested flyouts portaled outside of the content element
@@ -240,13 +240,7 @@ const FlyoutControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 	}, [handleOpen, triggerType]);
 
 	const handleTouchStart = React.useCallback(() => {
-		if (triggerType !== "hover") return;
-
-		if (disableTouchTrigger) {
-			ignoreTouchMouseEnterRef.current = true;
-			return;
-		}
-
+		if (triggerType !== "hover" || disableTouchTrigger) return;
 		hoverTriggeredWithTouchEventRef.current = true;
 	}, [triggerType, disableTouchTrigger]);
 
@@ -268,11 +262,17 @@ const FlyoutControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 		}
 	}, [clearTimer, handleOpen, groupTimeouts]);
 
+	const handleTriggerPointerEnter = React.useCallback((e: React.PointerEvent) => {
+		hoverPointerTypeRef.current = e.pointerType;
+	}, []);
+
 	const handleTriggerMouseEnter = React.useCallback(
 		(e: React.MouseEvent) => {
-			if (ignoreTouchMouseEnterRef.current) {
-				ignoreTouchMouseEnterRef.current = false;
-				return;
+			if (disableTouchTrigger) {
+				if (hoverPointerTypeRef.current === "touch") return;
+				// iOS can report hovers emulated from a touch as mouse ones, for example when a tapped element gets removed,
+				// but without a hovering input connected they can only come from a touch
+				if (window.matchMedia?.("(any-hover: none)").matches) return;
 			}
 
 			if (e.currentTarget === triggerElRef.current) {
@@ -281,7 +281,7 @@ const FlyoutControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 
 			handleContentMouseEnter();
 		},
-		[triggerElRef, handleContentMouseEnter]
+		[triggerElRef, handleContentMouseEnter, disableTouchTrigger]
 	);
 
 	const handleMouseLeave = React.useCallback(
@@ -581,6 +581,7 @@ const FlyoutControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 				handleOpen,
 				handleFocus,
 				handleBlur,
+				handleTriggerPointerEnter,
 				handleTriggerMouseEnter,
 				handleContentMouseEnter,
 				handleMouseLeave,

@@ -92,6 +92,7 @@ export type TriggerAttributes = {
 	onBlur?: (e: React.FocusEvent) => void;
 	onFocus?: () => void;
 	onMouseDown?: () => void;
+	onPointerEnter?: (e: React.PointerEvent) => void;
 	onMouseEnter?: (e: React.MouseEvent) => void;
 	onMouseLeave?: (e: React.MouseEvent) => void;
 	onTouchStart?: () => void;
@@ -151,7 +152,7 @@ type BaseProps = {
 	disableContentHover?: boolean;
 	/** Disable the flyout content close on outside click */
 	disableCloseOnOutsideClick?: boolean;
-	/** Ignore touch interactions with the trigger when triggerType is hover, the content still opens with keyboard focus */
+	/** Ignore hover events triggered by touch when triggerType is hover, the content still opens with keyboard focus */
 	disableTouchTrigger?: boolean;
 	/** Automatically focus the first focusable element in the content, when false the content container will be focused instead.
 	 * Label the content when it's false, for example with aria-label passed to the Content attributes
@@ -247,6 +248,7 @@ export type ContextProps = {
 	flyoutElRef: React.RefObject<HTMLDivElement | null>;
 	handleClose: (options: { closeParents?: boolean; reason?: CloseReason }) => void;
 	handleOpen: () => void;
+	handleTriggerPointerEnter: (e: React.PointerEvent) => void;
 	handleTriggerMouseEnter: (e: React.MouseEvent) => void;
 	handleContentMouseEnter: (e: React.MouseEvent) => void;
 	handleMouseLeave: (e: React.MouseEvent) => void;
