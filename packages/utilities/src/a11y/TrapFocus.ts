@@ -128,6 +128,18 @@ class TrapFocus {
 	};
 
 	/**
+	 * Browsers reset the focus to the body when the focused element is removed.
+	 * Focus moved to another element, e.g. by pressing the modal overlay, stays where it is
+	 */
+	#isFocusLost = () => {
+		const activeEl = getActiveElement(this.#root);
+
+		// Real focus stays on the trigger with the pseudo focus
+		if (this.#options.pseudoFocus) return !this.#root?.contains(activeEl);
+		return !activeEl || activeEl === document.body;
+	};
+
+	/**
 	 * Establish the trap once there is something focusable inside.
 	 * Stays a no-op while the container is empty, so an empty container remains
 	 * deferred until its observer detects focusable content being added.
@@ -193,9 +205,11 @@ class TrapFocus {
 				return;
 			}
 
-			// Active trap: keep the focus inside the region if it escaped.
+			// Active trap: return the focus to the region if the focused element was removed.
+			// Content can have nothing to focus at that point, e.g. while it's loading,
+			// so the focus is returned once there is something focusable again.
 			if (!this.#isLast()) return;
-			if (this.#root.contains(getActiveElement(this.#root))) return;
+			if (!this.#isFocusLost()) return;
 
 			const focusable = this.#getFocusable();
 			if (!focusable.length) return;
