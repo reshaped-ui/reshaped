@@ -478,25 +478,42 @@ describe("Components/Modal", () => {
 			await expect.poll(() => getDragOffset(el)).toBe(0);
 		});
 
-		test("scrolls the content first and moves the modal once it reaches its edge", async () => {
+		test("doesn't start in the same touch that scrolled the content", async () => {
 			const { el, from } = await openSwipeDemo({
 				onClose: vi.fn(),
 				children: <div style={{ height: 1000 }} />,
 			});
 
+			// Touch events don't scroll the content in tests, so it's scrolled manually
 			el.scrollTop = 50;
 			await swipe(el, { from, by: { y: 30 }, release: "touchmove" });
 
-			// Touch events don't scroll the content in tests, so it keeps the modal in place
-			expect(getDragOffset(el)).toBe(0);
-
 			// Content reaches its top while the finger keeps moving
 			el.scrollTop = 0;
-			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 50 });
 			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 90 });
+			expect(getDragOffset(el)).toBe(0);
+			fireTouchEvent(document, "touchend", { x: from.x, y: from.y + 90 });
 
-			// Modal follows the finger from the point where the content stopped scrolling
+			// Next touch starts with the content at its top
+			await swipe(el, { from, by: { y: 60 }, release: "touchmove" });
 			expect(getDragOffset(el)).toBe(60);
+		});
+
+		test("doesn't start after scrolling the content away from its edge and back", async () => {
+			const { el, from } = await openSwipeDemo({
+				onClose: vi.fn(),
+				children: (
+					<div data-testid="scroller" style={{ height: 100, overflow: "auto" }}>
+						<div style={{ height: 1000 }} />
+					</div>
+				),
+			});
+			const scrollerEl = page.getByTestId("scroller").element();
+
+			await swipe(scrollerEl, { from, by: { y: -30 }, release: "touchmove" });
+			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 60 });
+
+			expect(getDragOffset(el)).toBe(0);
 		});
 
 		// iOS Safari drops the swipe when the shadow of the scrolled modal changes under the finger
