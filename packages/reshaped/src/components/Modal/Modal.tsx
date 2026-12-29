@@ -106,7 +106,7 @@ const Modal: FC<T.Props> = (props) => {
 	});
 	// Modal stacked in front of another modal slides in over the overlay of the modal behind it
 	const blurred = blurredOverlay && !stack.nested;
-	const { dragging, handleTouchStart, handleTransitionEnd, handleAfterClose } = useModalDrag({
+	const { dragging, handleTouchStart, handleTransitionEnd } = useModalDrag({
 		position: clientPosition,
 		rootRef,
 		overlayRef,
@@ -135,10 +135,7 @@ const Modal: FC<T.Props> = (props) => {
 		<Overlay
 			instanceRef={overlayRef}
 			onClose={onClose}
-			onAfterClose={() => {
-				handleAfterClose();
-				onAfterClose?.();
-			}}
+			onAfterClose={onAfterClose}
 			onAfterOpen={onAfterOpen}
 			disableCloseOnClick={disableCloseOnOutsideClick}
 			trapFocusMode={trapFocusMode}

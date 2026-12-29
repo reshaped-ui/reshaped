@@ -1,4 +1,13 @@
+import Chain from "./Chain";
+
 class TrapScreenReader {
+	/**
+	 * Active traps in the order they were activated, only the last one hides the elements around it
+	 */
+	private static chain = new Chain<TrapScreenReader>();
+
+	private chainId?: number;
+
 	root: HTMLElement;
 
 	/**
@@ -9,6 +18,11 @@ class TrapScreenReader {
 	constructor(root: HTMLElement) {
 		this.root = root;
 	}
+
+	private static getLast = () => {
+		const { chain } = TrapScreenReader;
+		return chain.tailId ? chain.get(chain.tailId).data : undefined;
+	};
 
 	/**
 	 * Apply aria-hidden to all elements except the passed
@@ -29,26 +43,42 @@ class TrapScreenReader {
 		}
 	};
 
-	release = () => {
+	private hide = () => {
+		let currentEl = this.root;
+
+		// Stop at the body level for regular pages
+		// And stop at shadow root
+		while (currentEl !== document.body && currentEl.parentElement) {
+			this.hideSiblingsFromScreenReader(currentEl);
+			currentEl = currentEl.parentElement as HTMLElement;
+		}
+	};
+
+	private restore = () => {
 		this.hiddenElements.forEach((el) => {
 			el.removeAttribute("aria-hidden");
 		});
 		this.hiddenElements = [];
 	};
 
-	trap = () => {
-		let currentEl = this.root;
+	release = () => {
+		if (!this.chainId) return;
 
+		const wasLast = TrapScreenReader.chain.isLast(this.chainId);
+
+		this.restore();
+		TrapScreenReader.chain.remove(this.chainId);
+		this.chainId = undefined;
+
+		if (wasLast) TrapScreenReader.getLast()?.hide();
+	};
+
+	trap = () => {
 		this.release();
 
-		// Stop at the body level for regular pages
-		// And stop at shadow root
-		while (currentEl !== document.body && currentEl.parentElement) {
-			// Content that was already in the dom could be hidden by the trap activated before this one
-			currentEl.removeAttribute("aria-hidden");
-			this.hideSiblingsFromScreenReader(currentEl);
-			currentEl = currentEl.parentElement as HTMLElement;
-		}
+		TrapScreenReader.getLast()?.restore();
+		this.chainId = TrapScreenReader.chain.add(this);
+		this.hide();
 	};
 }
 

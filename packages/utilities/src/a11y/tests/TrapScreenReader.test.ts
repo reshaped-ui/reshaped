@@ -161,31 +161,53 @@ describe("a11y/TrapScreenReader", () => {
 		expect(() => trap.trap()).not.toThrow();
 	});
 
-	test("displays the target hidden by another trap", () => {
-		container.innerHTML = `
-			<div id="first">First</div>
-			<div id="parent">
+	describe("multiple traps", () => {
+		const setup = () => {
+			container.innerHTML = `
+				<div id="page">Page</div>
+				<div id="app" aria-hidden="true">Hidden by the page</div>
+				<div id="first">First</div>
 				<div id="second">Second</div>
-			</div>
-		`;
+			`;
+			const get = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
 
-		const first = container.querySelector("#first") as HTMLElement;
-		const parent = container.querySelector("#parent") as HTMLElement;
-		const second = container.querySelector("#second") as HTMLElement;
+			return {
+				first: new TrapScreenReader(get("first")),
+				second: new TrapScreenReader(get("second")),
+				getHidden: () => {
+					return ["page", "app", "first", "second"].filter((id) => {
+						return get(id).getAttribute("aria-hidden") === "true";
+					});
+				},
+			};
+		};
 
-		const firstTrap = new TrapScreenReader(first);
-		const secondTrap = new TrapScreenReader(second);
+		test("applies the last trap and returns to the previous one after its release", () => {
+			const { first, second, getHidden } = setup();
 
-		firstTrap.trap();
-		expect(parent.getAttribute("aria-hidden")).toBe("true");
+			first.trap();
+			expect(getHidden()).toEqual(["page", "app", "second"]);
 
-		secondTrap.trap();
-		expect(parent.hasAttribute("aria-hidden")).toBe(false);
-		expect(first.getAttribute("aria-hidden")).toBe("true");
+			second.trap();
+			expect(getHidden()).toEqual(["page", "app", "first"]);
 
-		secondTrap.release();
-		firstTrap.release();
-		expect(first.hasAttribute("aria-hidden")).toBe(false);
-		expect(parent.hasAttribute("aria-hidden")).toBe(false);
+			second.release();
+			expect(getHidden()).toEqual(["page", "app", "second"]);
+
+			first.release();
+			expect(getHidden()).toEqual(["app"]);
+		});
+
+		test("keeps the last trap applied when the previous one is released first", () => {
+			const { first, second, getHidden } = setup();
+
+			first.trap();
+			second.trap();
+			first.release();
+			expect(getHidden()).toEqual(["page", "app", "first"]);
+
+			second.release();
+			expect(getHidden()).toEqual(["app"]);
+		});
 	});
 });

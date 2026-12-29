@@ -309,27 +309,23 @@ const useModalDrag = (args: {
 		setDragging(true);
 	};
 
-	/**
-	 * Modal kept mounted is hidden once its overlay is closed, which cancels its transition without ending it,
-	 * so the gesture styles are cleared before it's opened again
-	 */
-	const handleAfterClose = () => {
-		resetReleaseTransition();
-		reset();
-		setScrollLock(false);
-	};
-
 	const handleTransitionEnd = (e: React.TransitionEvent) => {
 		if (e.propertyName !== "transform") return;
 		if (e.currentTarget !== e.target) return;
 
 		resetReleaseTransition();
-
-		// Once modal is closed - reset its drag data
-		if (!active) handleAfterClose();
 	};
 
 	useEffect(() => () => clearTimeout(keepOpenTimerRef.current), []);
+
+	// Modal always opens without the styles left from the swipe it was closed with
+	useIsomorphicLayoutEffect(() => {
+		if (!active) return;
+
+		resetReleaseTransition();
+		reset();
+		setScrollLock(false);
+	}, [active, resetReleaseTransition, reset, setScrollLock]);
 
 	// Modal returns to its open position after the dragging class is removed,
 	// so the transition is applied to the reset instead of snapping back
@@ -451,7 +447,7 @@ const useModalDrag = (args: {
 		setReleaseTransition,
 	]);
 
-	return { dragging, handleTouchStart, handleTransitionEnd, handleAfterClose };
+	return { dragging, handleTouchStart, handleTransitionEnd };
 };
 
 export default useModalDrag;

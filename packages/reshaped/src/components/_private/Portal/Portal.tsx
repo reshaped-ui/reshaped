@@ -66,12 +66,10 @@ const Portal: React.FC<T.Props> = (props) => {
 
 export function PortalScope(props: T.ScopeProps<HTMLDivElement>): React.ReactNode {
 	const { children, scopeRef, hidden } = props;
-	const parentScope = usePortalScope();
 	const internalRef = React.useRef<HTMLDivElement>(null);
 	const ref = scopeRef || internalRef;
-	const scopeHidden = hidden || parentScope.hidden;
 	// Memoized to only update the components opened from the scope when its visibility changes
-	const value = React.useMemo(() => ({ scopeRef: ref, hidden: scopeHidden }), [ref, scopeHidden]);
+	const value = React.useMemo(() => ({ scopeRef: ref, hidden }), [ref, hidden]);
 
 	return <PortalScopeContext.Provider value={value}>{children(ref)}</PortalScopeContext.Provider>;
 }
