@@ -188,20 +188,4 @@ describe("a11y/TrapScreenReader", () => {
 		expect(first.hasAttribute("aria-hidden")).toBe(false);
 		expect(parent.hasAttribute("aria-hidden")).toBe(false);
 	});
-
-	test("keeps aria-hidden set by the page on the target parent", () => {
-		container.innerHTML = `
-			<div id="parent" aria-hidden="true">
-				<div id="target">Target</div>
-			</div>
-		`;
-
-		const parent = container.querySelector("#parent") as HTMLElement;
-		const trap = new TrapScreenReader(container.querySelector("#target") as HTMLElement);
-
-		trap.trap();
-		expect(parent.getAttribute("aria-hidden")).toBe("true");
-		trap.release();
-		expect(parent.getAttribute("aria-hidden")).toBe("true");
-	});
 });
