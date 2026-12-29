@@ -381,6 +381,41 @@ describe("Components/Modal", () => {
 		}
 	);
 
+	test("side modal follows the opening keyboard and returns right away once it's closed", async () => {
+		await render(
+			<Modal active position="end" ariaLabel="Modal">
+				Content
+			</Modal>
+		);
+		const viewport = window.visualViewport!;
+		const root = page.getByRole("dialog");
+		await expect.element(root).toBeInTheDocument();
+		const el = root.element();
+		await waitForAnimations(el);
+		const getBottom = () => el.getBoundingClientRect().bottom;
+		const bottom = getBottom();
+		const keyboardTop = window.innerHeight - 300;
+
+		try {
+			Object.defineProperty(viewport, "height", { configurable: true, value: keyboardTop });
+			viewport.dispatchEvent(new Event("resize"));
+			await new Promise(requestAnimationFrame);
+
+			// Keyboard is reported before it slides in, so the modal is still at its full height
+			expect(getBottom()).toBe(bottom);
+			await waitForAnimations(el);
+			expect(getBottom()).toBe(keyboardTop);
+		} finally {
+			// @ts-expect-error Removes the stubbed value from the viewport itself
+			delete viewport.height;
+			viewport.dispatchEvent(new Event("resize"));
+		}
+
+		await new Promise(requestAnimationFrame);
+		expect(getBottom()).toBe(bottom);
+		await expect.poll(isVirtualKeyboardOnScreen).toBe(false);
+	});
+
 	describe("swipe gesture", () => {
 		test("follows the finger and closes the modal released past half of its size", async () => {
 			const handleClose = vi.fn();

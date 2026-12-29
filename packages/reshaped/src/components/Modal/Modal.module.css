@@ -37,8 +37,12 @@
 	/* Part of the modal in front of the stack that is still outside of the screen, set in useModalStack.ts */
 	--rs-modal-stack-progress: 0;
 
+	/* Bottom edge moves together with the opening keyboard, its duration is set in Overlay.tsx */
 	transition: var(--rs-duration-fast) var(--rs-easing-accelerate);
-	transition-property: transform, opacity, width;
+	transition-property: transform, opacity, width, inset-block-end;
+	transition-duration:
+		var(--rs-duration-fast), var(--rs-duration-fast), var(--rs-duration-fast),
+		var(--rs-overlay-keyboard-duration, 0ms);
 	background: var(--rs-color-background-elevation-overlay);
 	color: var(--rs-color-foreground-neutral);
 	border: 0 solid var(--rs-color-border-neutral-faded);
@@ -316,7 +320,9 @@
 /* Modals attached to the screen edges on touch devices animate slower, like the native sheets */
 .--sheet,
 .--sheet.--active {
-	transition-duration: var(--rs-duration-slow);
+	transition-duration:
+		var(--rs-duration-slow), var(--rs-duration-slow), var(--rs-duration-slow),
+		var(--rs-overlay-keyboard-duration, 0ms);
 	transition-timing-function: var(--rs-easing-standard);
 }
 

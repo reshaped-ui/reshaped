@@ -315,6 +315,9 @@ const Overlay: React.FC<T.Props> = (props) => {
 	const rootStyle = {
 		...offsetStyle,
 		...(shouldBeContained ? undefined : getSafeAreaVariables(keyboardHeight)),
+		// Height of the opening keyboard is reported before it slides in, so the content follows it with a transition.
+		// Closed keyboard can be reported once it has already gone, so the content returns right away
+		"--rs-overlay-keyboard-duration": keyboardHeight ? "var(--rs-duration-medium)" : "0ms",
 	} as React.CSSProperties;
 
 	return (
