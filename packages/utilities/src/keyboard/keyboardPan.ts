@@ -62,8 +62,8 @@ const getContainers = (field: Element) =>
 export const preventKeyboardPan = () => {
 	const styleCache = new StyleCache();
 	let touch: { x: number; y: number; target: EventTarget | null } | null = null;
-	/** Distance from the top of the field to the point it was tapped at */
-	let tapOffset = 0;
+	/** Distance from the top of the field to the line it was tapped at, not known when it's focused without a tap */
+	let tapOffset: number | null = null;
 	/** Page scroll before it was moved for a field its containers can't reveal */
 	let restY: number | null = null;
 
@@ -127,7 +127,7 @@ export const preventKeyboardPan = () => {
 		if (el.clientHeight !== clientHeight) styleCache.reset(el);
 	};
 
-	/** Scrolls the field above the keyboard, or the tapped point of it when the whole field doesn't fit there */
+	/** Scrolls the field above the keyboard, only as far as it takes to see the line the user is going to type in */
 	const reveal = () => {
 		const field = getField();
 		if (!field || !isKeyboardOpen()) return;
@@ -140,16 +140,16 @@ export const preventKeyboardPan = () => {
 		const keyboardTop = keyboard.height ? keyboard.top : Infinity;
 
 		/**
-		 * Distance to scroll by to have the field between the edges.
-		 * Field taller than that keeps its start there, or the line it was tapped at when it's further down
+		 * Distance to scroll by to have the tapped line between the edges, nothing moves when it's already there.
+		 * Without a tap it's the whole field, or its start when the field is taller than that
 		 */
 		const getDistance = (top: number, bottom: number) => {
 			const rect = field.getBoundingClientRect();
-			const tappedLine = rect.top + tapOffset + REVEAL_GAP;
-			if (rect.bottom <= bottom) return 0;
+			const fits = rect.height + REVEAL_GAP <= bottom - top;
+			const lineEnd = Math.min(rect.bottom, rect.top + (tapOffset ?? 0) + REVEAL_GAP);
+			const end = tapOffset === null && fits ? rect.bottom : lineEnd;
 
-			const max = Math.max(0, rect.top - top, tappedLine + REVEAL_GAP - bottom);
-			return Math.min(rect.bottom + REVEAL_GAP - bottom, max);
+			return end <= bottom ? 0 : end + REVEAL_GAP - bottom;
 		};
 
 		getContainers(field).forEach((el) => {
@@ -186,16 +186,32 @@ export const preventKeyboardPan = () => {
 		});
 	};
 
-	const handleFocusIn = () => {
+	/** Inputs have a single line, so they're always revealed as a whole */
+	const trackTap = (target?: EventTarget | null, y = 0) => {
 		const field = getField();
-		if (!field) return;
+		const tapped = field && target instanceof Node && field.contains(target);
+		const multiline = !(field instanceof HTMLInputElement);
 
-		const tapped = touch?.target instanceof Node && field.contains(touch.target);
-		tapOffset = touch && tapped ? touch.y - field.getBoundingClientRect().top : 0;
+		tapOffset = tapped && multiline ? y - field.getBoundingClientRect().top : null;
+	};
 
+	const handleFocusIn = () => {
+		if (!getField()) return;
+
+		trackTap(touch?.target, touch?.y);
 		hold();
 		// Keyboard that is already open doesn't report anything for the next field
 		trackField();
+	};
+
+	/**
+	 * Tapped field is focused again to place its caret, and click is the last event before the page moves.
+	 * Field can keep the focus without the keyboard, e.g. after switching between the apps,
+	 * so the tap opening it again is only known from here
+	 */
+	const handleClick = (e: MouseEvent) => {
+		hold();
+		if (getField()?.contains(e.target as Node)) trackTap(e.target, e.clientY);
 	};
 
 	const handleTouchStart = (e: TouchEvent) => {
@@ -243,8 +259,7 @@ export const preventKeyboardPan = () => {
 	window.addEventListener("focusout", handleFocusOut);
 	window.addEventListener("mousedown", handleMouseDown);
 	document.addEventListener("focusin", handleFocusIn, true);
-	// Tapped field is focused again to place its caret, and click is the last event before the page moves
-	document.addEventListener("click", hold, true);
+	document.addEventListener("click", handleClick, true);
 	document.addEventListener("touchstart", handleTouchStart, { passive: true, capture: true });
 
 	return () => {
@@ -254,7 +269,7 @@ export const preventKeyboardPan = () => {
 		window.removeEventListener("focusout", handleFocusOut);
 		window.removeEventListener("mousedown", handleMouseDown);
 		document.removeEventListener("focusin", handleFocusIn, true);
-		document.removeEventListener("click", hold, true);
+		document.removeEventListener("click", handleClick, true);
 		document.removeEventListener("touchstart", handleTouchStart, true);
 	};
 };

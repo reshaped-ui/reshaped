@@ -139,6 +139,18 @@ describe("keyboard/virtualKeyboard", () => {
 		await vi.waitFor(() => expect(getVirtualKeyboard().height).toBe(0));
 	});
 
+	test("drops the keyboard closed while the page was in the background", () => {
+		unsubscribe = subscribeVirtualKeyboard(() => {});
+		resize({ height: window.innerHeight - 300 });
+		expect(getVirtualKeyboard().height).toBe(300);
+
+		// Changes without a resize event
+		viewport.height = window.innerHeight;
+		document.dispatchEvent(new Event("visibilitychange"));
+
+		expect(getVirtualKeyboard().height).toBe(0);
+	});
+
 	describe("waitForVirtualKeyboardClose", () => {
 		beforeEach(() => {
 			unsubscribe = subscribeVirtualKeyboard(() => {});

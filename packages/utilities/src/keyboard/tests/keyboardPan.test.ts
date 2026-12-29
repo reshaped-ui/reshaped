@@ -401,6 +401,62 @@ describe("keyboard/preventKeyboardPan", () => {
 			await expect.poll(() => scrollEl.scrollTop).toBe(600 + distance);
 		});
 
+		test.each([
+			["taller than the area above the keyboard", 2000],
+			["reaching behind the keyboard", 200],
+		])(
+			"keeps the scroll position when the tapped line of the field %s is visible",
+			async (_, height) => {
+				const { fieldEl, scrollEl } = render({
+					containerStyle: `position: fixed; inset: 0; height: auto`,
+					fields: `<div contenteditable style="height: ${height}px"></div><div style="height: 2000px"></div>`,
+				});
+				release = preventKeyboardPan();
+				// Field starts 100px above the keyboard
+				const keyboardTop = initial.height - KEYBOARD_HEIGHT;
+				scrollEl.querySelector<HTMLElement>("[data-content]")!.style.height = `${keyboardTop}px`;
+				scrollEl.scrollTop = 100;
+
+				touch("touchstart", fieldEl, { x: 20, y: keyboardTop - 80 });
+				fieldEl.focus({ preventScroll: true });
+				openKeyboard();
+				await settle();
+
+				expect(scrollEl.scrollTop).toBe(100);
+			}
+		);
+
+		test("keeps the scroll position when the start of the tall field focused without a tap is visible", async () => {
+			const { fieldEl, scrollEl } = render({
+				containerStyle: `position: fixed; inset: 0; height: auto`,
+				fields: '<textarea style="display: block; height: 2000px"></textarea>',
+			});
+			release = preventKeyboardPan();
+			scrollEl.scrollTop = 500;
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			await settle();
+
+			expect(scrollEl.scrollTop).toBe(500);
+		});
+
+		test("reveals the line tapped in the field that kept the focus without the keyboard", async () => {
+			const { fieldEl, scrollEl } = render({
+				containerStyle: `position: fixed; inset: 0; height: auto`,
+				fields: '<textarea style="display: block; height: 2000px"></textarea>',
+			});
+			release = preventKeyboardPan();
+			scrollEl.scrollTop = 600;
+			fieldEl.focus({ preventScroll: true });
+
+			const y = initial.height - 40;
+			fieldEl.dispatchEvent(new MouseEvent("click", { bubbles: true, clientY: y }));
+			openKeyboard();
+
+			await expect.poll(() => scrollEl.scrollTop).toBe(600 + y + GAP * 2 - viewport.height);
+		});
+
 		test("moves the page for the field without a container and restores it after", async () => {
 			const { staticEl } = render();
 			staticEl.innerHTML = '<input style="display: block; height: 20px; box-sizing: border-box" />';

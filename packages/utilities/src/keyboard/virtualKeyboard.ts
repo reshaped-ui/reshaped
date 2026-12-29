@@ -144,6 +144,11 @@ const handleResize = () => {
 	updateOnceSettled();
 };
 
+/** Keyboard can close while the user is in another app, and the page in the background might not get an event for it */
+const handleVisibilityChange = () => {
+	if (!document.hidden) handleResize();
+};
+
 const handleFocusIn = (e: FocusEvent) => {
 	if (!isKeyboardField(e.target)) return;
 	// Focus has moved from another field, so its keyboard is still there
@@ -179,6 +184,7 @@ export const getSafeAreaVariables = (keyboardHeight: number) => ({
 export const subscribeVirtualKeyboard = (listener: Listener) => {
 	if (!listeners.size) {
 		window.visualViewport?.addEventListener("resize", handleResize);
+		document.addEventListener("visibilitychange", handleVisibilityChange);
 		document.addEventListener("focusin", handleFocusIn, true);
 		document.addEventListener("focusout", handleFocusOut, true);
 		restLayout = isKeyboardField(document.activeElement) ? getLayoutSize() : undefined;
@@ -197,6 +203,7 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 
 		clearTimeout(settleTimer);
 		window.visualViewport?.removeEventListener("resize", handleResize);
+		document.removeEventListener("visibilitychange", handleVisibilityChange);
 		document.removeEventListener("focusin", handleFocusIn, true);
 		document.removeEventListener("focusout", handleFocusOut, true);
 	};
