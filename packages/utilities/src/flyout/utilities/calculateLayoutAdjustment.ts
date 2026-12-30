@@ -7,6 +7,8 @@ type CalculateLayoutAdjustmentArgs = CalculatePositionResult &
 		flyoutBounds: Pick<DOMRect, "width" | "height">;
 		triggerBounds: DOMRect;
 		containerBounds: Pick<DOMRect, "left" | "top" | "width" | "height">;
+		/** Offsets of the full width content from the viewport edges */
+		fullWidthOffset?: { left: number; right: number };
 	};
 
 const calculateLayoutAdjustment = (args: CalculateLayoutAdjustmentArgs) => {
@@ -19,6 +21,7 @@ const calculateLayoutAdjustment = (args: CalculateLayoutAdjustmentArgs) => {
 		flyoutBounds,
 		containerBounds,
 		triggerBounds,
+		fullWidthOffset = { left: VIEWPORT_OFFSET, right: VIEWPORT_OFFSET },
 	} = args;
 	const { width: flyoutWidth, height: flyoutHeight } = flyoutBounds;
 	const {
@@ -87,8 +90,8 @@ const calculateLayoutAdjustment = (args: CalculateLayoutAdjustmentArgs) => {
 	}
 
 	if (passedWidth === "100%") {
-		left = VIEWPORT_OFFSET;
-		width = window.innerWidth - VIEWPORT_OFFSET * 2;
+		left = fullWidthOffset.left;
+		width = window.innerWidth - fullWidthOffset.left - fullWidthOffset.right;
 	} else if (passedWidth === "trigger") {
 		width = triggerBounds.width;
 	}

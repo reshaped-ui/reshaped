@@ -26,6 +26,8 @@ export type Options = {
 	onDeactivate: () => void;
 };
 
+export type SafeArea = Record<"top" | "right" | "bottom" | "left", number>;
+
 export type ContentSize = {
 	width: number;
 	height: number;

@@ -124,7 +124,8 @@ type BaseProps = {
 	 * Defaults to "bottom", DropdownMenu uses "bottom-start", its submenus and ContextMenu use "end-top"
 	 */
 	position?: Position;
-	/** Limit the positions the content can switch to when it doesn't fit into the viewport or container.
+	/** Limit the positions the content can switch to when it doesn't fit into the visible part of the viewport or container.
+	 * Viewport ends above the on-screen keyboard and inside of the device safe areas.
 	 * Positions are tried in a predefined order starting with the side of the passed position, not in the order of the array.
 	 * Pass false or an empty array to always keep the passed position
 	 */

@@ -1,8 +1,10 @@
 import { findClosestScrollableContainer } from "@/dom";
 import { rafThrottle } from "@/helpers";
+import { getVirtualKeyboard, subscribeVirtualKeyboard } from "@/keyboard";
 import { POSITION_STYLES } from "./constants";
-import type { ContentMeasurements, Options, Position } from "./types";
+import type { ContentMeasurements, Options, Position, SafeArea } from "./types";
 import applyPosition from "./utilities/applyPosition";
+import { getSafeArea } from "./utilities/getVisibleArea";
 
 /**
  * Get the inline styles that can affect the content size,
@@ -28,6 +30,8 @@ class Flyout {
 	 * for the updates that only follow the trigger and are dropped whenever the size could have changed
 	 */
 	#measurements: ContentMeasurements = new Map();
+	/** Safe area insets, only change together with the viewport size */
+	#safeArea: SafeArea | undefined;
 	/** Size the content has taken with the last applied position */
 	#appliedSize: { width: number; height: number } | null = null;
 
@@ -36,12 +40,16 @@ class Flyout {
 	}
 
 	#update = (options?: { keepMeasurements?: boolean }): ReturnType<typeof applyPosition> => {
-		if (!options?.keepMeasurements) this.#measurements.clear();
+		if (!options?.keepMeasurements) {
+			this.#measurements.clear();
+			this.#safeArea = getSafeArea();
+		}
 
 		const result = applyPosition({
 			...this.#options,
 			lastUsedPosition: this.#lastUsedPosition,
 			measurements: this.#measurements,
+			safeArea: this.#safeArea,
 		});
 
 		const { width, height } = this.#options.content.getBoundingClientRect();
@@ -131,6 +139,26 @@ class Flyout {
 		};
 	};
 
+	/** On-screen keyboard covers the page without resizing the window, and the page can move behind it */
+	#addKeyboardHandler = () => {
+		const viewport = window.visualViewport;
+
+		const handleKeyboardChange = () => {
+			if (this.#active) this.#update({ keepMeasurements: true });
+		};
+		const handlePan = rafThrottle(() => {
+			if (getVirtualKeyboard().height) handleKeyboardChange();
+		});
+
+		const unsubscribe = subscribeVirtualKeyboard(handleKeyboardChange);
+		viewport?.addEventListener("scroll", handlePan);
+
+		this.#handlerCleanupMap.keyboard = () => {
+			unsubscribe();
+			viewport?.removeEventListener("scroll", handlePan);
+		};
+	};
+
 	/**
 	 * Content with an applied width or height keeps its size when its children change,
 	 * so the resize handler doesn't catch the changes of the size it would take without them
@@ -175,6 +203,8 @@ class Flyout {
 	};
 
 	activate = (): ReturnType<typeof this.update> => {
+		// Keyboard is only tracked while there are subscribers, so it has to be measured before the first update
+		this.#addKeyboardHandler();
 		const result = this.#update();
 
 		this.#addParentScrollHandler();

@@ -1,11 +1,19 @@
 import { getShadowRoot } from "@/dom";
 import isRTL from "@/i18n/isRTL";
 import { POSITION_STYLES, RESET_STYLES, VIEWPORT_OFFSET } from "../constants";
-import type { ContentMeasurements, ContentSize, Options, Position, Width } from "../types";
+import type {
+	ContentMeasurements,
+	ContentSize,
+	Options,
+	Position,
+	SafeArea,
+	Width,
+} from "../types";
 import calculateLayoutAdjustment from "./calculateLayoutAdjustment";
 import calculatePosition from "./calculatePosition";
 import getPositionFallbacks from "./getPositionFallbacks";
 import getRectFromCoordinates from "./getRectFromCoordinates";
+import getVisibleArea, { getSafeArea } from "./getVisibleArea";
 import isFullyVisible from "./isFullyVisible";
 
 /**
@@ -45,6 +53,8 @@ const applyPosition = (
 		 * Passing the same map again skips measuring the content for the widths it already has
 		 */
 		measurements?: ContentMeasurements;
+		/** Safe area insets measured before, measured again when not passed */
+		safeArea?: SafeArea;
 	}
 ) => {
 	const {
@@ -61,14 +71,15 @@ const applyPosition = (
 		width,
 		lastUsedPosition,
 		measurements,
+		safeArea = getSafeArea(),
 	} = args;
 	const rtl = isRTL();
 	const triggerBounds = triggerCoordinates || trigger?.getBoundingClientRect();
-	const containerBounds = container?.getBoundingClientRect() ?? {
-		width: window.innerWidth,
-		height: window.innerHeight,
-		left: 0,
-		top: 0,
+	const containerBounds = getVisibleArea({ container, safeArea });
+	// Content with the full width keeps the same offset from the safe areas as from the viewport
+	const fullWidthOffset = {
+		left: safeArea.left + VIEWPORT_OFFSET,
+		right: safeArea.right + VIEWPORT_OFFSET,
 	};
 
 	if (!triggerBounds) return { position };
@@ -119,7 +130,9 @@ const applyPosition = (
 	};
 
 	const getStyleWidth = (passedWidth?: Width) => {
-		if (passedWidth === "100%") return `calc(100% - ${VIEWPORT_OFFSET * 2}px)`;
+		if (passedWidth === "100%") {
+			return `calc(100% - ${fullWidthOffset.left + fullWidthOffset.right}px)`;
+		}
 		if (passedWidth === "trigger") return `${resolvedTriggerBounds.width}px`;
 		return width ?? "";
 	};
@@ -146,6 +159,7 @@ const applyPosition = (
 			width: options?.width,
 			flyoutBounds,
 			containerBounds,
+			fullWidthOffset,
 			triggerBounds: resolvedTriggerBounds,
 		});
 

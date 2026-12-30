@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { getVirtualKeyboard } from "@reshaped/utilities/internal";
 
 import Button from "@/components/Button";
 import Flyout, { FlyoutInstance, FlyoutProps } from "@/components/Flyout";
@@ -426,5 +427,30 @@ describe("Utility components/Flyout", () => {
 
 		await expect.element(page.getByText("Content")).toBeVisible();
 		await expect.element(trigger).toHaveFocus();
+	});
+
+	test("test: stops tracking the on-screen keyboard when unmounted while open", async () => {
+		const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
+		const viewport = Object.assign(new EventTarget(), { height: window.innerHeight, scale: 1 });
+		const resize = (height: number) => {
+			viewport.height = height;
+			viewport.dispatchEvent(new Event("resize"));
+		};
+		Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+
+		try {
+			const { unmount } = await render(<Demo defaultActive />);
+			await expect.element(page.getByText("Content")).toBeVisible();
+
+			resize(window.innerHeight - 300);
+			expect(getVirtualKeyboard().height).toBe(300);
+
+			resize(window.innerHeight);
+			await unmount();
+			resize(window.innerHeight - 300);
+			expect(getVirtualKeyboard().height).toBe(0);
+		} finally {
+			Object.defineProperty(window, "visualViewport", original);
+		}
 	});
 });
