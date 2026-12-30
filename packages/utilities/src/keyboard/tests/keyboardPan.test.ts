@@ -585,6 +585,7 @@ describe("keyboard/preventKeyboardPan", () => {
 
 			await expect.poll(() => window.scrollY).toBe(KEYBOARD_HEIGHT);
 
+			staticEl.querySelector("input")!.blur();
 			closeKeyboard();
 
 			expect(window.scrollY).toBe(0);

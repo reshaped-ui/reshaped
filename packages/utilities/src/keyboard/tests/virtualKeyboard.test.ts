@@ -139,6 +139,68 @@ describe("keyboard/virtualKeyboard", () => {
 		await vi.waitFor(() => expect(getVirtualKeyboard().height).toBe(0));
 	});
 
+	describe("returning from another app", () => {
+		const listener = vi.fn();
+		const setHidden = (hidden: boolean) => {
+			Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+			document.dispatchEvent(new Event("visibilitychange"));
+		};
+
+		beforeEach(() => {
+			document.body.innerHTML = "<input />";
+			document.querySelector("input")!.focus();
+			unsubscribe = subscribeVirtualKeyboard(listener);
+			resize({ height: window.innerHeight - 300 });
+			listener.mockClear();
+		});
+
+		afterEach(() => {
+			// @ts-expect-error Removes the stubbed value from the document itself
+			delete document.hidden;
+			document.querySelector("input")!.blur();
+		});
+
+		// Heights reported by Safari, the last one is missing the toolbar above the keyboard
+		test("keeps the height of the keyboard while it opens again", () => {
+			setHidden(true);
+			resize({ height: window.innerHeight - 200 });
+			setHidden(false);
+			[0, 270, 300, 200].forEach((height) => resize({ height: window.innerHeight - height }));
+
+			expect(getVirtualKeyboard()).toEqual({ height: 300, top: window.innerHeight - 300 });
+			expect(listener).not.toHaveBeenCalled();
+		});
+
+		test("follows the keyboard that covers more", () => {
+			setHidden(true);
+			setHidden(false);
+			resize({ height: window.innerHeight - 340 });
+
+			expect(getVirtualKeyboard()).toEqual({ height: 340, top: window.innerHeight - 340 });
+		});
+
+		test("doesn't keep the keyboard closed by the user", () => {
+			setHidden(true);
+			setHidden(false);
+			document.querySelector("input")!.blur();
+			resize({ height: window.innerHeight });
+			expect(getVirtualKeyboard().height).toBe(0);
+
+			// Keyboard opened after that has its own height
+			resize({ height: window.innerHeight - 200 });
+			expect(getVirtualKeyboard().height).toBe(200);
+		});
+
+		test("drops the keyboard that stays closed while its field is still focused", async () => {
+			setHidden(true);
+			setHidden(false);
+			resize({ height: window.innerHeight });
+			expect(getVirtualKeyboard().height).toBe(300);
+
+			await vi.waitFor(() => expect(getVirtualKeyboard().height).toBe(0), { timeout: 2000 });
+		});
+	});
+
 	test("drops the keyboard closed while the page was in the background", () => {
 		unsubscribe = subscribeVirtualKeyboard(() => {});
 		resize({ height: window.innerHeight - 300 });

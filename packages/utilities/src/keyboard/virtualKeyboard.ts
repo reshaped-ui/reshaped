@@ -46,6 +46,8 @@ let slideOutStartedAt = -Infinity;
 let restLayout: { width: number; height: number } | undefined;
 let open = false;
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
+/** Keyboard the user has left open for another app, and the time they came back at */
+let resumed: { width: number; height: number; at: number } | undefined;
 
 const getClosedKeyboard = (): VirtualKeyboard => ({ height: 0, top: window.innerHeight });
 
@@ -117,8 +119,31 @@ const isLayoutShrunk = () => {
  */
 export const isKeyboardOpen = () => getVirtualKeyboard().height > 0 || isLayoutShrunk();
 
+/** Time left for the keyboard to open again after the user came back from another app */
+const getResumeTimeout = () => {
+	if (!resumed || !isKeyboardField(document.activeElement)) return 0;
+
+	return Math.max(0, resumed.at + CLOSE_TIMEOUT - performance.now());
+};
+
+/**
+ * iOS opens the keyboard again for the focused field once the user is back from another app, and reports every step of it.
+ * Safari can also end with a height that misses the toolbar above the keyboard.
+ * So the keyboard keeps the height it was left with until it's closed, unless it covers more than that
+ */
+const resumeKeyboard = (keyboard: VirtualKeyboard): VirtualKeyboard => {
+	const closed = !keyboard.height && !getResumeTimeout();
+	if (closed || resumed?.width !== window.innerWidth) resumed = undefined;
+
+	const height = Math.max(keyboard.height, resumed?.height ?? 0);
+	return { height, top: keyboard.top + keyboard.height - height };
+};
+
 const update = () => {
-	const next = measure();
+	// Nothing is rendered while the user is in another app
+	if (document.hidden) return;
+
+	const next = resumeKeyboard(measure());
 	if (state && next.height === state.height && next.top === state.top) return;
 
 	const wasOpen = open;
@@ -136,7 +161,7 @@ const update = () => {
  */
 const updateOnceSettled = () => {
 	clearTimeout(settleTimer);
-	settleTimer = setTimeout(update, SETTLE_TIMEOUT);
+	settleTimer = setTimeout(update, Math.max(SETTLE_TIMEOUT, getResumeTimeout()));
 };
 
 const handleResize = () => {
@@ -144,9 +169,13 @@ const handleResize = () => {
 	updateOnceSettled();
 };
 
-/** Keyboard can close while the user is in another app, and the page in the background might not get an event for it */
+/** Keyboard can also stay closed once the user is back, and the page in the background might not get an event for it */
 const handleVisibilityChange = () => {
-	if (!document.hidden) handleResize();
+	if (document.hidden) return;
+
+	const { height } = getVirtualKeyboard();
+	if (height) resumed = { width: window.innerWidth, height, at: performance.now() };
+	handleResize();
 };
 
 const handleFocusIn = (e: FocusEvent) => {
@@ -188,6 +217,7 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 		document.addEventListener("focusin", handleFocusIn, true);
 		document.addEventListener("focusout", handleFocusOut, true);
 		restLayout = isKeyboardField(document.activeElement) ? getLayoutSize() : undefined;
+		resumed = undefined;
 		// Value kept from the last subscriber may be stale, so a change from it isn't treated as the keyboard closing
 		state = measure();
 		open = isKeyboardOpen();

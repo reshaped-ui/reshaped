@@ -3,4 +3,4 @@
 "@reshaped/utilities": patch
 ---
 
-`useVirtualKeyboard`, `Modal`, `Overlay` and `Toast` measure the on-screen keyboard again when the user returns to the page, so they don't stay above the keyboard that was closed while the user was in another app
+`useVirtualKeyboard`, `Modal`, `Overlay` and `Toast` keep the height of the on-screen keyboard when the user returns from another app with the keyboard still open, so the content above it looks the same as before leaving. When the keyboard stays closed, they no longer stay above it
