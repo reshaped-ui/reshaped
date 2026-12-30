@@ -101,6 +101,40 @@ describe("scroll/lockScroll", () => {
 		document.body.removeChild(container);
 	});
 
+	test("restores the inline overflow of a single axis", () => {
+		const container = document.createElement("div");
+		container.style.overflowY = "auto";
+		document.body.appendChild(container);
+
+		const unlock = lockScroll({ containerEl: container });
+
+		expect(container.style.overflow).toBe("hidden");
+
+		unlock();
+
+		expect(container.style.overflowY).toBe("auto");
+		expect(container.style.overflowX).toBe("");
+	});
+
+	test("keeps the padding of the container without the scrollbar-gutter support", () => {
+		const supports = vi.spyOn(CSS, "supports").mockReturnValue(false);
+		const container = document.createElement("div");
+		container.style.cssText = "overflow: auto; height: 100px; width: 200px; padding-right: 16px";
+		container.innerHTML = '<div style="height: 500px"></div>';
+		document.body.appendChild(container);
+		const { clientWidth, offsetWidth } = container;
+
+		const unlock = lockScroll({ containerEl: container });
+
+		// Space of the hidden scrollbar is added to it
+		expect(container.style.paddingRight).toBe(`${16 + offsetWidth - clientWidth}px`);
+
+		unlock();
+		supports.mockRestore();
+
+		expect(container.style.paddingRight).toBe("16px");
+	});
+
 	test("finds scrollable container from origin element", () => {
 		const scrollableContainer = document.createElement("div");
 		scrollableContainer.style.overflow = "auto";

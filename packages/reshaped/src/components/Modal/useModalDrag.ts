@@ -1,12 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-	canScrollWithDrag,
-	enableScroll,
-	disableScroll,
-	StyleCache,
-} from "@reshaped/utilities/internal";
+import { lockScroll } from "@reshaped/utilities";
+import { canScrollWithDrag, enableScroll, disableScroll } from "@reshaped/utilities/internal";
 
 import type { OverlayInstance } from "@/components/Overlay";
 import useHandlerRef from "@/hooks/useHandlerRef";
@@ -69,8 +65,6 @@ type State = {
 	 * Modal doesn't move for the rest of a scroll gesture, so it can only be swiped with the next touch
 	 */
 	intent: "swipe" | "scroll" | null;
-	/** Gesture is released and the modal is closing */
-	closing: boolean;
 	/** Gesture is released and the modal is animating back to its open position */
 	returning: boolean;
 };
@@ -88,7 +82,6 @@ const getInitialState = (): State => ({
 	size: 1,
 	samples: [],
 	intent: null,
-	closing: false,
 	returning: false,
 });
 
@@ -186,7 +179,6 @@ const useModalDrag = (args: {
 	const onCloseRef = useHandlerRef(args.onClose);
 	const onDraggingChangeRef = useHandlerRef(args.onDraggingChange);
 	const [dragging, setDragging] = useState(false);
-	const [scrollLocks] = useState(() => new StyleCache());
 	const stateRef = useRef<State>(getInitialState());
 	const activeRef = useRef(active);
 	const keepOpenTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -215,20 +207,6 @@ const useModalDrag = (args: {
 		stateRef.current = getInitialState();
 		render();
 	}, [render]);
-
-	/** Browsers can scroll the content on the other axis or in the opposite direction in the middle of a swipe */
-	const setScrollLock = useCallback(
-		(locked: boolean) => {
-			if (locked) {
-				stateRef.current.scrollers.forEach((el) => {
-					scrollLocks.set(el, { overflowX: "hidden", overflowY: "hidden" });
-				});
-			} else {
-				scrollLocks.cache.forEach((_, el) => scrollLocks.reset(el));
-			}
-		},
-		[scrollLocks]
-	);
 
 	/**
 	 * Continues the release animation from the current gesture velocity,
@@ -279,11 +257,12 @@ const useModalDrag = (args: {
 		const scrollers: HTMLElement[] = [];
 
 		while (currentEl && (currentEl === rootEl || rootEl?.contains(currentEl))) {
-			const el = currentEl;
-			const scrolls = (["x", "y"] as const).some((axis) => {
-				return [1, -1].some((direction) => canScrollWithDrag(el, { axis, direction }));
-			});
-			if (scrolls) scrollers.push(el);
+			if (
+				canScrollWithDrag(currentEl, { axis: "x" }) ||
+				canScrollWithDrag(currentEl, { axis: "y" })
+			) {
+				scrollers.push(currentEl);
+			}
 
 			// Content that can scroll on the drag axis takes priority over the modal for the whole gesture,
 			// scrolling on the perpendicular axis is resolved from the gesture direction instead
@@ -343,8 +322,7 @@ const useModalDrag = (args: {
 
 		resetReleaseTransition();
 		reset();
-		setScrollLock(false);
-	}, [active, resetReleaseTransition, reset, setScrollLock]);
+	}, [active, resetReleaseTransition, reset]);
 
 	// Modal returns to its open position after the dragging class is removed,
 	// so the transition is applied to the reset instead of snapping back
@@ -355,6 +333,8 @@ const useModalDrag = (args: {
 
 	useEffect(() => {
 		if (!dragging) return;
+
+		let scrollLocks: ReturnType<typeof lockScroll>[] = [];
 
 		const handleTouchMove = (e: TouchEvent) => {
 			const state = stateRef.current;
@@ -378,7 +358,8 @@ const useModalDrag = (args: {
 				state.intent = scroll ? "scroll" : "swipe";
 
 				if (state.intent === "swipe") {
-					setScrollLock(true);
+					// Browsers can scroll the content on the other axis or in the opposite direction in the middle of a swipe
+					scrollLocks = state.scrollers.map((el) => lockScroll({ containerEl: el }));
 					onDraggingChangeRef.current?.(true);
 				}
 			}
@@ -414,19 +395,19 @@ const useModalDrag = (args: {
 			// Modal closes when it would stop past the middle of its size after the release, like the iOS sheets
 			const projectedOffset = state.offset + velocity * PROJECTION_TIME;
 
-			state.closing = !cancelled && state.intent === "swipe" && projectedOffset > state.size / 2;
-			state.returning = !state.closing;
+			const closing = !cancelled && state.intent === "swipe" && projectedOffset > state.size / 2;
+
+			state.returning = !closing;
 
 			// Finger velocity doesn't match the damped movement past the open position, so it settles from rest
-			setReleaseTransition({ closing: state.closing, velocity: state.offset < 0 ? 0 : velocity });
+			setReleaseTransition({ closing, velocity: state.offset < 0 ? 0 : velocity });
 
 			if (containerRef?.current) enableScroll();
-			if (state.returning) setScrollLock(false);
 			// Applied before the modal returns to its open position, so the stacked modals behind it animate too
 			onDraggingChangeRef.current?.(false);
 			setDragging(false);
 
-			if (!state.closing) return;
+			if (!closing) return;
 
 			onCloseRef.current?.({ reason: "drag" });
 
@@ -435,8 +416,6 @@ const useModalDrag = (args: {
 			keepOpenTimerRef.current = setTimeout(() => {
 				if (!activeRef.current || stateRef.current !== state) return;
 
-				state.closing = false;
-				setScrollLock(false);
 				setReleaseTransition({ closing: false, velocity: 0 });
 				reset();
 			}, KEEP_OPEN_TIMEOUT);
@@ -447,7 +426,7 @@ const useModalDrag = (args: {
 		document.addEventListener("touchcancel", handleTouchEnd, { passive: true });
 
 		return () => {
-			if (!stateRef.current.closing) setScrollLock(false);
+			scrollLocks.forEach((unlock) => unlock());
 			document.removeEventListener("touchmove", handleTouchMove);
 			document.removeEventListener("touchend", handleTouchEnd);
 			document.removeEventListener("touchcancel", handleTouchEnd);
@@ -462,7 +441,6 @@ const useModalDrag = (args: {
 		onDraggingChangeRef,
 		render,
 		reset,
-		setScrollLock,
 		setReleaseTransition,
 	]);
 

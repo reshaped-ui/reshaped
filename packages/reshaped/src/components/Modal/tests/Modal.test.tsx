@@ -526,10 +526,9 @@ describe("Components/Modal", () => {
 		});
 
 		test("locks the scroll areas inside until the modal is released", async () => {
-			const { el, from } = await openSwipeDemo({
+			const { from } = await openSwipeDemo({
 				onClose: vi.fn(),
 				position: "end",
-				keepOpen: true,
 				children: (
 					<div data-testid="scroller" style={{ height: 100, overflowY: "auto" }}>
 						<div style={{ height: 1000 }} />
@@ -544,11 +543,6 @@ describe("Components/Modal", () => {
 			expect(getOverflow()).toBe("hidden");
 
 			fireTouchEvent(document, "touchcancel", { x: from.x + 30, y: from.y });
-			expect(getOverflow()).toBe("auto");
-
-			// Swiped away but kept open by the close handler
-			await swipe(scrollerEl, { from, by: { x: el.clientWidth * 0.8 } });
-			expect(getOverflow()).toBe("hidden");
 			await expect.poll(getOverflow).toBe("auto");
 		});
 

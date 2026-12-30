@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { activateKeyboardMode, deactivateKeyboardMode } from "@/a11y";
 import { preventKeyboardPan } from "../keyboardPan";
 
 const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
@@ -23,21 +24,22 @@ const resizeLayout = async (height: number) => {
 	resize(window.innerHeight);
 };
 
-const touch = (type: string, target: Element, point: { x: number; y: number }) => {
-	const event = new TouchEvent(type, {
-		bubbles: true,
-		cancelable: true,
-		touches: [new Touch({ identifier: 1, target, clientX: point.x, clientY: point.y })],
-	});
-	target.dispatchEvent(event);
-	return event;
+const press = (target: Element, point: { x: number; y: number }) => {
+	const init = { bubbles: true, clientX: point.x, clientY: point.y };
+	target.dispatchEvent(new PointerEvent("pointerdown", init));
 };
 
 /** Drags a finger over the element, returns whether the drag was canceled */
 const drag = (target: Element, distance: { x?: number; y?: number }) => {
-	touch("touchstart", target, { x: 100, y: 100 });
-	const move = { x: 100 + (distance.x ?? 0), y: 100 + (distance.y ?? 0) };
-	return touch("touchmove", target, move).defaultPrevented;
+	press(target, { x: 100, y: 100 });
+	const point = { clientX: 100 + (distance.x ?? 0), clientY: 100 + (distance.y ?? 0) };
+	const event = new TouchEvent("touchmove", {
+		bubbles: true,
+		cancelable: true,
+		touches: [new Touch({ identifier: 1, target, ...point })],
+	});
+	target.dispatchEvent(event);
+	return event.defaultPrevented;
 };
 
 /** Waits for the layout to be observed, for checks that nothing has changed */
@@ -362,6 +364,62 @@ describe("keyboard/preventKeyboardPan", () => {
 			await expect.poll(() => getCenter(nextEl)).toBeCloseTo(center, PIXEL);
 		});
 
+		test("reveals the field focused above the visible area", async () => {
+			const { fieldEl, nextEl, scrollEl } = render({
+				fields: `
+					<input style="display: block" />
+					<div style="height: 400px"></div>
+					<input data-next style="display: block" />
+				`,
+			});
+			release = preventKeyboardPan();
+			nextEl.focus({ preventScroll: true });
+			openKeyboard();
+			await expect.poll(() => getBottom(nextEl)).toBeLessThanOrEqual(viewport.height);
+
+			fieldEl.focus();
+
+			const center = (scrollEl.getBoundingClientRect().top + viewport.height) / 2;
+			await expect.poll(() => getCenter(fieldEl)).toBeCloseTo(center, PIXEL);
+		});
+
+		test("reveals the field focused with the hardware keyboard", async () => {
+			const { fieldEl, nextEl, scrollEl } = render({
+				fields: `
+					<input style="display: block" />
+					<div style="height: 400px"></div>
+					<input data-next style="display: block" />
+				`,
+			});
+			release = preventKeyboardPan();
+			scrollEl.scrollTop = 600;
+			fieldEl.focus({ preventScroll: true });
+
+			activateKeyboardMode();
+			await userEvent.keyboard("{Tab}");
+			await expect.poll(() => getBottom(nextEl)).toBeLessThanOrEqual(window.innerHeight);
+			deactivateKeyboardMode();
+
+			expect(document.activeElement).toBe(nextEl);
+			expect(scrollEl.style.paddingBottom).toBe("");
+		});
+
+		test("reveals the field focused with a tap on its label", async () => {
+			const { fieldEl, scrollEl, contentEl } = render({
+				containerStyle: `position: fixed; inset: 0; height: auto`,
+				fields: `<label for="field">Label</label><textarea id="field" style="display: block; height: 100px"></textarea><div style="height: 600px"></div>`,
+			});
+			release = preventKeyboardPan();
+			// Label is above the keyboard and the field is behind it
+			(contentEl as HTMLElement).style.height = `${initial.height - KEYBOARD_HEIGHT - 40}px`;
+			scrollEl.scrollTop = 0;
+
+			await userEvent.click(scrollEl.querySelector("label")!);
+			openKeyboard();
+
+			await expect.poll(() => getCenter(fieldEl)).toBeCloseTo(viewport.height / 2, PIXEL);
+		});
+
 		test("doesn't add the space the container already has", async () => {
 			const { fieldEl, scrollEl } = render({
 				containerStyle: `padding-bottom: ${KEYBOARD_HEIGHT}px; scroll-padding-bottom: ${KEYBOARD_HEIGHT}px`,
@@ -418,7 +476,7 @@ describe("keyboard/preventKeyboardPan", () => {
 			scrollEl.scrollTop = 600;
 
 			const tapped = { x: 20, y: initial.height - 40 };
-			touch("touchstart", fieldEl, tapped);
+			press(fieldEl, tapped);
 			fieldEl.focus({ preventScroll: true });
 			openKeyboard();
 
@@ -443,7 +501,7 @@ describe("keyboard/preventKeyboardPan", () => {
 				scrollEl.querySelector<HTMLElement>("[data-content]")!.style.height = `${keyboardTop}px`;
 				scrollEl.scrollTop = 100;
 
-				touch("touchstart", fieldEl, { x: 20, y: keyboardTop - 80 });
+				press(fieldEl, { x: 20, y: keyboardTop - 80 });
 				fieldEl.focus({ preventScroll: true });
 				openKeyboard();
 				await settle();
@@ -477,7 +535,7 @@ describe("keyboard/preventKeyboardPan", () => {
 			fieldEl.focus({ preventScroll: true });
 
 			const y = initial.height - 40;
-			fieldEl.dispatchEvent(new MouseEvent("click", { bubbles: true, clientY: y }));
+			press(fieldEl, { x: 20, y });
 			openKeyboard();
 
 			await expect.poll(() => scrollEl.scrollTop).toBeCloseTo(600 + y - viewport.height / 2, PIXEL);
@@ -493,7 +551,7 @@ describe("keyboard/preventKeyboardPan", () => {
 			scrollEl.scrollTop = 600;
 
 			const y = initial.height - KEYBOARD_HEIGHT - barHeight / 2;
-			touch("touchstart", fieldEl, { x: 20, y });
+			press(fieldEl, { x: 20, y });
 			fieldEl.focus({ preventScroll: true });
 			openKeyboard();
 
@@ -512,7 +570,7 @@ describe("keyboard/preventKeyboardPan", () => {
 			scrollEl.scrollTop = 550;
 
 			const { top } = fieldEl.getBoundingClientRect();
-			touch("touchstart", fieldEl, { x: 20, y: top + 10 });
+			press(fieldEl, { x: 20, y: top + 10 });
 			fieldEl.focus({ preventScroll: true });
 			openKeyboard();
 			await settle();
@@ -530,7 +588,7 @@ describe("keyboard/preventKeyboardPan", () => {
 			scrollEl.scrollTop = 550;
 
 			const { bottom } = scrollEl.getBoundingClientRect();
-			touch("touchstart", fieldEl, { x: 20, y: bottom - 10 });
+			press(fieldEl, { x: 20, y: bottom - 10 });
 			fieldEl.focus({ preventScroll: true });
 			openKeyboard();
 
@@ -793,6 +851,21 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(nestedEl.style.overscrollBehavior).toBe("");
 			expect(document.body.style.touchAction).toBe("pan-x pinch-zoom");
 
+			closeKeyboard();
+
+			expect(scrollEl.style.overscrollBehavior).toBe("");
+			expect(document.body.style.touchAction).toBe("");
+		});
+
+		test("restores the styles after the keyboard is closed with nested providers", () => {
+			const { fieldEl, scrollEl } = render({ bottom: 400 });
+			const releases = [preventKeyboardPan(), preventKeyboardPan()];
+			release = () => releases.forEach((fn) => fn());
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			drag(scrollEl, { y: -40 });
+			expect(document.body.style.touchAction).toBe("pan-x pinch-zoom");
 			closeKeyboard();
 
 			expect(scrollEl.style.overscrollBehavior).toBe("");

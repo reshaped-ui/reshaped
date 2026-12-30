@@ -1,3 +1,4 @@
+import { checkKeyboardMode } from "@/a11y";
 import { StyleCache } from "@/css";
 import { canScrollWithDrag } from "@/dom";
 import { isIOS } from "@/platform";
@@ -15,6 +16,10 @@ const REVEAL_GAP = 16;
 /** Distance in px a touch moves before it's a drag, so taps with a small move still click */
 const DRAG_THRESHOLD = 6;
 
+// Shared by the nested providers, so the styles set by one of them aren't restored as the original ones by another
+const spaceStyles = new StyleCache();
+const dragStyles = new StyleCache();
+
 /** Page the user can't scroll, locked by Reshaped or by the app itself, e.g. a layout scrolling inside its own container */
 const isPageScrollLocked = () =>
 	/hidden|clip/.test(window.getComputedStyle(getViewportScroller()).overflowY);
@@ -26,27 +31,14 @@ const getField = (field: EventTarget | null = document.activeElement) => {
 	return isPageScrollLocked() ? field : null;
 };
 
-/** Elements between the target and the page, starting from the closest one */
-const getParents = (target: Element) => {
-	const parents: HTMLElement[] = [];
-	const pageEl = getViewportScroller();
-	let el = target.parentElement;
-
-	while (el && el !== pageEl) {
-		parents.push(el);
-		el = el.parentElement;
-	}
-
-	return parents;
-};
+/** Element and its parents up to the page, starting from the closest one */
+const getPath = (el: Element | null, pageEl = getViewportScroller()): HTMLElement[] =>
+	el && el !== pageEl ? [el as HTMLElement, ...getPath(el.parentElement, pageEl)] : [];
 
 const isContainer = (el: Element) => /auto|scroll/.test(window.getComputedStyle(el).overflowY);
 
 /** Containers that can scroll the field, starting from the closest one. Field scrolling its own content isn't one of them */
-const getContainers = (field: Element) => getParents(field).filter(isContainer);
-
-const canScroll = (el: Element, axis: "x" | "y") =>
-	[1, -1].some((direction) => canScrollWithDrag(el, { axis, direction }));
+const getContainers = (field: Element) => getPath(field.parentElement).filter(isContainer);
 
 /**
  * iOS keeps the layout as it is when the keyboard opens and lets the page move behind it.
@@ -64,15 +56,12 @@ const canScroll = (el: Element, axis: "x" | "y") =>
  * Pages the user can scroll are left alone, since the user can scroll them back.
  */
 export const preventKeyboardPan = () => {
-	const styleCache = new StyleCache();
-	const dragStyleCache = new StyleCache();
-	let touch: { x: number; y: number; target: EventTarget | null } | null = null;
-	/** Distance from the top of the field to the line it was tapped at, not known when it's focused without a tap */
-	let tapOffset: number | null = null;
+	/** Last press, with the field under it and the distance from the top of the field to the pressed line in px */
+	let press: { x: number; y: number; field?: HTMLElement; line: number } | undefined;
 	/** Page scroll before it was moved for a field its containers can't reveal */
 	let restY: number | null = null;
 	/**
-	 * Page scroll the field without the keyboard was left with, until it loses the focus.
+	 * Page scroll the field without the keyboard was left with, until something else gets the focus.
 	 * Has the position of the keyboard when it was closed by leaving for another app
 	 */
 	let kept: { y: number; keyboardTop?: number } | null = null;
@@ -85,31 +74,25 @@ export const preventKeyboardPan = () => {
 	 */
 	const focusInPlace = (field: HTMLElement | null) => field?.focus({ preventScroll: true });
 
-	/** Focusing the field that already has the focus only updates the options, without firing events or moving the caret */
+	/**
+	 * Focusing the field that already has the focus only updates the options, without firing events or moving the caret.
+	 * Tapped field is focused again to place its caret, and click is the last event before the page moves
+	 */
 	const hold = () => focusInPlace(getField());
 
 	/**
 	 * Safari gives up its own focus call when the focus moves during focusout, no matter if it comes from a tap,
 	 * a label, the keyboard arrows or the app
 	 */
-	const handleFocusOut = (e: FocusEvent) => {
-		kept = null;
-		focusInPlace(getField(e.relatedTarget));
-	};
+	const handleFocusOut = (e: FocusEvent) => focusInPlace(getField(e.relatedTarget));
 
 	/**
 	 * Safari also gives up placing the caret then, so the tapped field is focused before its focusout.
 	 * Caret isn't placed in the field that already has the selection either, so the selection is cleared for it
 	 */
 	const handleMouseDown = (e: MouseEvent) => {
-		if (e.defaultPrevented || !(e.target instanceof Element)) return;
-
-		// Every element inside an editor is editable, but only the editor itself can be focused
-		const target = [e.target, ...getParents(e.target)].find(
-			(el) => isKeyboardField(el) && !isKeyboardField(el.parentElement)
-		);
-		const field = getField(target ?? null);
-		if (!field || field === document.activeElement) return;
+		const field = getField(press?.field);
+		if (e.defaultPrevented || !field || field === document.activeElement) return;
 
 		focusInPlace(field);
 		document.getSelection()?.removeAllRanges();
@@ -147,27 +130,28 @@ export const preventKeyboardPan = () => {
 	const addSpace = (el: HTMLElement, covered: number) => {
 		const { scrollTop } = el;
 		// Container moves and resizes together with the keyboard, so the space added before might not be right anymore
-		styleCache.reset(el);
+		spaceStyles.reset(el);
 
 		const { paddingBottom, scrollPaddingBottom } = window.getComputedStyle(el);
 		const space = covered - (parseFloat(scrollPaddingBottom) || 0);
 		const { clientHeight } = el;
 		if (space <= 0) return;
 
-		styleCache.set(el, { paddingBottom, scrollPaddingBottom });
-		el.style.paddingBottom = `${parseFloat(paddingBottom) + space}px`;
-		el.style.scrollPaddingBottom = `${covered}px`;
+		spaceStyles.set(el, {
+			paddingBottom: `${parseFloat(paddingBottom) + space}px`,
+			scrollPaddingBottom: `${covered}px`,
+		});
 
 		// Container sized by its content grows with the padding instead of scrolling further
-		if (el.clientHeight !== clientHeight) styleCache.reset(el);
+		if (el.clientHeight !== clientHeight) spaceStyles.reset(el);
 		// Content scrolled into the space moves back while it's measured without it
-		if (el.scrollTop !== scrollTop) el.scrollTop = scrollTop;
+		el.scrollTop = scrollTop;
 	};
 
 	/** Scrolls the line the user is going to type in to the middle of the visible area, only when it can't be seen */
 	const reveal = () => {
 		const field = getField();
-		if (!field || !isKeyboardOpen()) return;
+		if (!field) return;
 
 		const keyboard = getVirtualKeyboard();
 		// Field is still where the user left it, and Safari returns wrong positions for a while after it moves the page
@@ -179,12 +163,17 @@ export const preventKeyboardPan = () => {
 		// Resized page ends above the keyboard, and so do its containers
 		const keyboardTop = keyboard.height ? keyboard.top : Infinity;
 
-		/** Tapped line. Without a tap it's the whole field, or its start when the field is taller than the visible area */
+		/**
+		 * Pressed line. Without a press it's the whole field, or its start when the field is taller than the visible area.
+		 * Inputs have a single line, so they're always revealed as a whole
+		 */
 		const getLine = (visibleHeight: number) => {
 			const rect = field.getBoundingClientRect();
-			if (tapOffset === null && rect.height + REVEAL_GAP <= visibleHeight) return rect;
+			const multiline = !(field instanceof HTMLInputElement);
+			const pressedLine = multiline && press?.field === field ? press.line : null;
+			if (pressedLine === null && rect.height + REVEAL_GAP <= visibleHeight) return rect;
 
-			const center = rect.top + (tapOffset ?? 0);
+			const center = rect.top + (pressedLine ?? 0);
 			return {
 				top: Math.max(rect.top, center - REVEAL_GAP),
 				bottom: Math.min(rect.bottom, center + REVEAL_GAP),
@@ -203,7 +192,10 @@ export const preventKeyboardPan = () => {
 			// Scroll padding is the space covered by the content sticking to the end of the container
 			const bottom = Math.min(end - (parseFloat(style.scrollPaddingBottom) || 0), keyboardTop);
 			const line = getLine(bottom - top);
-			if (line.bottom > bottom) el.scrollTop += (line.top + line.bottom - top - bottom) / 2;
+			const above = field.getBoundingClientRect().bottom < top + REVEAL_GAP;
+			if (above || line.bottom > bottom) {
+				el.scrollTop += (line.top + line.bottom - top - bottom) / 2;
+			}
 			if (getLine(bottom - top).bottom <= bottom) revealed = true;
 		});
 
@@ -220,12 +212,13 @@ export const preventKeyboardPan = () => {
 
 	/**
 	 * Reveals the field in the current frame, once the content is laid out against the keyboard,
-	 * and again when its containers change their size: Safari resizes the fixed ones up to 400ms after the page
+	 * and again when its containers change their size: Safari resizes the fixed ones up to 400ms after the page.
+	 * Without the on-screen keyboard, fields are revealed for the users navigating with the hardware one
 	 */
 	const trackField = () => {
 		const field = getField();
 		observer.disconnect();
-		if (!field || !isKeyboardOpen()) return;
+		if (!field || !(isKeyboardOpen() || checkKeyboardMode())) return;
 
 		containDrags(field);
 		[document.documentElement, ...getContainers(field)].forEach((el) => {
@@ -233,59 +226,47 @@ export const preventKeyboardPan = () => {
 		});
 	};
 
-	/** Inputs have a single line, so they're always revealed as a whole */
-	const trackTap = (target?: EventTarget | null, y = 0) => {
-		const field = getField();
-		const tapped = field && target instanceof Node && field.contains(target);
-		const multiline = !(field instanceof HTMLInputElement);
-
-		tapOffset = tapped && multiline ? y - field.getBoundingClientRect().top : null;
-	};
-
 	const handleFocusIn = () => {
-		if (!getField()) return;
-
-		trackTap(touch?.target, touch?.y);
+		kept = null;
 		hold();
 		// Keyboard that is already open doesn't report anything for the next field
 		trackField();
 	};
 
 	/**
-	 * Tapped field is focused again to place its caret, and click is the last event before the page moves.
-	 * Field can keep the focus without the keyboard, e.g. after switching between the apps,
-	 * so the tap opening it again is only known from here
-	 */
-	const handleClick = (e: MouseEvent) => {
-		hold();
-		if (getField()?.contains(e.target as Node)) trackTap(e.target, e.clientY);
-	};
-
-	/**
 	 * Safari passes a drag on to the page when the content under it can't scroll any further or has nothing to scroll.
 	 * Here it stays in the outermost container that can scroll, and the ones around it don't start it at all.
 	 */
-	const containDrags = (target: EventTarget | null) => {
-		if (!(target instanceof HTMLElement) || !getField() || !isKeyboardOpen()) return;
+	const containDrags = (target: Element | null) => {
+		if (!getField() || !isKeyboardOpen()) return;
 
-		const containers = [...[target, ...getParents(target)].filter(isContainer), document.body];
-		const scrollable = containers.filter((el) => canScroll(el, "y"));
+		const containers = [...getPath(target).filter(isContainer), document.body];
+		const scrollable = containers.filter((el) => canScrollWithDrag(el, { axis: "y" }));
 		const outermost = containers.indexOf(scrollable[scrollable.length - 1]);
 
 		containers.forEach((el, index) => {
 			// Content could have changed since the last time
-			dragStyleCache.reset(el);
-			if (index === outermost) dragStyleCache.set(el, { overscrollBehavior: "contain" });
-			if (index > outermost) dragStyleCache.set(el, { touchAction: "pan-x pinch-zoom" });
+			dragStyles.reset(el);
+			if (index === outermost) dragStyles.set(el, { overscrollBehavior: "contain" });
+			if (index > outermost) dragStyles.set(el, { touchAction: "pan-x pinch-zoom" });
 		});
 	};
 
 	const handleInput = () => containDrags(getField());
 
-	const handleTouchStart = (e: TouchEvent) => {
-		const { clientX, clientY } = e.touches[0];
-		touch = { x: clientX, y: clientY, target: e.target };
-		containDrags(e.target);
+	/** Safari can move the mouse event of a tap to the field next to the finger, and long presses only have the pointer one */
+	const handlePress = (e: MouseEvent) => {
+		const { target } = e;
+		if (!(target instanceof Element)) return;
+
+		// Every element inside an editor is editable, but only the editor itself can be focused
+		const field = getPath(target).find(
+			(el) => isKeyboardField(el) && !isKeyboardField(el.parentElement)
+		);
+		const line = field ? e.clientY - field.getBoundingClientRect().top : 0;
+
+		press = { x: e.clientX, y: e.clientY, field, line };
+		containDrags(target);
 	};
 
 	/**
@@ -293,25 +274,26 @@ export const preventKeyboardPan = () => {
 	 * It has to happen in the first few pixels, or before the drag starting sideways turns up
 	 */
 	const handleTouchMove = (e: TouchEvent) => {
-		const { target } = e;
-		if (!touch || e.touches.length !== 1 || !e.cancelable || !(target instanceof Element)) return;
+		const target = e.target as Element;
+		if (!press || e.touches.length !== 1 || !e.cancelable) return;
 
-		const x = Math.abs(e.touches[0].clientX - touch.x);
-		const y = Math.abs(e.touches[0].clientY - touch.y);
+		const x = Math.abs(e.touches[0].clientX - press.x);
+		const y = Math.abs(e.touches[0].clientY - press.y);
 		if (Math.max(x, y) < DRAG_THRESHOLD || !getField()) return;
 
-		const canScrollTarget = (axis: "x" | "y") =>
-			[target, ...getParents(target)].some((el) => canScroll(el, axis));
+		const canScroll = (axis: "x" | "y") =>
+			getPath(target).some((el) => canScrollWithDrag(el, { axis }));
 		// Inputs scroll their text and move the slider thumb on their own
-		if (x > y && (target instanceof HTMLInputElement || canScrollTarget("x"))) return;
+		if (x > y && (target instanceof HTMLInputElement || canScroll("x"))) return;
 
-		if (!canScrollTarget("y")) e.preventDefault();
+		if (!canScroll("y")) e.preventDefault();
 	};
 
 	const reset = () => {
 		observer.disconnect();
 		document.removeEventListener("touchmove", handleTouchMove);
-		[styleCache, dragStyleCache].forEach(({ cache, reset }) => cache.forEach((_, el) => reset(el)));
+		spaceStyles.resetAll();
+		dragStyles.resetAll();
 		restorePage();
 	};
 
@@ -331,28 +313,24 @@ export const preventKeyboardPan = () => {
 	const focusablePage = document.body.hasAttribute("tabindex");
 	if (!focusablePage) document.body.tabIndex = -1;
 
+	const listeners = new AbortController();
+	const { signal } = listeners;
 	// Runs after the handlers of the app, so they get the events in the usual order
-	window.addEventListener("focusout", handleFocusOut);
-	window.addEventListener("mousedown", handleMouseDown);
-	window.addEventListener("scroll", handleScroll);
-	document.addEventListener("visibilitychange", handleVisibilityChange);
-	document.addEventListener("focusin", handleFocusIn, true);
-	document.addEventListener("click", handleClick, true);
-	document.addEventListener("input", handleInput);
-	document.addEventListener("touchstart", handleTouchStart, { passive: true, capture: true });
+	window.addEventListener("focusout", handleFocusOut, { signal });
+	window.addEventListener("mousedown", handleMouseDown, { signal });
+	window.addEventListener("scroll", handleScroll, { signal });
+	document.addEventListener("visibilitychange", handleVisibilityChange, { signal });
+	document.addEventListener("input", handleInput, { signal });
+	document.addEventListener("focusin", handleFocusIn, { signal, capture: true });
+	document.addEventListener("click", hold, { signal, capture: true });
+	document.addEventListener("pointerdown", handlePress, { signal, capture: true });
+	document.addEventListener("mousedown", handlePress, { signal, capture: true });
 
 	return () => {
 		reset();
 		unsubscribeKeyboard();
+		listeners.abort();
 		if (!focusablePage) document.body.removeAttribute("tabindex");
-		window.removeEventListener("focusout", handleFocusOut);
-		window.removeEventListener("mousedown", handleMouseDown);
-		window.removeEventListener("scroll", handleScroll);
-		document.removeEventListener("visibilitychange", handleVisibilityChange);
-		document.removeEventListener("focusin", handleFocusIn, true);
-		document.removeEventListener("click", handleClick, true);
-		document.removeEventListener("input", handleInput);
-		document.removeEventListener("touchstart", handleTouchStart, true);
 	};
 };
 
