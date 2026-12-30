@@ -1,7 +1,6 @@
 import { StoryObj } from "@storybook/react-vite";
 import React from "react";
 
-import Accordion from "@/components/Accordion";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
 import ScrollArea from "@/components/ScrollArea";
@@ -263,23 +262,6 @@ export const fade = {
 					<View backgroundColor="neutral-faded" padding={4}>
 						Lorem Ipsum is simply dummy text of the printing and typesetting industry.
 					</View>
-				</ScrollArea>
-			</Example.Item>
-
-			<Example.Item title="fade, scrolled away from both edges">
-				<ScrollArea height="100px" fade ref={(el) => el?.scrollTo({ top: 50 })}>
-					<View backgroundColor="neutral-faded" height="200px" />
-				</ScrollArea>
-			</Example.Item>
-
-			<Example.Item title="fade, should appear as soon as the expanding content overflows">
-				<ScrollArea height="100px" fade>
-					<Accordion>
-						<Accordion.Trigger>Accordion trigger</Accordion.Trigger>
-						<Accordion.Content>
-							<View backgroundColor="neutral-faded" height="200px" />
-						</Accordion.Content>
-					</Accordion>
 				</ScrollArea>
 			</Example.Item>
 		</Example>
