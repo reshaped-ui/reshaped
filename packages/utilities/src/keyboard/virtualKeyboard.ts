@@ -29,7 +29,7 @@ const FOCUS_TIMEOUT = 500;
  */
 const SLIDE_OUT_DURATION = 250;
 
-/** Height in px the layout loses to the keyboard at least, larger than what the browser toolbars take when they expand */
+/** Height in px the keyboard takes at least, larger than what the browser toolbars take when they expand */
 const MIN_RESIZE_HEIGHT = 120;
 
 /** Time the viewport units take to follow the visual viewport, with a margin over the 50ms measured in iOS web apps */
@@ -46,6 +46,8 @@ let slideOutStartedAt = -Infinity;
 let restLayout: { width: number; height: number } | undefined;
 let open = false;
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
+/** Where the keyboard the user has left open for another app starts, and the time they came back at */
+let resumed: { width: number; top: number; at: number } | undefined;
 
 const getClosedKeyboard = (): VirtualKeyboard => ({ height: 0, top: window.innerHeight });
 
@@ -117,8 +119,33 @@ const isLayoutShrunk = () => {
  */
 export const isKeyboardOpen = () => getVirtualKeyboard().height > 0 || isLayoutShrunk();
 
+/** Time left for the keyboard to open again after the user came back from another app */
+const getResumeTimeout = () => {
+	if (!resumed || !isKeyboardField(document.activeElement)) return 0;
+
+	return Math.max(0, resumed.at + CLOSE_TIMEOUT - performance.now());
+};
+
+/**
+ * iOS opens the keyboard again for the focused field once the user is back from another app, and reports every step of it.
+ * Safari can also end with a height that misses the toolbar above the keyboard.
+ * So the keyboard starts where it was left until it's closed, unless it covers more than that.
+ * Its height can't be used for that, since Safari sometimes comes back with the layout resized to end above the keyboard
+ */
+const resumeKeyboard = (keyboard: VirtualKeyboard): VirtualKeyboard => {
+	// iOS can keep reporting a small covered area without the keyboard
+	const closed = keyboard.height < MIN_RESIZE_HEIGHT && !getResumeTimeout();
+	if (closed || resumed?.width !== window.innerWidth) resumed = undefined;
+
+	const top = Math.min(keyboard.top, resumed?.top ?? Infinity);
+	return { height: keyboard.top + keyboard.height - top, top };
+};
+
 const update = () => {
-	const next = measure();
+	// Nothing is rendered while the user is in another app
+	if (document.hidden) return;
+
+	const next = resumeKeyboard(measure());
 	if (state && next.height === state.height && next.top === state.top) return;
 
 	const wasOpen = open;
@@ -136,12 +163,22 @@ const update = () => {
  */
 const updateOnceSettled = () => {
 	clearTimeout(settleTimer);
-	settleTimer = setTimeout(update, SETTLE_TIMEOUT);
+	// Timers drop the fraction of the delay, so one could run right before the timeout has passed
+	settleTimer = setTimeout(update, Math.max(SETTLE_TIMEOUT, Math.ceil(getResumeTimeout()) + 1));
 };
 
 const handleResize = () => {
 	update();
 	updateOnceSettled();
+};
+
+/** Keyboard can also stay closed once the user is back, and the page in the background might not get an event for it */
+const handleVisibilityChange = () => {
+	if (document.hidden) return;
+
+	const { top } = getVirtualKeyboard();
+	if (open) resumed = { width: window.innerWidth, top, at: performance.now() };
+	handleResize();
 };
 
 const handleFocusIn = (e: FocusEvent) => {
@@ -179,9 +216,11 @@ export const getSafeAreaVariables = (keyboardHeight: number) => ({
 export const subscribeVirtualKeyboard = (listener: Listener) => {
 	if (!listeners.size) {
 		window.visualViewport?.addEventListener("resize", handleResize);
+		document.addEventListener("visibilitychange", handleVisibilityChange);
 		document.addEventListener("focusin", handleFocusIn, true);
 		document.addEventListener("focusout", handleFocusOut, true);
 		restLayout = isKeyboardField(document.activeElement) ? getLayoutSize() : undefined;
+		resumed = undefined;
 		// Value kept from the last subscriber may be stale, so a change from it isn't treated as the keyboard closing
 		state = measure();
 		open = isKeyboardOpen();
@@ -197,6 +236,7 @@ export const subscribeVirtualKeyboard = (listener: Listener) => {
 
 		clearTimeout(settleTimer);
 		window.visualViewport?.removeEventListener("resize", handleResize);
+		document.removeEventListener("visibilitychange", handleVisibilityChange);
 		document.removeEventListener("focusin", handleFocusIn, true);
 		document.removeEventListener("focusout", handleFocusOut, true);
 	};

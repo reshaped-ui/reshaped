@@ -6,8 +6,6 @@ import { preventKeyboardPan } from "../keyboardPan";
 const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
 const initial = { width: window.innerWidth, height: window.innerHeight };
 const KEYBOARD_HEIGHT = 150;
-/** Space kept between the field and the edge it's revealed at */
-const GAP = 16;
 
 let viewport: EventTarget & { height: number; offsetTop: number; scale: number };
 let release: (() => void) | undefined;
@@ -48,6 +46,13 @@ const settle = async () => {
 };
 
 const getBottom = (el: Element) => Math.round(el.getBoundingClientRect().bottom);
+const getCenter = (el: Element) => {
+	const { top, bottom } = el.getBoundingClientRect();
+	return (top + bottom) / 2;
+};
+
+/** toBeCloseTo precision allowing the difference of 1px, since the scroll position is rounded */
+const PIXEL = -0.5;
 
 /** Page the user can't scroll, with a 200px container and its fields at the bottom of the viewport or above it */
 const render = (args?: {
@@ -349,11 +354,12 @@ describe("keyboard/preventKeyboardPan", () => {
 
 			fieldEl.focus({ preventScroll: true });
 			openKeyboard();
-			await expect.poll(() => getBottom(fieldEl)).toBe(viewport.height - GAP);
+			const center = (scrollEl.getBoundingClientRect().top + viewport.height) / 2;
+			await expect.poll(() => getCenter(fieldEl)).toBeCloseTo(center, PIXEL);
 
 			nextEl.focus({ preventScroll: true });
 
-			await expect.poll(() => getBottom(nextEl)).toBe(viewport.height - GAP);
+			await expect.poll(() => getCenter(nextEl)).toBeCloseTo(center, PIXEL);
 		});
 
 		test("doesn't add the space the container already has", async () => {
@@ -367,6 +373,20 @@ describe("keyboard/preventKeyboardPan", () => {
 
 			await expect.poll(() => getBottom(fieldEl)).toBeLessThanOrEqual(viewport.height);
 			expect(scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
+		});
+
+		test("doesn't add space to the container with its border behind the keyboard", async () => {
+			const { fieldEl, scrollEl } = render({
+				containerStyle: `border-bottom: ${KEYBOARD_HEIGHT}px solid transparent`,
+			});
+			release = preventKeyboardPan();
+			scrollEl.scrollTop -= 10;
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+
+			await expect.poll(() => getBottom(fieldEl)).toBe(viewport.height);
+			expect(scrollEl.style.paddingBottom).toBe("");
 		});
 
 		test("takes the added space back once the container has moved above the keyboard", async () => {
@@ -402,9 +422,84 @@ describe("keyboard/preventKeyboardPan", () => {
 			fieldEl.focus({ preventScroll: true });
 			openKeyboard();
 
-			// Line is above the keyboard with a gap on both of its sides
-			const distance = tapped.y + GAP * 2 - viewport.height;
-			await expect.poll(() => scrollEl.scrollTop).toBe(600 + distance);
+			// Line is in the middle of the area above the keyboard
+			const distance = tapped.y - viewport.height / 2;
+			await expect.poll(() => scrollEl.scrollTop).toBeCloseTo(600 + distance, PIXEL);
+		});
+
+		test.each([
+			["taller than the area above the keyboard", 2000],
+			["reaching behind the keyboard", 200],
+		])(
+			"keeps the scroll position when the tapped line of the field %s is visible",
+			async (_, height) => {
+				const { fieldEl, scrollEl } = render({
+					containerStyle: `position: fixed; inset: 0; height: auto`,
+					fields: `<div contenteditable style="height: ${height}px"></div><div style="height: 2000px"></div>`,
+				});
+				release = preventKeyboardPan();
+				// Field starts 100px above the keyboard
+				const keyboardTop = initial.height - KEYBOARD_HEIGHT;
+				scrollEl.querySelector<HTMLElement>("[data-content]")!.style.height = `${keyboardTop}px`;
+				scrollEl.scrollTop = 100;
+
+				touch("touchstart", fieldEl, { x: 20, y: keyboardTop - 80 });
+				fieldEl.focus({ preventScroll: true });
+				openKeyboard();
+				await settle();
+
+				expect(scrollEl.scrollTop).toBe(100);
+			}
+		);
+
+		test("keeps the scroll position when the start of the tall field focused without a tap is visible", async () => {
+			const { fieldEl, scrollEl } = render({
+				containerStyle: `position: fixed; inset: 0; height: auto`,
+				fields: '<textarea style="display: block; height: 2000px"></textarea>',
+			});
+			release = preventKeyboardPan();
+			scrollEl.scrollTop = 500;
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			await settle();
+
+			expect(scrollEl.scrollTop).toBe(500);
+		});
+
+		test("reveals the line tapped in the field that kept the focus without the keyboard", async () => {
+			const { fieldEl, scrollEl } = render({
+				containerStyle: `position: fixed; inset: 0; height: auto`,
+				fields: '<textarea style="display: block; height: 2000px"></textarea>',
+			});
+			release = preventKeyboardPan();
+			scrollEl.scrollTop = 600;
+			fieldEl.focus({ preventScroll: true });
+
+			const y = initial.height - 40;
+			fieldEl.dispatchEvent(new MouseEvent("click", { bubbles: true, clientY: y }));
+			openKeyboard();
+
+			await expect.poll(() => scrollEl.scrollTop).toBeCloseTo(600 + y - viewport.height / 2, PIXEL);
+		});
+
+		test("reveals the line behind the content sticking to the end of the container", async () => {
+			const barHeight = 60;
+			const { fieldEl, scrollEl } = render({
+				containerStyle: `position: fixed; inset: 0 0 ${KEYBOARD_HEIGHT}px; height: auto; scroll-padding-bottom: ${barHeight}px`,
+				fields: '<textarea style="display: block; height: 2000px"></textarea>',
+			});
+			release = preventKeyboardPan();
+			scrollEl.scrollTop = 600;
+
+			const y = initial.height - KEYBOARD_HEIGHT - barHeight / 2;
+			touch("touchstart", fieldEl, { x: 20, y });
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+
+			const center = (viewport.height - barHeight) / 2;
+			await expect.poll(() => scrollEl.scrollTop).toBeCloseTo(600 + y - center, PIXEL);
+			expect(scrollEl.style.paddingBottom).toBe("");
 		});
 
 		test("keeps the page and the container in place when the tapped line of the tall field is visible", async () => {
@@ -441,6 +536,22 @@ describe("keyboard/preventKeyboardPan", () => {
 
 			await expect.poll(() => scrollEl.scrollTop).toBeGreaterThan(550);
 			await settle();
+			expect(window.scrollY).toBe(0);
+		});
+
+		test("doesn't move the page for the start of the field that only fits above the keyboard without its container", async () => {
+			const { fieldEl, scrollEl } = render({
+				containerStyle: `position: fixed; inset: 100px 0 0; height: auto`,
+				fields: `<textarea style="display: block; height: ${initial.height - 200}px"></textarea><div style="height: 600px"></div>`,
+			});
+			release = preventKeyboardPan();
+			scrollEl.scrollTop = 600;
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			await settle();
+
+			expect(scrollEl.scrollTop).toBe(600);
 			expect(window.scrollY).toBe(0);
 		});
 
@@ -527,9 +638,63 @@ describe("keyboard/preventKeyboardPan", () => {
 
 			await expect.poll(() => window.scrollY).toBe(KEYBOARD_HEIGHT);
 
+			staticEl.querySelector("input")!.blur();
 			closeKeyboard();
 
 			expect(window.scrollY).toBe(0);
+		});
+
+		test("keeps the space of the containers while they're moved together with the page", async () => {
+			const { scrollEl, fieldEl } = render();
+			release = preventKeyboardPan();
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
+
+			// Safari returns the positions of the moved page for a while after it's scrolled back
+			const { x, y, width, height } = scrollEl.getBoundingClientRect();
+			const rect = vi.spyOn(scrollEl, "getBoundingClientRect");
+			rect.mockReturnValue(new DOMRect(x, y + 40, width, height));
+			switchApps(40);
+			scrollEl.style.height = "210px";
+			await settle();
+
+			expect(scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
+		});
+
+		test("reveals the field when the keyboard opens for it again later", async () => {
+			const { scrollEl, fieldEl } = render();
+			release = preventKeyboardPan();
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
+
+			setHidden(true);
+			setHidden(false);
+			closeKeyboard();
+			await expect.poll(() => scrollEl.style.paddingBottom, { timeout: 2000 }).toBe("");
+
+			openKeyboard();
+			window.scrollTo(0, 200);
+			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
+			await expect.poll(() => window.scrollY).toBe(0);
+		});
+
+		// Keyboard also opens without a tap once the user disconnects the hardware one
+		test("keeps the page in place when the keyboard opens again without leaving the app", async () => {
+			const { fieldEl } = render({ bottom: 400 });
+			release = preventKeyboardPan();
+			window.scrollTo(0, 40);
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			closeKeyboard();
+			openKeyboard();
+			window.scrollTo(0, 200);
+
+			await expect.poll(() => window.scrollY).toBe(40);
 		});
 
 		test("leaves the page alone once the field has lost the focus", async () => {
@@ -572,7 +737,7 @@ describe("keyboard/preventKeyboardPan", () => {
 			await settle();
 			scrollEl.style.height = `${window.innerHeight}px`;
 
-			await expect.poll(() => getBottom(fieldEl)).toBe(window.innerHeight - GAP);
+			await expect.poll(() => getCenter(fieldEl)).toBeCloseTo(window.innerHeight / 2, PIXEL);
 			expect(window.scrollY).toBe(0);
 			expect(scrollEl.style.paddingBottom).toBe("");
 		});
@@ -583,7 +748,7 @@ describe("keyboard/preventKeyboardPan", () => {
 
 			fieldEl.focus({ preventScroll: true });
 			await resizeLayout(initial.height - KEYBOARD_HEIGHT);
-			await expect.poll(() => getBottom(fieldEl)).toBe(window.innerHeight - GAP);
+			await expect.poll(() => getCenter(fieldEl)).toBeCloseTo(window.innerHeight / 2, PIXEL);
 
 			scrollEl.scrollTop = 0;
 			await settle();

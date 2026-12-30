@@ -67,12 +67,15 @@ export const preventKeyboardPan = () => {
 	const styleCache = new StyleCache();
 	const dragStyleCache = new StyleCache();
 	let touch: { x: number; y: number; target: EventTarget | null } | null = null;
-	/** Distance from the top of the field to the point it was tapped at */
-	let tapOffset = 0;
+	/** Distance from the top of the field to the line it was tapped at, not known when it's focused without a tap */
+	let tapOffset: number | null = null;
 	/** Page scroll before it was moved for a field its containers can't reveal */
 	let restY: number | null = null;
-	/** Where the page has to stay after the user comes back from another app with the field still focused */
-	let returnY: number | null = null;
+	/**
+	 * Page scroll the field without the keyboard was left with, until it loses the focus.
+	 * Has the position of the keyboard when it was closed by leaving for another app
+	 */
+	let kept: { y: number; keyboardTop?: number } | null = null;
 
 	/**
 	 * Safari moves the page for the focused field, unless its focus call asks to prevent the scroll.
@@ -90,7 +93,7 @@ export const preventKeyboardPan = () => {
 	 * a label, the keyboard arrows or the app
 	 */
 	const handleFocusOut = (e: FocusEvent) => {
-		returnY = null;
+		kept = null;
 		focusInPlace(getField(e.relatedTarget));
 	};
 
@@ -113,7 +116,7 @@ export const preventKeyboardPan = () => {
 	};
 
 	const scrollPage = (top: number) => {
-		if (returnY !== null) returnY = top;
+		if (kept) kept.y = top;
 		window.scrollTo({ top, behavior: "instant" });
 	};
 
@@ -125,15 +128,16 @@ export const preventKeyboardPan = () => {
 
 	/**
 	 * Safari closes the keyboard when the user leaves for another app and opens it again for the same field once they're back.
-	 * It moves the page then, no matter how the field was focused and without any event before it,
-	 * so that's the only case where the page is scrolled back after
+	 * It moves the page every time the keyboard opens for the field that has kept the focus, no matter how it was focused
+	 * and without any event before it, so that's the only case where the page is scrolled back after
 	 */
 	const handleVisibilityChange = () => {
-		if (document.hidden) returnY = getField() ? window.scrollY : null;
+		if (!document.hidden) return;
+		kept = getField() ? { y: window.scrollY, keyboardTop: getVirtualKeyboard().top } : null;
 	};
 
 	const handleScroll = () => {
-		if (returnY !== null && window.scrollY !== returnY && getField()) scrollPage(returnY);
+		if (kept && window.scrollY !== kept.y && getField()) scrollPage(kept.y);
 	};
 
 	/**
@@ -160,48 +164,56 @@ export const preventKeyboardPan = () => {
 		if (el.scrollTop !== scrollTop) el.scrollTop = scrollTop;
 	};
 
-	/** Scrolls the field above the keyboard, or the tapped point of it when the whole field doesn't fit there */
+	/** Scrolls the line the user is going to type in to the middle of the visible area, only when it can't be seen */
 	const reveal = () => {
 		const field = getField();
 		if (!field || !isKeyboardOpen()) return;
 
+		const keyboard = getVirtualKeyboard();
+		// Field is still where the user left it, and Safari returns wrong positions for a while after it moves the page
+		if (kept?.keyboardTop === keyboard.top) return;
+
 		// Positions are measured where the page rests
 		restorePage();
 
-		const keyboard = getVirtualKeyboard();
 		// Resized page ends above the keyboard, and so do its containers
 		const keyboardTop = keyboard.height ? keyboard.top : Infinity;
 
-		/** Distance to scroll by to have the field between the edges, or only the line it was tapped at when it's taller than that */
-		const getDistance = (top: number, bottom: number) => {
+		/** Tapped line. Without a tap it's the whole field, or its start when the field is taller than the visible area */
+		const getLine = (visibleHeight: number) => {
 			const rect = field.getBoundingClientRect();
-			const tappedLine = rect.top + tapOffset + REVEAL_GAP;
-			if (rect.bottom <= bottom) return 0;
+			if (tapOffset === null && rect.height + REVEAL_GAP <= visibleHeight) return rect;
 
-			const distance = rect.bottom + REVEAL_GAP - bottom;
-			if (distance <= rect.top - top) return distance;
-
-			return Math.max(0, Math.min(distance, tappedLine + REVEAL_GAP - bottom));
+			const center = rect.top + (tapOffset ?? 0);
+			return {
+				top: Math.max(rect.top, center - REVEAL_GAP),
+				bottom: Math.min(rect.bottom, center + REVEAL_GAP),
+			};
 		};
 
 		let revealed = false;
 		getContainers(field).forEach((el) => {
-			const { top, bottom } = el.getBoundingClientRect();
-			addSpace(el, bottom - keyboardTop);
+			const rect = el.getBoundingClientRect();
+			const style = window.getComputedStyle(el);
+			// Content is scrolled inside of the borders
+			const end = rect.bottom - parseFloat(style.borderBottomWidth);
+			addSpace(el, end - keyboardTop);
 
-			const scrollTop = el.scrollTop + getDistance(Math.max(0, top), Math.min(bottom, keyboardTop));
-			el.scrollTop = scrollTop;
-			if (Math.abs(el.scrollTop - scrollTop) < 1) revealed = true;
+			const top = Math.max(0, rect.top);
+			// Scroll padding is the space covered by the content sticking to the end of the container
+			const bottom = Math.min(end - (parseFloat(style.scrollPaddingBottom) || 0), keyboardTop);
+			const line = getLine(bottom - top);
+			if (line.bottom > bottom) el.scrollTop += (line.top + line.bottom - top - bottom) / 2;
+			if (getLine(bottom - top).bottom <= bottom) revealed = true;
 		});
-		if (revealed) return;
 
 		// Page only moves for the part its containers couldn't scroll by.
 		// Its end is above the keyboard once it moves by the keyboard height, and Safari resizes the viewport when it goes past it
-		const distance = Math.min(getDistance(0, keyboardTop), keyboard.height);
-		if (!distance) return;
+		const { bottom } = getLine(keyboardTop);
+		if (revealed || bottom <= keyboardTop) return;
 
 		restY = window.scrollY;
-		scrollPage(restY + distance);
+		scrollPage(restY + Math.min(bottom + REVEAL_GAP - keyboardTop, keyboard.height));
 	};
 
 	const observer = new ResizeObserver(reveal);
@@ -221,16 +233,32 @@ export const preventKeyboardPan = () => {
 		});
 	};
 
-	const handleFocusIn = () => {
+	/** Inputs have a single line, so they're always revealed as a whole */
+	const trackTap = (target?: EventTarget | null, y = 0) => {
 		const field = getField();
-		if (!field) return;
+		const tapped = field && target instanceof Node && field.contains(target);
+		const multiline = !(field instanceof HTMLInputElement);
 
-		const tapped = touch?.target instanceof Node && field.contains(touch.target);
-		tapOffset = touch && tapped ? touch.y - field.getBoundingClientRect().top : 0;
+		tapOffset = tapped && multiline ? y - field.getBoundingClientRect().top : null;
+	};
 
+	const handleFocusIn = () => {
+		if (!getField()) return;
+
+		trackTap(touch?.target, touch?.y);
 		hold();
 		// Keyboard that is already open doesn't report anything for the next field
 		trackField();
+	};
+
+	/**
+	 * Tapped field is focused again to place its caret, and click is the last event before the page moves.
+	 * Field can keep the focus without the keyboard, e.g. after switching between the apps,
+	 * so the tap opening it again is only known from here
+	 */
+	const handleClick = (e: MouseEvent) => {
+		hold();
+		if (getField()?.contains(e.target as Node)) trackTap(e.target, e.clientY);
 	};
 
 	/**
@@ -290,6 +318,7 @@ export const preventKeyboardPan = () => {
 	const unsubscribeKeyboard = subscribeVirtualKeyboard(() => {
 		if (!isKeyboardOpen()) {
 			reset();
+			kept = getField() ? { y: window.scrollY } : null;
 			return;
 		}
 
@@ -308,9 +337,8 @@ export const preventKeyboardPan = () => {
 	window.addEventListener("scroll", handleScroll);
 	document.addEventListener("visibilitychange", handleVisibilityChange);
 	document.addEventListener("focusin", handleFocusIn, true);
+	document.addEventListener("click", handleClick, true);
 	document.addEventListener("input", handleInput);
-	// Tapped field is focused again to place its caret, and click is the last event before the page moves
-	document.addEventListener("click", hold, true);
 	document.addEventListener("touchstart", handleTouchStart, { passive: true, capture: true });
 
 	return () => {
@@ -322,8 +350,8 @@ export const preventKeyboardPan = () => {
 		window.removeEventListener("scroll", handleScroll);
 		document.removeEventListener("visibilitychange", handleVisibilityChange);
 		document.removeEventListener("focusin", handleFocusIn, true);
+		document.removeEventListener("click", handleClick, true);
 		document.removeEventListener("input", handleInput);
-		document.removeEventListener("click", hold, true);
 		document.removeEventListener("touchstart", handleTouchStart, true);
 	};
 };

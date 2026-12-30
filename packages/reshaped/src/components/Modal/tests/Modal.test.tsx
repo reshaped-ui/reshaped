@@ -65,7 +65,7 @@ const getDragOffset = (el: Element) => {
 	return parseFloat((el as HTMLElement).style.getPropertyValue("--rs-modal-drag"));
 };
 
-const getStackProperty = (el: Element, name: "depth" | "progress") => {
+const getStackProperty = (el: Element, name: "depth" | "progress" | "own-height") => {
 	return (el as HTMLElement).style.getPropertyValue(`--rs-modal-stack-${name}`);
 };
 
@@ -346,6 +346,9 @@ describe("Components/Modal", () => {
 							<Dismissible onClose={deactivate} closeAriaLabel="Close modal">
 								<Modal.Title>Modal title</Modal.Title>
 							</Dismissible>
+							<div data-testid="footer" style={{ position: "absolute", bottom: 0 }}>
+								Footer
+							</div>
 						</Modal>
 					</>
 				);
@@ -357,13 +360,12 @@ describe("Components/Modal", () => {
 			await userEvent.click(page.getByRole("button", { name: "Open dialog" }));
 			const root = page.getByRole("dialog");
 			await expect.element(root).toBeInTheDocument();
-			// Bottom modal background reaches under the keyboard, while its content ends above it
-			const getBottom = () => {
-				const el = root.element();
-				return el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom);
-			};
+			// Attached to the bottom of the modal, the same way as the layouts filling its height
+			const getBottom = () => page.getByTestId("footer").element().getBoundingClientRect().bottom;
+			const getPadding = () => getComputedStyle(root.element()).padding;
 			await Promise.all(document.getAnimations().map((animation) => animation.finished));
 			const bottom = getBottom();
+			const padding = getPadding();
 
 			try {
 				// On-screen keyboard shrinks the visual viewport without changing the layout
@@ -371,6 +373,7 @@ describe("Components/Modal", () => {
 				viewport.dispatchEvent(new Event("resize"));
 
 				await expect.poll(getBottom).toBeLessThanOrEqual(keyboardTop);
+				expect(getPadding()).toBe(padding);
 				// Only the bottom modal is attached to the screen edge, others end above the keyboard as a whole
 				if (position !== "bottom") {
 					expect(root.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(keyboardTop);
@@ -675,6 +678,26 @@ describe("Components/Modal", () => {
 
 			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 400 });
 			await expect.poll(() => Math.round(getTop())).toBe(window.innerHeight - 200);
+		});
+
+		test("modal behind keeps its distance from the front modal when its height changes", async () => {
+			const { parent, nested } = await openStackDemo();
+			const parentEl = parent.element() as HTMLElement;
+			const getGap = () => {
+				return Math.round(
+					nested.element().getBoundingClientRect().top - parentEl.getBoundingClientRect().top
+				);
+			};
+			const gap = getGap();
+
+			// Only the space around the content changes, the same way as when the on-screen keyboard opens
+			parentEl.style.borderBottomWidth = "200px";
+
+			await expect
+				.poll(() => getStackProperty(parentEl, "own-height"))
+				.toBe(`${parentEl.offsetHeight}px`);
+			await waitForAnimations(parentEl);
+			expect(getGap()).toBe(gap);
 		});
 
 		test("side modal behind a modal of the same size keeps its width", async () => {

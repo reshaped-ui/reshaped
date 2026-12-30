@@ -11,7 +11,6 @@
 
 .root {
 	--rs-modal-container-width: 100vw;
-	--rs-modal-container-height: 100vh;
 	--rs-modal-padding: calc(var(--rs-modal-p) * var(--rs-unit-x1));
 	--rs-modal-env-top: env(safe-area-inset-top, 0px);
 
@@ -48,7 +47,6 @@
 		calc(var(--rs-modal-padding) + var(--rs-modal-env-bottom) * var(--rs-modal-safe));
 	padding-inline: calc(var(--rs-modal-padding) + var(--rs-modal-env-start) * var(--rs-modal-safe))
 		calc(var(--rs-modal-padding) + var(--rs-modal-env-end) * var(--rs-modal-safe));
-	scroll-padding-block-end: calc(var(--rs-modal-env-bottom) * var(--rs-modal-safe));
 	will-change: transform, opacity;
 	outline: none;
 	overscroll-behavior: none;
@@ -76,7 +74,6 @@
 	/* Safe areas only apply to the viewport edges */
 	&.--contained {
 		--rs-modal-container-width: 100%;
-		--rs-modal-container-height: 100%;
 		--rs-modal-env-top: 0px;
 		--rs-modal-env-bottom: 0px;
 		--rs-modal-env-start: 0px;
@@ -135,7 +132,9 @@
 		width: 100%;
 		height: var(--rs-modal-size);
 		max-width: 100%;
-		max-height: calc(var(--rs-modal-container-height) - var(--rs-unit-x4));
+
+		/* Percentage of the overlay, since 100vh includes the area behind the Safari toolbars */
+		max-height: calc(100% - var(--rs-modal-env-top) - var(--rs-unit-x4));
 		margin: 0;
 		margin-top: var(--rs-unit-x4);
 		inset: 0;
@@ -154,6 +153,18 @@
 		&.--active,
 		[dir="rtl"] &.--active {
 			transform: translate(0, var(--rs-modal-drag));
+		}
+
+		/**
+		 * Reaches under the open keyboard since it's attached to the screen edge.
+		 * This part is a border, so the area its content is laid out and scrolled in ends above the keyboard,
+		 * the same way as in a shorter modal, and its background is still rendered under the border
+		 */
+		&.--covered {
+			/* Resolved to auto when the size is not set, since auto can't be used in calc */
+			height: calc(var(--rs-modal-size) + var(--rs-modal-env-bottom));
+			padding-block-end: var(--rs-modal-padding);
+			border-block-end: var(--rs-modal-env-bottom) solid transparent;
 		}
 
 		/**
