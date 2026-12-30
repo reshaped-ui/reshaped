@@ -30,8 +30,7 @@ const Reshaped: React.FC<T.Props> = (props) => {
 	const scopeRef = React.useRef<HTMLDivElement>(null);
 	const parentGlobalColorMode = useGlobalColorMode();
 
-	// iOS moves the page for the keyboard even when the user can't scroll it back,
-	// e.g. behind an open modal or in the apps scrolling inside their own container
+	// iOS moves the page for the keyboard even when it's locked by an open modal, which moves the modal off the screen
 	React.useEffect(() => preventIOSKeyboardPan(), []);
 	// Keyboard is tracked before any overlay is opened, so an overlay opened after a field was blurred
 	// waits for the keyboard that started sliding out or was already reported closed

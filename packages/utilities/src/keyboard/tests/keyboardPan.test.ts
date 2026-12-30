@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { activateKeyboardMode, deactivateKeyboardMode } from "@/a11y";
+import { lockScroll } from "@/scroll";
 import { preventKeyboardPan } from "../keyboardPan";
 
 const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
@@ -10,6 +11,7 @@ const KEYBOARD_HEIGHT = 150;
 
 let viewport: EventTarget & { height: number; offsetTop: number; scale: number };
 let release: (() => void) | undefined;
+let unlock: (() => void) | undefined;
 
 const resize = (height: number) => {
 	viewport.height = height;
@@ -56,14 +58,16 @@ const getCenter = (el: Element) => {
 /** toBeCloseTo precision allowing the difference of 1px, since the scroll position is rounded */
 const PIXEL = -0.5;
 
-/** Page the user can't scroll, with a 200px container and its fields at the bottom of the viewport or above it */
+/** Page locked by a modal, with a 200px container and its fields at the bottom of the viewport or above it */
 const render = (args?: {
 	fields?: string;
 	bottom?: number;
 	containerStyle?: string;
-	scrollable?: boolean;
+	locked?: boolean;
+	pageOverflow?: string;
 }) => {
-	if (!args?.scrollable) document.body.style.overflow = "hidden";
+	if (args?.locked !== false) unlock = lockScroll();
+	document.body.style.overflow = args?.pageOverflow ?? "";
 	document.body.style.margin = "0";
 	document.body.innerHTML = `
 		<div style="height: ${initial.height - 200 - (args?.bottom ?? 0)}px"></div>
@@ -100,6 +104,8 @@ describe("keyboard/preventKeyboardPan", () => {
 	afterEach(() => {
 		release?.();
 		release = undefined;
+		unlock?.();
+		unlock = undefined;
 		vi.restoreAllMocks();
 		document.body.innerHTML = "";
 		document.body.style.overflow = "";
@@ -125,15 +131,17 @@ describe("keyboard/preventKeyboardPan", () => {
 			`,
 		};
 
-		test.each(fields)("asks to keep the page in place for the %s", (_, html) => {
+		test.each(fields)("asks to keep the page in place for the %s", async (_, html) => {
 			const { fieldEl } = render({ fields: html });
 			release = preventKeyboardPan();
 			const focus = vi.spyOn(HTMLElement.prototype, "focus");
 
 			fieldEl.focus();
+			const callsDuringFocus = focus.mock.calls.length;
+			await Promise.resolve();
 
-			// Last call is the one newer Safari versions follow
-			expect(focus.mock.lastCall).toEqual([{ preventScroll: true }]);
+			// Last call is the one newer Safari versions follow, and for the editors it has to come after the app's own one
+			expect(focus.mock.calls.slice(callsDuringFocus)).toEqual([[{ preventScroll: true }]]);
 			expect(focus.mock.contexts.at(-1)).toBe(fieldEl);
 
 			focus.mockClear();
@@ -290,7 +298,8 @@ describe("keyboard/preventKeyboardPan", () => {
 		});
 
 		test.each([
-			["field on a page the user can scroll", { scrollable: true }, 1],
+			["field on a page without a modal", { locked: false }, 1],
+			["field on a page only its app has locked", { locked: false, pageOverflow: "hidden" }, 1],
 			["field on a zoomed page", {}, 2],
 			["field that doesn't open the keyboard", { fields: "<input readonly />" }, 1],
 		])("leaves the %s alone", async (_, args, scale) => {
@@ -888,6 +897,19 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(scrollEl.style.overscrollBehavior).toBe("contain");
 		});
 
+		test("starts the first drag in a container that can only scroll with the space for the keyboard", async () => {
+			const { fieldEl, scrollEl, contentEl } = render();
+			(contentEl as HTMLElement).style.height = "100px";
+			release = preventKeyboardPan();
+			fieldEl.focus({ preventScroll: true });
+			expect(scrollEl.scrollHeight).toBe(scrollEl.clientHeight);
+
+			openKeyboard();
+
+			await expect.poll(() => scrollEl.style.overscrollBehavior).toBe("contain");
+			expect(scrollEl.style.touchAction).toBe("");
+		});
+
 		test("cancels a drag starting sideways before it can turn up", () => {
 			const { fieldEl, staticEl } = render();
 			release = preventKeyboardPan();
@@ -922,8 +944,8 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(drag(staticEl, { y: -4 })).toBe(false);
 		});
 
-		test("leaves the drags of a page the user can scroll alone", () => {
-			const { fieldEl, staticEl } = render({ scrollable: true });
+		test("leaves the drags of a page only its app has locked alone", () => {
+			const { fieldEl, staticEl } = render({ locked: false, pageOverflow: "hidden" });
 			release = preventKeyboardPan();
 			fieldEl.focus({ preventScroll: true });
 			openKeyboard();

@@ -5,6 +5,9 @@ import lockStandardScroll from "./lockStandard";
 
 const locks = new WeakMap<HTMLElement, { count: number; reset: () => void }>();
 
+/** Page locked with lockScroll, e.g. by an open modal, and not by the styles of the app */
+export const isPageScrollLocked = () => locks.has(document.documentElement);
+
 export const lockScroll = (args?: {
 	containerEl?: HTMLElement | null;
 	originEl?: HTMLElement | null;

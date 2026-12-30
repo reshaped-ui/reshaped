@@ -2,6 +2,7 @@ import { checkKeyboardMode } from "@/a11y";
 import { StyleCache } from "@/css";
 import { canScrollWithDrag } from "@/dom";
 import { isIOS } from "@/platform";
+import { isPageScrollLocked } from "@/scroll/lock";
 import { getViewportScroller } from "@/scroll/lockSafari";
 import {
 	getVirtualKeyboard,
@@ -20,11 +21,7 @@ const DRAG_THRESHOLD = 6;
 const spaceStyles = new StyleCache();
 const dragStyles = new StyleCache();
 
-/** Page the user can't scroll, locked by Reshaped or by the app itself, e.g. a layout scrolling inside its own container */
-const isPageScrollLocked = () =>
-	/hidden|clip/.test(window.getComputedStyle(getViewportScroller()).overflowY);
-
-/** Field the page has to stay in place for. Zoomed page is left to the browser, since it's moved around the field */
+/** Field the page has to stay in place for, while a modal locks it. Zoomed page is left to the browser, since it's moved around the field */
 const getField = (field: EventTarget | null = document.activeElement) => {
 	if (!isKeyboardField(field) || window.visualViewport?.scale !== 1) return null;
 
@@ -44,7 +41,7 @@ const getContainers = (field: Element) => getPath(field.parentElement).filter(is
  * iOS keeps the layout as it is when the keyboard opens and lets the page move behind it.
  * Safari moves the page to the middle of the visible area for every focused field, even when the field is already visible
  * or its container could be scrolled instead, and the user can move it further with a drag.
- * When the page itself can't be scrolled, everything fixed to it leaves the screen, like modals and app headers,
+ * When the page is locked by a modal, the modal leaves the screen together with it,
  * and nothing can bring it back while the keyboard is open.
  *
  * Such page is kept in place, so there is nothing to scroll back later:
@@ -53,7 +50,7 @@ const getContainers = (field: Element) => getPath(field.parentElement).filter(is
  * - Containers of the field scroll it above the keyboard instead, see reveal
  *
  * Focus, taps and caret stay native, so it works the same way for inputs, textareas and editors.
- * Pages the user can scroll are left alone, since the user can scroll them back.
+ * Pages without a modal are left to the browser, including the ones scrolling inside their own container.
  */
 export const preventKeyboardPan = () => {
 	/** Last press, with the field under it and the distance from the top of the field to the pressed line in px */
@@ -208,7 +205,11 @@ export const preventKeyboardPan = () => {
 		scrollPage(restY + Math.min(bottom + REVEAL_GAP - keyboardTop, keyboard.height));
 	};
 
-	const observer = new ResizeObserver(reveal);
+	const observer = new ResizeObserver(() => {
+		reveal();
+		// Containers can only scroll once they have the space for the keyboard
+		containDrags(getField());
+	});
 
 	/**
 	 * Reveals the field in the current frame, once the content is laid out against the keyboard,
@@ -220,7 +221,6 @@ export const preventKeyboardPan = () => {
 		observer.disconnect();
 		if (!field || !(isKeyboardOpen() || checkKeyboardMode())) return;
 
-		containDrags(field);
 		[document.documentElement, ...getContainers(field)].forEach((el) => {
 			observer.observe(el, { box: "border-box" });
 		});
@@ -228,7 +228,8 @@ export const preventKeyboardPan = () => {
 
 	const handleFocusIn = () => {
 		kept = null;
-		hold();
+		// Editors focused by the app follow its call no matter what is called during it, so they're focused after it
+		queueMicrotask(hold);
 		// Keyboard that is already open doesn't report anything for the next field
 		trackField();
 	};
