@@ -96,8 +96,6 @@ const Modal: FC<T.Props> = (props) => {
 	const edgeRef = useRef<HTMLDivElement>(null);
 	const shouldBeContained = containerRef && contained !== false;
 	const keyboard = useVirtualKeyboard();
-	// Center modal is positioned above the keyboard instead
-	const covered = keyboard.height > 0 && clientPosition !== "center" && !shouldBeContained;
 	// Modals attached to the screen edges on touch devices animate like the native sheets
 	const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
 	const sheet = touch && STACKABLE_POSITIONS.includes(clientPosition);
@@ -171,7 +169,7 @@ const Modal: FC<T.Props> = (props) => {
 					sheet && s["--sheet"],
 					dragging && s["--dragging"],
 					stack.stacked && s["--stacked"],
-					covered && s["--covered"],
+					keyboard.height > 0 && s["--covered"],
 					overflow && s[`--overflow-${overflow}`],
 					shouldBeContained && s["--contained"],
 					responsiveClassNames(

@@ -364,7 +364,6 @@ describe("Components/Modal", () => {
 			await Promise.all(document.getAnimations().map((animation) => animation.finished));
 			const bottom = getBottom();
 			const padding = getPadding();
-			const box = JSON.stringify(root.element().getBoundingClientRect());
 
 			try {
 				// On-screen keyboard shrinks the visual viewport without changing the layout
@@ -373,9 +372,9 @@ describe("Components/Modal", () => {
 
 				await expect.poll(getBottom).toBeLessThanOrEqual(keyboardTop);
 				expect(getPadding()).toBe(padding);
-				// Keyboard slides over the side modal, so the page behind it isn't uncovered before the keyboard is there
-				if (position === "start" || position === "end") {
-					expect(JSON.stringify(root.element().getBoundingClientRect())).toBe(box);
+				// Only the bottom modal is attached to the screen edge, others end above the keyboard as a whole
+				if (position !== "bottom") {
+					expect(root.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(keyboardTop);
 				}
 			} finally {
 				// @ts-expect-error Removes the stubbed value from the viewport itself
