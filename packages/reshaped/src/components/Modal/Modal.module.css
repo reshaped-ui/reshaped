@@ -11,7 +11,6 @@
 
 .root {
 	--rs-modal-container-width: 100vw;
-	--rs-modal-container-height: 100vh;
 	--rs-modal-padding: calc(var(--rs-modal-p) * var(--rs-unit-x1));
 	--rs-modal-env-top: env(safe-area-inset-top, 0px);
 	--rs-modal-env-bottom: env(safe-area-inset-bottom, 0px);
@@ -76,7 +75,6 @@
 	/* Safe areas only apply to the viewport edges */
 	&.--contained {
 		--rs-modal-container-width: 100%;
-		--rs-modal-container-height: 100%;
 		--rs-modal-env-top: 0px;
 		--rs-modal-env-bottom: 0px;
 		--rs-modal-keyboard-bottom: 0px;
@@ -137,7 +135,9 @@
 		width: 100%;
 		height: var(--rs-modal-size);
 		max-width: 100%;
-		max-height: calc(var(--rs-modal-container-height) - var(--rs-unit-x4));
+
+		/* Percentage of the overlay, since 100vh includes the area behind the Safari toolbars */
+		max-height: calc(100% - var(--rs-unit-x4));
 		margin: 0;
 		margin-top: var(--rs-unit-x4);
 		inset: 0;
