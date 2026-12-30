@@ -137,7 +137,7 @@
 		max-width: 100%;
 
 		/* Percentage of the overlay, since 100vh includes the area behind the Safari toolbars */
-		max-height: calc(100% - var(--rs-unit-x4));
+		max-height: calc(100% - var(--rs-modal-env-top) - var(--rs-unit-x4));
 		margin: 0;
 		margin-top: var(--rs-unit-x4);
 		inset: 0;
