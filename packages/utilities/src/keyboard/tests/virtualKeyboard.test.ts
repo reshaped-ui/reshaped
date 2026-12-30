@@ -199,6 +199,16 @@ describe("keyboard/virtualKeyboard", () => {
 
 			await vi.waitFor(() => expect(getVirtualKeyboard().height).toBe(0), { timeout: 2000 });
 		});
+
+		// iOS 26 can keep reporting a smaller visual viewport after the keyboard has closed
+		test("drops the closed keyboard when a small covered area is left after it", async () => {
+			setHidden(true);
+			setHidden(false);
+			resize({ height: window.innerHeight - 24 });
+			expect(getVirtualKeyboard().height).toBe(300);
+
+			await vi.waitFor(() => expect(getVirtualKeyboard().height).toBe(24), { timeout: 2000 });
+		});
 	});
 
 	test("drops the keyboard closed while the page was in the background", () => {

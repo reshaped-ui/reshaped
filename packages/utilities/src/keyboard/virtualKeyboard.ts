@@ -29,7 +29,7 @@ const FOCUS_TIMEOUT = 500;
  */
 const SLIDE_OUT_DURATION = 250;
 
-/** Height in px the layout loses to the keyboard at least, larger than what the browser toolbars take when they expand */
+/** Height in px the keyboard takes at least, larger than what the browser toolbars take when they expand */
 const MIN_RESIZE_HEIGHT = 120;
 
 /** Time the viewport units take to follow the visual viewport, with a margin over the 50ms measured in iOS web apps */
@@ -132,7 +132,8 @@ const getResumeTimeout = () => {
  * So the keyboard keeps the height it was left with until it's closed, unless it covers more than that
  */
 const resumeKeyboard = (keyboard: VirtualKeyboard): VirtualKeyboard => {
-	const closed = !keyboard.height && !getResumeTimeout();
+	// iOS can keep reporting a small covered area without the keyboard
+	const closed = keyboard.height < MIN_RESIZE_HEIGHT && !getResumeTimeout();
 	if (closed || resumed?.width !== window.innerWidth) resumed = undefined;
 
 	const height = Math.max(keyboard.height, resumed?.height ?? 0);
@@ -161,7 +162,8 @@ const update = () => {
  */
 const updateOnceSettled = () => {
 	clearTimeout(settleTimer);
-	settleTimer = setTimeout(update, Math.max(SETTLE_TIMEOUT, getResumeTimeout()));
+	// Timers drop the fraction of the delay, so one could run right before the timeout has passed
+	settleTimer = setTimeout(update, Math.max(SETTLE_TIMEOUT, Math.ceil(getResumeTimeout()) + 1));
 };
 
 const handleResize = () => {
