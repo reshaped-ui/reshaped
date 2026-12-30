@@ -191,6 +191,7 @@ export const preventKeyboardPan = () => {
 			};
 		};
 
+		let revealed = false;
 		getContainers(field).forEach((el) => {
 			const rect = el.getBoundingClientRect();
 			const style = window.getComputedStyle(el);
@@ -203,12 +204,13 @@ export const preventKeyboardPan = () => {
 			const bottom = Math.min(end - (parseFloat(style.scrollPaddingBottom) || 0), keyboardTop);
 			const line = getLine(bottom - top);
 			if (line.bottom > bottom) el.scrollTop += (line.top + line.bottom - top - bottom) / 2;
+			if (getLine(bottom - top).bottom <= bottom) revealed = true;
 		});
 
 		// Page only moves for the part its containers couldn't scroll by.
 		// Its end is above the keyboard once it moves by the keyboard height, and Safari resizes the viewport when it goes past it
 		const { bottom } = getLine(keyboardTop);
-		if (bottom <= keyboardTop) return;
+		if (revealed || bottom <= keyboardTop) return;
 
 		restY = window.scrollY;
 		scrollPage(restY + Math.min(bottom + REVEAL_GAP - keyboardTop, keyboard.height));

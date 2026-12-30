@@ -539,6 +539,22 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(window.scrollY).toBe(0);
 		});
 
+		test("doesn't move the page for the start of the field that only fits above the keyboard without its container", async () => {
+			const { fieldEl, scrollEl } = render({
+				containerStyle: `position: fixed; inset: 100px 0 0; height: auto`,
+				fields: `<textarea style="display: block; height: ${initial.height - 200}px"></textarea><div style="height: 600px"></div>`,
+			});
+			release = preventKeyboardPan();
+			scrollEl.scrollTop = 600;
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			await settle();
+
+			expect(scrollEl.scrollTop).toBe(600);
+			expect(window.scrollY).toBe(0);
+		});
+
 		test("moves the page for the field without a container and restores it after", async () => {
 			const { staticEl } = render();
 			staticEl.innerHTML = '<input style="display: block; height: 20px; box-sizing: border-box" />';
