@@ -26,6 +26,8 @@ class StyleCache {
 		Object.assign(el.style, styles);
 		this.cache.delete(el);
 	};
+
+	resetAll = () => this.cache.forEach((_, el) => this.reset(el));
 }
 
 export default StyleCache;

@@ -8,7 +8,6 @@ import Overlay, { type OverlayInstance } from "@/components/Overlay";
 import Text from "@/components/Text";
 import useElementId from "@/hooks/useElementId";
 import useResponsiveClientValue from "@/hooks/useResponsiveClientValue";
-import useVirtualKeyboard from "@/hooks/useVirtualKeyboard";
 import { responsiveClassNames, responsiveVariables } from "@/utilities/props";
 import type * as T from "./Modal.types";
 import useModalDrag from "./useModalDrag";
@@ -95,7 +94,6 @@ const Modal: FC<T.Props> = (props) => {
 	const overlayRef = useRef<OverlayInstance>(null);
 	const edgeRef = useRef<HTMLDivElement>(null);
 	const shouldBeContained = containerRef && contained !== false;
-	const keyboard = useVirtualKeyboard();
 	// Modals attached to the screen edges on touch devices animate like the native sheets
 	const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
 	const sheet = touch && STACKABLE_POSITIONS.includes(clientPosition);
@@ -169,7 +167,6 @@ const Modal: FC<T.Props> = (props) => {
 					sheet && s["--sheet"],
 					dragging && s["--dragging"],
 					stack.stacked && s["--stacked"],
-					keyboard.height > 0 && s["--covered"],
 					overflow && s[`--overflow-${overflow}`],
 					shouldBeContained && s["--contained"],
 					responsiveClassNames(

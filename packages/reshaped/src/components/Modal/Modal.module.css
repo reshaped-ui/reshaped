@@ -18,6 +18,7 @@
 	--rs-modal-env-bottom: var(--rs-safe-area-bottom, env(safe-area-inset-bottom, 0px));
 	--rs-modal-env-start: env(safe-area-inset-left, 0px);
 	--rs-modal-env-end: env(safe-area-inset-right, 0px);
+	--rs-modal-keyboard: var(--rs-keyboard-height, 0px);
 
 	/* Distance between the side modals and the screen edges, increased to the safe area insets when they're larger */
 	--rs-modal-offset: var(--rs-unit-x2);
@@ -42,9 +43,15 @@
 	color: var(--rs-color-foreground-neutral);
 	border: 0 solid var(--rs-color-border-neutral-faded);
 
-	/* Safe area insets are added on the sides attached to the screen edges when --rs-modal-safe is 1 */
+	/**
+	 * Safe area insets are added on the sides attached to the screen edges when --rs-modal-safe is 1.
+	 * Bottom one is the size of the open keyboard, which the bottom modal covers with its border instead
+	 */
 	padding-block: var(--rs-modal-padding)
-		calc(var(--rs-modal-padding) + var(--rs-modal-env-bottom) * var(--rs-modal-safe));
+		calc(
+			var(--rs-modal-padding) + (var(--rs-modal-env-bottom) - var(--rs-modal-keyboard)) *
+				var(--rs-modal-safe)
+		);
 	padding-inline: calc(var(--rs-modal-padding) + var(--rs-modal-env-start) * var(--rs-modal-safe))
 		calc(var(--rs-modal-padding) + var(--rs-modal-env-end) * var(--rs-modal-safe));
 	will-change: transform, opacity;
@@ -78,6 +85,7 @@
 		--rs-modal-env-bottom: 0px;
 		--rs-modal-env-start: 0px;
 		--rs-modal-env-end: 0px;
+		--rs-modal-keyboard: 0px;
 	}
 }
 
@@ -102,7 +110,7 @@
 		margin-block-end: calc(var(--rs-unit-x4) + var(--rs-modal-env-bottom));
 		inset: 0;
 		position: relative;
-		border-width: 1px;
+		border: 1px solid var(--rs-color-border-neutral-faded);
 		border-radius: var(--rs-radius-large);
 		overflow: hidden;
 		overscroll-behavior: auto;
@@ -130,7 +138,9 @@
 			0 40px 0 0 var(--rs-color-background-elevation-overlay),
 			var(--rs-shadow-overlay);
 		width: 100%;
-		height: var(--rs-modal-size);
+
+		/* Resolved to auto when the size is not set, since auto can't be used in calc */
+		height: calc(var(--rs-modal-size) + var(--rs-modal-keyboard));
 		max-width: 100%;
 
 		/* Percentage of the overlay, since 100vh includes the area behind the Safari toolbars */
@@ -143,8 +153,13 @@
 		transform-origin: top center;
 		position: absolute;
 
-		/* Sides attached to the screen edges don't need a border */
+		/**
+		 * Sides attached to the screen edges don't need a border.
+		 * Bottom one is the part of the modal under the open keyboard, so the area its content is laid out and scrolled in
+		 * ends above the keyboard, the same way as in a shorter modal, and its background is still rendered under the border
+		 */
 		border-width: 1px 0 0;
+		border-block-end: var(--rs-modal-keyboard) solid transparent;
 		border-radius: var(--rs-radius-large) var(--rs-radius-large) 0 0;
 		overflow: auto;
 		overscroll-behavior: none;
@@ -153,18 +168,6 @@
 		&.--active,
 		[dir="rtl"] &.--active {
 			transform: translate(0, var(--rs-modal-drag));
-		}
-
-		/**
-		 * Reaches under the open keyboard since it's attached to the screen edge.
-		 * This part is a border, so the area its content is laid out and scrolled in ends above the keyboard,
-		 * the same way as in a shorter modal, and its background is still rendered under the border
-		 */
-		&.--covered {
-			/* Resolved to auto when the size is not set, since auto can't be used in calc */
-			height: calc(var(--rs-modal-size) + var(--rs-modal-env-bottom));
-			padding-block-end: var(--rs-modal-padding);
-			border-block-end: var(--rs-modal-env-bottom) solid transparent;
 		}
 
 		/**
@@ -207,7 +210,7 @@
 		transform: translate(calc(-100% - var(--rs-modal-inset-start)), 0);
 		transform-origin: right center;
 		position: absolute;
-		border-width: 1px;
+		border: 1px solid var(--rs-color-border-neutral-faded);
 		border-radius: var(--rs-radius-large);
 		overflow: auto;
 		overscroll-behavior: none;
@@ -265,7 +268,7 @@
 		transform: translate(calc(100% + var(--rs-modal-inset-end)), 0);
 		transform-origin: left center;
 		position: absolute;
-		border-width: 1px;
+		border: 1px solid var(--rs-color-border-neutral-faded);
 		border-radius: var(--rs-radius-large);
 		overflow: auto;
 		overscroll-behavior: none;
