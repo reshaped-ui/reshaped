@@ -158,6 +158,30 @@ const ScrollArea = forwardRef<HTMLDivElement, T.Props>((props, ref) => {
 		fade && s["--fade"]
 	);
 
+	/**
+	 * Fade follows the scroll position from js instead of a css scroll-driven animation,
+	 * because Safari only starts those a few frames after the content begins to overflow
+	 */
+	const updateFade = React.useCallback(() => {
+		const scrollableEl = scrollableRef.current;
+		if (!scrollableEl || !fade) return;
+
+		const { scrollTop, clientWidth, clientHeight, scrollWidth, scrollHeight } = scrollableEl;
+		// Negative in RTL
+		const scrollLeft = Math.abs(scrollableEl.scrollLeft);
+
+		const setSize = (side: string, distance: number) =>
+			scrollableEl.style.setProperty(
+				`--rs-scroll-area-fade-${side}`,
+				`clamp(0px, ${distance}px, var(--rs-scroll-area-fade-size))`
+			);
+
+		setSize("block-start", scrollTop);
+		setSize("block-end", scrollHeight - clientHeight - scrollTop);
+		setSize("inline-start", scrollLeft);
+		setSize("inline-end", scrollWidth - clientWidth - scrollLeft);
+	}, [fade]);
+
 	const updateScroll = React.useCallback(() => {
 		const scrollableEl = scrollableRef.current;
 		if (!scrollableEl) return;
@@ -168,11 +192,14 @@ const ScrollArea = forwardRef<HTMLDivElement, T.Props>((props, ref) => {
 			x: scrollWidth === 0 ? 1 : Math.min(clientWidth / scrollWidth, 1),
 			y: scrollHeight === 0 ? 1 : Math.min(clientHeight / scrollHeight, 1),
 		});
-	}, []);
+		updateFade();
+	}, [updateFade]);
 
 	const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
 		const { scrollLeft, scrollTop, clientWidth, clientHeight, scrollWidth, scrollHeight } =
 			e.currentTarget;
+
+		updateFade();
 
 		if (scrollbarDisplay === "scroll") {
 			setScrolling(true);
