@@ -407,6 +407,43 @@ describe("keyboard/preventKeyboardPan", () => {
 			await expect.poll(() => scrollEl.scrollTop).toBe(600 + distance);
 		});
 
+		test("keeps the page and the container in place when the tapped line of the tall field is visible", async () => {
+			const { fieldEl, scrollEl } = render({
+				bottom: 100,
+				fields: '<textarea style="display: block; height: 2000px"></textarea>',
+			});
+			release = preventKeyboardPan();
+			// Field starts in the middle of the container
+			scrollEl.scrollTop = 550;
+
+			const { top } = fieldEl.getBoundingClientRect();
+			touch("touchstart", fieldEl, { x: 20, y: top + 10 });
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			await settle();
+
+			expect(scrollEl.scrollTop).toBe(550);
+			expect(window.scrollY).toBe(0);
+		});
+
+		test("doesn't move the page for the tall field its container has scrolled", async () => {
+			const { fieldEl, scrollEl } = render({
+				bottom: 100,
+				fields: '<textarea style="display: block; height: 2000px"></textarea>',
+			});
+			release = preventKeyboardPan();
+			scrollEl.scrollTop = 550;
+
+			const { bottom } = scrollEl.getBoundingClientRect();
+			touch("touchstart", fieldEl, { x: 20, y: bottom - 10 });
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+
+			await expect.poll(() => scrollEl.scrollTop).toBeGreaterThan(550);
+			await settle();
+			expect(window.scrollY).toBe(0);
+		});
+
 		test("moves the page for the field without a container and restores it after", async () => {
 			const { staticEl } = render();
 			staticEl.innerHTML = '<input style="display: block; height: 20px; box-sizing: border-box" />';
@@ -573,32 +610,54 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(drag(staticEl, { y: -40 })).toBe(false);
 		});
 
-		test("leaves the drag to the container that can scroll in its direction", () => {
-			const { fieldEl, contentEl } = render({ bottom: 400 });
+		test("keeps the drag in the outermost container that can scroll while the keyboard is open", () => {
+			const { fieldEl, scrollEl, contentEl } = render({ bottom: 400 });
+			contentEl.innerHTML = `<div style="height: 50px; overflow: auto"><div style="height: 100px"></div></div>`;
+			const nestedEl = contentEl.querySelector("div")!;
+			release = preventKeyboardPan();
+			fieldEl.focus({ preventScroll: true });
+
+			expect(scrollEl.style.overscrollBehavior).toBe("");
+
+			openKeyboard();
+
+			// Container is scrolled to its end, so Safari would move the page with the first drag
+			expect(drag(nestedEl, { y: -40 })).toBe(false);
+			expect(drag(nestedEl, { y: 40 })).toBe(false);
+			expect(scrollEl.style.overscrollBehavior).toBe("contain");
+			expect(nestedEl.style.overscrollBehavior).toBe("");
+			expect(document.body.style.touchAction).toBe("pan-x pinch-zoom");
+
+			closeKeyboard();
+
+			expect(scrollEl.style.overscrollBehavior).toBe("");
+			expect(document.body.style.touchAction).toBe("");
+		});
+
+		test("doesn't start the drag in a container until it has something to scroll", async () => {
+			const { fieldEl, scrollEl, contentEl } = render({ bottom: 400 });
+			(contentEl as HTMLElement).style.height = "0";
 			release = preventKeyboardPan();
 			fieldEl.focus({ preventScroll: true });
 			openKeyboard();
 
-			// Container is scrolled to its end, so it only scrolls with a finger moving down
-			expect(drag(contentEl, { y: 40 })).toBe(false);
-			expect(drag(contentEl, { y: -40 })).toBe(true);
+			await expect.poll(() => scrollEl.style.touchAction).toBe("pan-x pinch-zoom");
+
+			(contentEl as HTMLElement).style.height = "600px";
+			await userEvent.keyboard("a");
+
+			expect(scrollEl.style.touchAction).toBe("");
+			expect(scrollEl.style.overscrollBehavior).toBe("contain");
 		});
 
 		test("cancels a drag starting sideways before it can turn up", () => {
-			const { fieldEl, staticEl, contentEl, scrollEl } = render({ bottom: 400 });
+			const { fieldEl, staticEl } = render();
 			release = preventKeyboardPan();
 			fieldEl.focus({ preventScroll: true });
 			openKeyboard();
 
 			expect(drag(staticEl, { x: 40 })).toBe(true);
 			expect(drag(staticEl, { x: -40, y: -10 })).toBe(true);
-
-			// Container is scrolled to its end
-			expect(drag(contentEl, { x: 40, y: -10 })).toBe(true);
-
-			scrollEl.scrollTop -= 100;
-
-			expect(drag(contentEl, { x: 40, y: -10 })).toBe(false);
 		});
 
 		test("leaves a drag to the content scrolling sideways and to the inputs", () => {
@@ -632,6 +691,7 @@ describe("keyboard/preventKeyboardPan", () => {
 			openKeyboard();
 
 			expect(drag(staticEl, { y: -40 })).toBe(false);
+			expect(document.body.style.touchAction).toBe("");
 		});
 	});
 });

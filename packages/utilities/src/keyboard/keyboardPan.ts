@@ -40,9 +40,13 @@ const getParents = (target: Element) => {
 	return parents;
 };
 
+const isContainer = (el: Element) => /auto|scroll/.test(window.getComputedStyle(el).overflowY);
+
 /** Containers that can scroll the field, starting from the closest one. Field scrolling its own content isn't one of them */
-const getContainers = (field: Element) =>
-	getParents(field).filter((el) => /auto|scroll/.test(window.getComputedStyle(el).overflowY));
+const getContainers = (field: Element) => getParents(field).filter(isContainer);
+
+const canScroll = (el: Element, axis: "x" | "y") =>
+	[1, -1].some((direction) => canScrollWithDrag(el, { axis, direction }));
 
 /**
  * iOS keeps the layout as it is when the keyboard opens and lets the page move behind it.
@@ -53,7 +57,7 @@ const getContainers = (field: Element) =>
  *
  * Such page is kept in place, so there is nothing to scroll back later:
  * - Safari doesn't move it for the focused field, see hold and handleFocusOut
- * - Drags don't move it, see handleTouchMove
+ * - Drags stay in the containers instead of moving it, see containDrags
  * - Containers of the field scroll it above the keyboard instead, see reveal
  *
  * Focus, taps and caret stay native, so it works the same way for inputs, textareas and editors.
@@ -61,6 +65,7 @@ const getContainers = (field: Element) =>
  */
 export const preventKeyboardPan = () => {
 	const styleCache = new StyleCache();
+	const dragStyleCache = new StyleCache();
 	let touch: { x: number; y: number; target: EventTarget | null } | null = null;
 	/** Distance from the top of the field to the point it was tapped at */
 	let tapOffset = 0;
@@ -167,24 +172,28 @@ export const preventKeyboardPan = () => {
 		// Resized page ends above the keyboard, and so do its containers
 		const keyboardTop = keyboard.height ? keyboard.top : Infinity;
 
-		/**
-		 * Distance to scroll by to have the field between the edges.
-		 * Field taller than that keeps its start there, or the line it was tapped at when it's further down
-		 */
+		/** Distance to scroll by to have the field between the edges, or only the line it was tapped at when it's taller than that */
 		const getDistance = (top: number, bottom: number) => {
 			const rect = field.getBoundingClientRect();
 			const tappedLine = rect.top + tapOffset + REVEAL_GAP;
 			if (rect.bottom <= bottom) return 0;
 
-			const max = Math.max(0, rect.top - top, tappedLine + REVEAL_GAP - bottom);
-			return Math.min(rect.bottom + REVEAL_GAP - bottom, max);
+			const distance = rect.bottom + REVEAL_GAP - bottom;
+			if (distance <= rect.top - top) return distance;
+
+			return Math.max(0, Math.min(distance, tappedLine + REVEAL_GAP - bottom));
 		};
 
+		let revealed = false;
 		getContainers(field).forEach((el) => {
 			const { top, bottom } = el.getBoundingClientRect();
 			addSpace(el, bottom - keyboardTop);
-			el.scrollTop += getDistance(Math.max(0, top), Math.min(bottom, keyboardTop));
+
+			const scrollTop = el.scrollTop + getDistance(Math.max(0, top), Math.min(bottom, keyboardTop));
+			el.scrollTop = scrollTop;
+			if (Math.abs(el.scrollTop - scrollTop) < 1) revealed = true;
 		});
+		if (revealed) return;
 
 		// Page only moves for the part its containers couldn't scroll by.
 		// Its end is above the keyboard once it moves by the keyboard height, and Safari resizes the viewport when it goes past it
@@ -206,6 +215,7 @@ export const preventKeyboardPan = () => {
 		observer.disconnect();
 		if (!field || !isKeyboardOpen()) return;
 
+		containDrags(field);
 		[document.documentElement, ...getContainers(field)].forEach((el) => {
 			observer.observe(el, { box: "border-box" });
 		});
@@ -223,36 +233,57 @@ export const preventKeyboardPan = () => {
 		trackField();
 	};
 
+	/**
+	 * Safari passes a drag on to the page when the content under it can't scroll any further or has nothing to scroll.
+	 * Here it stays in the outermost container that can scroll, and the ones around it don't start it at all.
+	 */
+	const containDrags = (target: EventTarget | null) => {
+		if (!(target instanceof HTMLElement) || !getField() || !isKeyboardOpen()) return;
+
+		const containers = [...[target, ...getParents(target)].filter(isContainer), document.body];
+		const scrollable = containers.filter((el) => canScroll(el, "y"));
+		const outermost = containers.indexOf(scrollable[scrollable.length - 1]);
+
+		containers.forEach((el, index) => {
+			// Content could have changed since the last time
+			dragStyleCache.reset(el);
+			if (index === outermost) dragStyleCache.set(el, { overscrollBehavior: "contain" });
+			if (index > outermost) dragStyleCache.set(el, { touchAction: "pan-x pinch-zoom" });
+		});
+	};
+
+	const handleInput = () => containDrags(getField());
+
 	const handleTouchStart = (e: TouchEvent) => {
 		const { clientX, clientY } = e.touches[0];
 		touch = { x: clientX, y: clientY, target: e.target };
+		containDrags(e.target);
 	};
 
 	/**
-	 * Cancels the drags that have nothing to scroll in their direction and would move the page instead.
-	 * It includes the ones starting sideways, since they can turn up later and Safari doesn't let them be canceled by then
+	 * Safari reads touch-action before the touch starts, so the first drag over other containers is canceled instead.
+	 * It has to happen in the first few pixels, or before the drag starting sideways turns up
 	 */
 	const handleTouchMove = (e: TouchEvent) => {
 		const { target } = e;
 		if (!touch || e.touches.length !== 1 || !e.cancelable || !(target instanceof Element)) return;
 
-		const x = e.touches[0].clientX - touch.x;
-		const y = e.touches[0].clientY - touch.y;
-		if (Math.max(Math.abs(x), Math.abs(y)) < DRAG_THRESHOLD || !getField()) return;
+		const x = Math.abs(e.touches[0].clientX - touch.x);
+		const y = Math.abs(e.touches[0].clientY - touch.y);
+		if (Math.max(x, y) < DRAG_THRESHOLD || !getField()) return;
 
-		const canScroll = (axis: "x" | "y", direction: number) =>
-			[target, ...getParents(target)].some((el) => canScrollWithDrag(el, { axis, direction }));
+		const canScrollTarget = (axis: "x" | "y") =>
+			[target, ...getParents(target)].some((el) => canScroll(el, axis));
 		// Inputs scroll their text and move the slider thumb on their own
-		const scrollsSideways = target instanceof HTMLInputElement || canScroll("x", x);
-		if (Math.abs(x) > Math.abs(y) && scrollsSideways) return;
+		if (x > y && (target instanceof HTMLInputElement || canScrollTarget("x"))) return;
 
-		if (!canScroll("y", y)) e.preventDefault();
+		if (!canScrollTarget("y")) e.preventDefault();
 	};
 
 	const reset = () => {
 		observer.disconnect();
 		document.removeEventListener("touchmove", handleTouchMove);
-		styleCache.cache.forEach((_, el) => styleCache.reset(el));
+		[styleCache, dragStyleCache].forEach(({ cache, reset }) => cache.forEach((_, el) => reset(el)));
 		restorePage();
 	};
 
@@ -277,6 +308,7 @@ export const preventKeyboardPan = () => {
 	window.addEventListener("scroll", handleScroll);
 	document.addEventListener("visibilitychange", handleVisibilityChange);
 	document.addEventListener("focusin", handleFocusIn, true);
+	document.addEventListener("input", handleInput);
 	// Tapped field is focused again to place its caret, and click is the last event before the page moves
 	document.addEventListener("click", hold, true);
 	document.addEventListener("touchstart", handleTouchStart, { passive: true, capture: true });
@@ -290,6 +322,7 @@ export const preventKeyboardPan = () => {
 		window.removeEventListener("scroll", handleScroll);
 		document.removeEventListener("visibilitychange", handleVisibilityChange);
 		document.removeEventListener("focusin", handleFocusIn, true);
+		document.removeEventListener("input", handleInput);
 		document.removeEventListener("click", hold, true);
 		document.removeEventListener("touchstart", handleTouchStart, true);
 	};
