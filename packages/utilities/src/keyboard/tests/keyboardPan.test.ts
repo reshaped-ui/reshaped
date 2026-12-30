@@ -624,7 +624,24 @@ describe("keyboard/preventKeyboardPan", () => {
 			await expect.poll(() => scrollEl.style.paddingBottom, { timeout: 2000 }).toBe("");
 
 			openKeyboard();
+			window.scrollTo(0, 200);
 			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
+			await expect.poll(() => window.scrollY).toBe(0);
+		});
+
+		// Keyboard also opens without a tap once the user disconnects the hardware one
+		test("keeps the page in place when the keyboard opens again without leaving the app", async () => {
+			const { fieldEl } = render({ bottom: 400 });
+			release = preventKeyboardPan();
+			window.scrollTo(0, 40);
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			closeKeyboard();
+			openKeyboard();
+			window.scrollTo(0, 200);
+
+			await expect.poll(() => window.scrollY).toBe(40);
 		});
 
 		test("leaves the page alone once the field has lost the focus", async () => {
