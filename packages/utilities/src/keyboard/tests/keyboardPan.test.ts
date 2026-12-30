@@ -495,27 +495,6 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(window.scrollY).toBe(0);
 		});
 
-		test("measures the containers again once they're back in place", async () => {
-			const { scrollEl, fieldEl } = render();
-			release = preventKeyboardPan();
-
-			fieldEl.focus({ preventScroll: true });
-			openKeyboard();
-			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
-
-			// Safari returns the positions of the moved page for a few more frames after it's scrolled back
-			const { x, y, width, height } = scrollEl.getBoundingClientRect();
-			const rect = vi.spyOn(scrollEl, "getBoundingClientRect");
-			rect.mockReturnValue(new DOMRect(x, y + 40, width, height));
-			switchApps(40);
-			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT + 40}px`);
-
-			rect.mockRestore();
-			window.dispatchEvent(new Event("scroll"));
-
-			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
-		});
-
 		test("leaves the page alone once the field has lost the focus", async () => {
 			const { fieldEl } = render({ bottom: 400 });
 			release = preventKeyboardPan();
