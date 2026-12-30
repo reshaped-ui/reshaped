@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { canScrollWithDrag, enableScroll, disableScroll } from "@reshaped/utilities/internal";
+import {
+	canScrollWithDrag,
+	enableScroll,
+	disableScroll,
+	StyleCache,
+} from "@reshaped/utilities/internal";
 
 import type { OverlayInstance } from "@/components/Overlay";
 import useHandlerRef from "@/hooks/useHandlerRef";
@@ -50,6 +55,8 @@ type State = {
 	overshoot: boolean;
 	/** Content under the touch could scroll towards the closing direction when the gesture started */
 	contentScrolls: boolean;
+	/** Elements under the touch that can scroll on any axis, locked while the modal is swiped */
+	scrollers: HTMLElement[];
 	/** Offset the modal is currently rendered at, resolved from the seed and the distance */
 	offset: number;
 	/** Distance on the drag axis in px from the open to the closed position, used as the closing target */
@@ -76,6 +83,7 @@ const getInitialState = (): State => ({
 	distance: 0,
 	overshoot: false,
 	contentScrolls: false,
+	scrollers: [],
 	offset: 0,
 	size: 1,
 	samples: [],
@@ -178,6 +186,7 @@ const useModalDrag = (args: {
 	const onCloseRef = useHandlerRef(args.onClose);
 	const onDraggingChangeRef = useHandlerRef(args.onDraggingChange);
 	const [dragging, setDragging] = useState(false);
+	const [scrollLocks] = useState(() => new StyleCache());
 	const stateRef = useRef<State>(getInitialState());
 	const activeRef = useRef(active);
 	const keepOpenTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -207,14 +216,18 @@ const useModalDrag = (args: {
 		render();
 	}, [render]);
 
+	/** Browsers can scroll the content on the other axis or in the opposite direction in the middle of a swipe */
 	const setScrollLock = useCallback(
 		(locked: boolean) => {
-			const style = rootRef.current?.style;
-
-			if (locked) style?.setProperty("overflow", "hidden");
-			else style?.removeProperty("overflow");
+			if (locked) {
+				stateRef.current.scrollers.forEach((el) => {
+					scrollLocks.set(el, { overflowX: "hidden", overflowY: "hidden" });
+				});
+			} else {
+				scrollLocks.cache.forEach((_, el) => scrollLocks.reset(el));
+			}
 		},
-		[rootRef]
+		[scrollLocks]
 	);
 
 	/**
@@ -263,8 +276,15 @@ const useModalDrag = (args: {
 		let currentEl = e.target as HTMLElement | null;
 		let overshoot = true;
 		let contentScrolls = false;
+		const scrollers: HTMLElement[] = [];
 
 		while (currentEl && (currentEl === rootEl || rootEl?.contains(currentEl))) {
+			const el = currentEl;
+			const scrolls = (["x", "y"] as const).some((axis) => {
+				return [1, -1].some((direction) => canScrollWithDrag(el, { axis, direction }));
+			});
+			if (scrolls) scrollers.push(el);
+
 			// Content that can scroll on the drag axis takes priority over the modal for the whole gesture,
 			// scrolling on the perpendicular axis is resolved from the gesture direction instead
 			if (canScrollWithDrag(currentEl, { axis, direction: closingSign })) contentScrolls = true;
@@ -297,6 +317,7 @@ const useModalDrag = (args: {
 			seed,
 			overshoot,
 			contentScrolls,
+			scrollers,
 			size,
 		};
 
@@ -364,6 +385,10 @@ const useModalDrag = (args: {
 
 			if (state.intent === "scroll") return;
 
+			// With the on-screen keyboard open, iOS Safari pans the page when the locked content has nothing to scroll,
+			// so the swipe is not passed to the browser at all when it can still be canceled
+			if (e.cancelable) e.preventDefault();
+
 			// Positive when moving towards the closing direction
 			const delta = (coordinate - state.previous) * closingSign;
 
@@ -411,12 +436,13 @@ const useModalDrag = (args: {
 				if (!activeRef.current || stateRef.current !== state) return;
 
 				state.closing = false;
+				setScrollLock(false);
 				setReleaseTransition({ closing: false, velocity: 0 });
 				reset();
 			}, KEEP_OPEN_TIMEOUT);
 		};
 
-		document.addEventListener("touchmove", handleTouchMove, { passive: true });
+		document.addEventListener("touchmove", handleTouchMove, { passive: false });
 		document.addEventListener("touchend", handleTouchEnd, { passive: true });
 		document.addEventListener("touchcancel", handleTouchEnd, { passive: true });
 

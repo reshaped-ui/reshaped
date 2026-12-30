@@ -12,6 +12,7 @@ import { render } from "@/tests/render";
 
 type TouchType = "touchstart" | "touchmove" | "touchend" | "touchcancel";
 
+/** Returns false when the event is canceled, same as dispatchEvent */
 const fireTouchEvent = (target: EventTarget, type: TouchType, point: { x: number; y: number }) => {
 	const touch = new Touch({
 		identifier: 1,
@@ -21,9 +22,10 @@ const fireTouchEvent = (target: EventTarget, type: TouchType, point: { x: number
 	});
 	const touches = type === "touchstart" || type === "touchmove" ? [touch] : [];
 
-	target.dispatchEvent(
+	return target.dispatchEvent(
 		new TouchEvent(type, {
 			bubbles: true,
+			cancelable: true,
 			touches,
 			targetTouches: touches,
 			changedTouches: [touch],
@@ -518,6 +520,46 @@ describe("Components/Modal", () => {
 			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 60 });
 
 			expect(getDragOffset(el)).toBe(0);
+		});
+
+		test("locks the scroll areas inside until the modal is released", async () => {
+			const { el, from } = await openSwipeDemo({
+				onClose: vi.fn(),
+				position: "end",
+				keepOpen: true,
+				children: (
+					<div data-testid="scroller" style={{ height: 100, overflowY: "auto" }}>
+						<div style={{ height: 1000 }} />
+					</div>
+				),
+			});
+			const scrollerEl = page.getByTestId("scroller").element();
+			// Touch events don't scroll the content in tests, so it's checked by its overflow
+			const getOverflow = () => window.getComputedStyle(scrollerEl).overflowY;
+
+			await swipe(scrollerEl, { from, by: { x: 30 }, release: "touchmove" });
+			expect(getOverflow()).toBe("hidden");
+
+			fireTouchEvent(document, "touchcancel", { x: from.x + 30, y: from.y });
+			expect(getOverflow()).toBe("auto");
+
+			// Swiped away but kept open by the close handler
+			await swipe(scrollerEl, { from, by: { x: el.clientWidth * 0.8 } });
+			expect(getOverflow()).toBe("hidden");
+			await expect.poll(getOverflow).toBe("auto");
+		});
+
+		// iOS Safari pans the page with the same touch when the on-screen keyboard is open
+		test("cancels the native handling of the touches swiping the modal", async () => {
+			const { el, from } = await openSwipeDemo({ onClose: vi.fn(), position: "end" });
+
+			await swipe(el, { from, by: { x: 30 }, release: "touchmove" });
+			expect(fireTouchEvent(document, "touchmove", { x: from.x + 30, y: from.y - 60 })).toBe(false);
+			fireTouchEvent(document, "touchcancel", from);
+
+			// Moving along the other axis first stays native
+			await swipe(el, { from, by: { y: -30 }, release: "touchmove" });
+			expect(fireTouchEvent(document, "touchmove", { x: from.x + 60, y: from.y - 30 })).toBe(true);
 		});
 
 		// iOS Safari drops the swipe when the shadow of the scrolled modal changes under the finger
