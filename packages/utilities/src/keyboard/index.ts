@@ -1,5 +1,5 @@
 // Internal
-export { handOverIOSKeyboardPan } from "./keyboardPan";
+export { preventIOSKeyboardPan } from "./keyboardPan";
 export {
 	getSafeAreaVariables,
 	getVirtualKeyboard,

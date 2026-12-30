@@ -369,6 +369,10 @@ describe("Components/Modal", () => {
 				viewport.dispatchEvent(new Event("resize"));
 
 				await expect.poll(getBottom).toBeLessThanOrEqual(keyboardTop);
+				// Only the bottom modal is attached to the screen edge, others end above the keyboard as a whole
+				if (position !== "bottom") {
+					expect(root.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(keyboardTop);
+				}
 			} finally {
 				// @ts-expect-error Removes the stubbed value from the viewport itself
 				delete viewport.height;

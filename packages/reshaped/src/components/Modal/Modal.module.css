@@ -48,6 +48,7 @@
 		calc(var(--rs-modal-padding) + var(--rs-modal-env-bottom) * var(--rs-modal-safe));
 	padding-inline: calc(var(--rs-modal-padding) + var(--rs-modal-env-start) * var(--rs-modal-safe))
 		calc(var(--rs-modal-padding) + var(--rs-modal-env-end) * var(--rs-modal-safe));
+	scroll-padding-block-end: calc(var(--rs-modal-env-bottom) * var(--rs-modal-safe));
 	will-change: transform, opacity;
 	outline: none;
 	overscroll-behavior: none;
@@ -394,6 +395,11 @@
 	--rs-overlay-duration: 600ms;
 	--rs-overlay-easing-open: step-start;
 	--rs-overlay-easing-close: step-end;
+}
+
+/* Overlay scrolls the center modal, which already ends above the on-screen keyboard */
+.overlay--center {
+	scroll-padding-block-end: var(--rs-safe-area-bottom);
 }
 
 /* Modal stacked in front of another modal only slides in over the overlay of the modal behind it */
