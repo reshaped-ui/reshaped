@@ -63,7 +63,7 @@ const getDragOffset = (el: Element) => {
 	return parseFloat((el as HTMLElement).style.getPropertyValue("--rs-modal-drag"));
 };
 
-const getStackProperty = (el: Element, name: "depth" | "progress") => {
+const getStackProperty = (el: Element, name: "depth" | "progress" | "own-height") => {
 	return (el as HTMLElement).style.getPropertyValue(`--rs-modal-stack-${name}`);
 };
 
@@ -637,6 +637,26 @@ describe("Components/Modal", () => {
 
 			fireTouchEvent(document, "touchmove", { x: from.x, y: from.y + 400 });
 			await expect.poll(() => Math.round(getTop())).toBe(window.innerHeight - 200);
+		});
+
+		test("modal behind keeps its distance from the front modal when its height changes", async () => {
+			const { parent, nested } = await openStackDemo();
+			const parentEl = parent.element() as HTMLElement;
+			const getGap = () => {
+				return Math.round(
+					nested.element().getBoundingClientRect().top - parentEl.getBoundingClientRect().top
+				);
+			};
+			const gap = getGap();
+
+			// Only the space around the content changes, the same way as when the on-screen keyboard opens
+			parentEl.style.borderBottomWidth = "200px";
+
+			await expect
+				.poll(() => getStackProperty(parentEl, "own-height"))
+				.toBe(`${parentEl.offsetHeight}px`);
+			await waitForAnimations(parentEl);
+			expect(getGap()).toBe(gap);
 		});
 
 		test("side modal behind a modal of the same size keeps its width", async () => {

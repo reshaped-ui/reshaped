@@ -21,7 +21,7 @@ type Entry = {
 	/** Container the modal is contained in, modals from different containers don't stack */
 	container: Element | null;
 	el: HTMLElement;
-	/** Size of the modal measured while it's not stacked behind another modal */
+	/** Size of the modal, with the width it has while it's not stacked behind another modal */
 	size: { width: number; height: number };
 	/** Modal is closed and stays in the stack until it slides out, so the modals behind it follow it */
 	leaving: boolean;
@@ -116,20 +116,23 @@ const clearStackStyles = (el: HTMLElement) => {
 };
 
 /**
- * Modals stacked behind another modal get the size of the modal in front of them,
- * so their own size is only measured while they're in front of the stack
+ * Side modals stacked behind another modal get the width of the modal in front of them,
+ * so their own width is only measured while they're in front of the stack.
+ * Height is always their own, and it can change behind the front modal, e.g. when the on-screen keyboard opens
  */
 const measure = () => {
 	let changed = false;
 
-	forEachGroup((_, end) => {
-		const entry = stack[end];
-		const width = entry.el.offsetWidth;
-		const height = entry.el.offsetHeight;
-		if (entry.leaving || (width === entry.size.width && height === entry.size.height)) return;
+	forEachGroup((start, end) => {
+		for (let index = start; index <= end; index++) {
+			const { el, size, leaving } = stack[index];
+			const width = index === end ? el.offsetWidth : size.width;
+			const height = el.offsetHeight;
+			if (leaving || (width === size.width && height === size.height)) continue;
 
-		entry.size = { width, height };
-		changed = true;
+			stack[index].size = { width, height };
+			changed = true;
+		}
 	});
 
 	return changed;
@@ -286,7 +289,7 @@ const sync = (id: string, data: Pick<Entry, "position" | "container" | "el">) =>
 	if (entry) {
 		if (entry.el !== el) {
 			observer?.unobserve(entry.el);
-			observer?.observe(el);
+			observer?.observe(el, { box: "border-box" });
 		}
 
 		Object.assign(entry, data);
@@ -300,7 +303,7 @@ const sync = (id: string, data: Pick<Entry, "position" | "container" | "el">) =>
 			leaving: false,
 			idleFrames: 0,
 		});
-		observer?.observe(el);
+		observer?.observe(el, { box: "border-box" });
 	}
 
 	update();
