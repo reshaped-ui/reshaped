@@ -66,6 +66,8 @@ export const preventKeyboardPan = () => {
 	let tapOffset = 0;
 	/** Page scroll before it was moved for a field its containers can't reveal */
 	let restY: number | null = null;
+	/** Where the page has to stay after the user comes back from another app with the field still focused */
+	let returnY: number | null = null;
 
 	/**
 	 * Safari moves the page for the focused field, unless its focus call asks to prevent the scroll.
@@ -82,7 +84,10 @@ export const preventKeyboardPan = () => {
 	 * Safari gives up its own focus call when the focus moves during focusout, no matter if it comes from a tap,
 	 * a label, the keyboard arrows or the app
 	 */
-	const handleFocusOut = (e: FocusEvent) => focusInPlace(getField(e.relatedTarget));
+	const handleFocusOut = (e: FocusEvent) => {
+		returnY = null;
+		focusInPlace(getField(e.relatedTarget));
+	};
 
 	/**
 	 * Safari also gives up placing the caret then, so the tapped field is focused before its focusout.
@@ -102,10 +107,28 @@ export const preventKeyboardPan = () => {
 		document.getSelection()?.removeAllRanges();
 	};
 
+	const scrollPage = (top: number) => {
+		if (returnY !== null) returnY = top;
+		window.scrollTo({ top, behavior: "instant" });
+	};
+
 	const restorePage = () => {
 		if (restY === null) return;
-		window.scrollTo({ top: restY, behavior: "instant" });
+		scrollPage(restY);
 		restY = null;
+	};
+
+	/**
+	 * Safari closes the keyboard when the user leaves for another app and opens it again for the same field once they're back.
+	 * It moves the page then, no matter how the field was focused and without any event before it,
+	 * so that's the only case where the page is scrolled back after
+	 */
+	const handleVisibilityChange = () => {
+		if (document.hidden) returnY = getField() ? window.scrollY : null;
+	};
+
+	const handleScroll = () => {
+		if (returnY !== null && window.scrollY !== returnY && getField()) scrollPage(returnY);
 	};
 
 	/**
@@ -113,18 +136,23 @@ export const preventKeyboardPan = () => {
 	 * Containers that already have this space declare it with their own scroll padding
 	 */
 	const addSpace = (el: HTMLElement, covered: number) => {
+		const { scrollTop } = el;
+		// Container moves and resizes together with the keyboard, so the space added before might not be right anymore
+		styleCache.reset(el);
+
 		const { paddingBottom, scrollPaddingBottom } = window.getComputedStyle(el);
 		const space = covered - (parseFloat(scrollPaddingBottom) || 0);
 		const { clientHeight } = el;
 		if (space <= 0) return;
 
-		// Keeps the original styles on the first call
 		styleCache.set(el, { paddingBottom, scrollPaddingBottom });
 		el.style.paddingBottom = `${parseFloat(paddingBottom) + space}px`;
 		el.style.scrollPaddingBottom = `${covered}px`;
 
 		// Container sized by its content grows with the padding instead of scrolling further
 		if (el.clientHeight !== clientHeight) styleCache.reset(el);
+		// Content scrolled into the space moves back while it's measured without it
+		if (el.scrollTop !== scrollTop) el.scrollTop = scrollTop;
 	};
 
 	/** Scrolls the field above the keyboard, or the tapped point of it when the whole field doesn't fit there */
@@ -164,7 +192,7 @@ export const preventKeyboardPan = () => {
 		if (!distance) return;
 
 		restY = window.scrollY;
-		window.scrollTo({ top: restY + distance, behavior: "instant" });
+		scrollPage(restY + distance);
 	};
 
 	const observer = new ResizeObserver(reveal);
@@ -239,6 +267,8 @@ export const preventKeyboardPan = () => {
 	// Runs after the handlers of the app, so they get the events in the usual order
 	window.addEventListener("focusout", handleFocusOut);
 	window.addEventListener("mousedown", handleMouseDown);
+	window.addEventListener("scroll", handleScroll);
+	document.addEventListener("visibilitychange", handleVisibilityChange);
 	document.addEventListener("focusin", handleFocusIn, true);
 	// Tapped field is focused again to place its caret, and click is the last event before the page moves
 	document.addEventListener("click", hold, true);
@@ -250,6 +280,8 @@ export const preventKeyboardPan = () => {
 		if (!focusablePage) document.body.removeAttribute("tabindex");
 		window.removeEventListener("focusout", handleFocusOut);
 		window.removeEventListener("mousedown", handleMouseDown);
+		window.removeEventListener("scroll", handleScroll);
+		document.removeEventListener("visibilitychange", handleVisibilityChange);
 		document.removeEventListener("focusin", handleFocusIn, true);
 		document.removeEventListener("click", hold, true);
 		document.removeEventListener("touchstart", handleTouchStart, true);

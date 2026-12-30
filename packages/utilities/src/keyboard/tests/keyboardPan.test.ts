@@ -369,6 +369,26 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
 		});
 
+		test("takes the added space back once the container has moved above the keyboard", async () => {
+			const { fieldEl, scrollEl } = render();
+			release = preventKeyboardPan();
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
+
+			scrollEl.style.transform = `translateY(-${KEYBOARD_HEIGHT - 10}px)`;
+			resize(viewport.height + 1);
+
+			await expect.poll(() => scrollEl.style.paddingBottom).toBe("9px");
+
+			scrollEl.style.transform = `translateY(-${KEYBOARD_HEIGHT}px)`;
+			resize(viewport.height + 1);
+
+			await expect.poll(() => scrollEl.style.paddingBottom).toBe("");
+			expect(scrollEl.style.scrollPaddingBottom).toBe("");
+		});
+
 		test("reveals the tapped line of the field that doesn't fit above the keyboard", async () => {
 			const { fieldEl, scrollEl } = render({
 				containerStyle: `position: fixed; inset: 0; height: auto`,
@@ -427,6 +447,67 @@ describe("keyboard/preventKeyboardPan", () => {
 
 			await expect.poll(() => window.scrollY).toBe(KEYBOARD_HEIGHT);
 			expect(scrollEl.style.paddingBottom).toBe("");
+		});
+	});
+
+	describe("returning from another app", () => {
+		const setHidden = (hidden: boolean) => {
+			vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+			document.dispatchEvent(new Event("visibilitychange"));
+		};
+
+		/** Keyboard closes in the background and opens again for the same field, and the browser moves the page for it */
+		const switchApps = (scrollY: number) => {
+			setHidden(true);
+			setHidden(false);
+			closeKeyboard();
+			openKeyboard();
+			window.scrollTo(0, scrollY);
+		};
+
+		test("keeps the page in place when the keyboard opens again", async () => {
+			const { fieldEl } = render({ bottom: 400 });
+			release = preventKeyboardPan();
+			window.scrollTo(0, 40);
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			switchApps(200);
+
+			await expect.poll(() => window.scrollY).toBe(40);
+		});
+
+		test("keeps the page moved for the field its containers can't reveal", async () => {
+			const { staticEl } = render();
+			staticEl.innerHTML = '<input style="display: block" />';
+			release = preventKeyboardPan();
+
+			staticEl.querySelector("input")!.focus({ preventScroll: true });
+			openKeyboard();
+			await expect.poll(() => window.scrollY).toBe(KEYBOARD_HEIGHT);
+			switchApps(400);
+			await settle();
+
+			await expect.poll(() => window.scrollY).toBe(KEYBOARD_HEIGHT);
+
+			closeKeyboard();
+
+			expect(window.scrollY).toBe(0);
+		});
+
+		test("leaves the page alone once the field has lost the focus", async () => {
+			const { fieldEl } = render({ bottom: 400 });
+			release = preventKeyboardPan();
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			switchApps(0);
+			fieldEl.blur();
+			closeKeyboard();
+			window.scrollTo(0, 200);
+			await settle();
+
+			expect(window.scrollY).toBe(200);
 		});
 	});
 
