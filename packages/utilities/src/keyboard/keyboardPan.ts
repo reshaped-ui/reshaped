@@ -128,7 +128,11 @@ export const preventKeyboardPan = () => {
 	};
 
 	const handleScroll = () => {
-		if (returnY !== null && window.scrollY !== returnY && getField()) scrollPage(returnY);
+		if (returnY === null || !getField()) return;
+
+		if (window.scrollY !== returnY) scrollPage(returnY);
+		// Safari updates the positions later than the scroll, so the containers could be measured while they were moved
+		else if (restY === null) trackField();
 	};
 
 	/**
