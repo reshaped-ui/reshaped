@@ -46,8 +46,8 @@ let slideOutStartedAt = -Infinity;
 let restLayout: { width: number; height: number } | undefined;
 let open = false;
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
-/** Keyboard the user has left open for another app, and the time they came back at */
-let resumed: { width: number; height: number; at: number } | undefined;
+/** Where the keyboard the user has left open for another app starts, and the time they came back at */
+let resumed: { width: number; top: number; at: number } | undefined;
 
 const getClosedKeyboard = (): VirtualKeyboard => ({ height: 0, top: window.innerHeight });
 
@@ -129,15 +129,16 @@ const getResumeTimeout = () => {
 /**
  * iOS opens the keyboard again for the focused field once the user is back from another app, and reports every step of it.
  * Safari can also end with a height that misses the toolbar above the keyboard.
- * So the keyboard keeps the height it was left with until it's closed, unless it covers more than that
+ * So the keyboard starts where it was left until it's closed, unless it covers more than that.
+ * Its height can't be used for that, since Safari sometimes comes back with the layout resized to end above the keyboard
  */
 const resumeKeyboard = (keyboard: VirtualKeyboard): VirtualKeyboard => {
 	// iOS can keep reporting a small covered area without the keyboard
 	const closed = keyboard.height < MIN_RESIZE_HEIGHT && !getResumeTimeout();
 	if (closed || resumed?.width !== window.innerWidth) resumed = undefined;
 
-	const height = Math.max(keyboard.height, resumed?.height ?? 0);
-	return { height, top: keyboard.top + keyboard.height - height };
+	const top = Math.min(keyboard.top, resumed?.top ?? Infinity);
+	return { height: keyboard.top + keyboard.height - top, top };
 };
 
 const update = () => {
@@ -175,8 +176,8 @@ const handleResize = () => {
 const handleVisibilityChange = () => {
 	if (document.hidden) return;
 
-	const { height } = getVirtualKeyboard();
-	if (height) resumed = { width: window.innerWidth, height, at: performance.now() };
+	const { top } = getVirtualKeyboard();
+	if (open) resumed = { width: window.innerWidth, top, at: performance.now() };
 	handleResize();
 };
 

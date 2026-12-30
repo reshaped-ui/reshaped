@@ -171,6 +171,24 @@ describe("keyboard/virtualKeyboard", () => {
 			expect(listener).not.toHaveBeenCalled();
 		});
 
+		// Safari sometimes resizes the layout to end above the keyboard, and only covers it again after the next return
+		test("keeps the keyboard that has resized the layout", async () => {
+			const { innerWidth, innerHeight } = window;
+			const top = innerHeight - 300;
+
+			setHidden(true);
+			setHidden(false);
+			await page.viewport(innerWidth, top);
+			resize({ height: top });
+			expect(getVirtualKeyboard()).toEqual({ height: 0, top });
+
+			setHidden(true);
+			await page.viewport(innerWidth, innerHeight);
+			setHidden(false);
+			resize({ height: innerHeight });
+			expect(getVirtualKeyboard()).toEqual({ height: 300, top });
+		});
+
 		test("follows the keyboard that covers more", () => {
 			setHidden(true);
 			setHidden(false);

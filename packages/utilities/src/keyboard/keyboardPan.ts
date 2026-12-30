@@ -73,9 +73,9 @@ export const preventKeyboardPan = () => {
 	let restY: number | null = null;
 	/**
 	 * Page scroll the field without the keyboard was left with, until it loses the focus.
-	 * Has the keyboard height when it was closed by leaving for another app
+	 * Has the position of the keyboard when it was closed by leaving for another app
 	 */
-	let kept: { y: number; height?: number } | null = null;
+	let kept: { y: number; keyboardTop?: number } | null = null;
 
 	/**
 	 * Safari moves the page for the focused field, unless its focus call asks to prevent the scroll.
@@ -133,7 +133,7 @@ export const preventKeyboardPan = () => {
 	 */
 	const handleVisibilityChange = () => {
 		if (!document.hidden) return;
-		kept = getField() ? { y: window.scrollY, height: getVirtualKeyboard().height } : null;
+		kept = getField() ? { y: window.scrollY, keyboardTop: getVirtualKeyboard().top } : null;
 	};
 
 	const handleScroll = () => {
@@ -171,7 +171,7 @@ export const preventKeyboardPan = () => {
 
 		const keyboard = getVirtualKeyboard();
 		// Field is still where the user left it, and Safari returns wrong positions for a while after it moves the page
-		if (kept?.height === keyboard.height) return;
+		if (kept?.keyboardTop === keyboard.top) return;
 
 		// Positions are measured where the page rests
 		restorePage();
