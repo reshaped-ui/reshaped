@@ -20,6 +20,7 @@ export {
 	isTextField,
 	shouldActivateKeyboardMode,
 } from "./a11y";
+export { StyleCache } from "./css";
 export { canScrollWithDrag, findParent, getShadowRoot } from "./dom";
 export { rafThrottle } from "./helpers";
 export { disableScroll, enableScroll } from "./scroll";

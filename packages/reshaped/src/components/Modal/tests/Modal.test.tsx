@@ -516,6 +516,33 @@ describe("Components/Modal", () => {
 			expect(getDragOffset(el)).toBe(0);
 		});
 
+		test("locks the scroll areas inside until the modal is released", async () => {
+			const { el, from } = await openSwipeDemo({
+				onClose: vi.fn(),
+				position: "end",
+				keepOpen: true,
+				children: (
+					<div data-testid="scroller" style={{ height: 100, overflowY: "auto" }}>
+						<div style={{ height: 1000 }} />
+					</div>
+				),
+			});
+			const scrollerEl = page.getByTestId("scroller").element();
+			// Touch events don't scroll the content in tests, so it's checked by its overflow
+			const getOverflow = () => window.getComputedStyle(scrollerEl).overflowY;
+
+			await swipe(scrollerEl, { from, by: { x: 30 }, release: "touchmove" });
+			expect(getOverflow()).toBe("hidden");
+
+			fireTouchEvent(document, "touchcancel", { x: from.x + 30, y: from.y });
+			expect(getOverflow()).toBe("auto");
+
+			// Swiped away but kept open by the close handler
+			await swipe(scrollerEl, { from, by: { x: el.clientWidth * 0.8 } });
+			expect(getOverflow()).toBe("hidden");
+			await expect.poll(getOverflow).toBe("auto");
+		});
+
 		// iOS Safari drops the swipe when the shadow of the scrolled modal changes under the finger
 		test("keeps the modal shadow when the swipe starts", async () => {
 			const { el, from } = await openSwipeDemo({ onClose: vi.fn() });
