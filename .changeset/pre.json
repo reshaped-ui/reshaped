@@ -2,17 +2,28 @@
   "mode": "exit",
   "tag": "canary",
   "initialVersions": {
-    "reshaped": "4.4.0",
-    "@reshaped/theming": "4.4.0",
-    "@reshaped/utilities": "4.4.0"
+    "reshaped": "4.5.0-canary.0",
+    "@reshaped/theming": "4.5.0-canary.0",
+    "@reshaped/utilities": "4.5.0-canary.0"
   },
   "changesets": [
     "calendar-last-day-of-month",
     "calendar-tap-highlight",
+    "keyboard-app-switch",
+    "keyboard-field-reveal",
+    "keyboard-line-visible",
+    "keyboard-pan-prevent",
+    "modal-bottom-keyboard",
+    "modal-bottom-max-height",
     "modal-keep-mounted",
     "modal-overlay-tap-focus",
+    "modal-scroll-swipe",
     "modal-stack-easing",
+    "modal-stack-height",
+    "modal-swipe-scroll-lock",
+    "scroll-lock-container-styles",
     "toast-safe-area",
+    "tooltip-touch-hover",
     "trap-screen-reader-hidden-target"
   ]
 }

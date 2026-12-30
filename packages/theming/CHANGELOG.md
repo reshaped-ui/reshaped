@@ -1,5 +1,7 @@
 # @reshaped/theming
 
+## 4.5.0-canary.1
+
 ## 4.5.0-canary.0
 
 ## 4.4.0

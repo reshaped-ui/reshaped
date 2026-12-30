@@ -1,5 +1,35 @@
 # reshaped
 
+## 4.5.0-canary.1
+
+### Patch Changes
+
+- [#773](https://github.com/reshaped-ui/reshaped/pull/773) [`f0342a5`](https://github.com/reshaped-ui/reshaped/commit/f0342a59e330fb653f8bbf4f726aab2a522e22fd) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `useVirtualKeyboard`, `Modal`, `Overlay` and `Toast` keep the position of the on-screen keyboard when the user returns from another app with the keyboard still open, including when Safari has resized the page for it, so the content above it looks the same as before leaving. When the keyboard stays closed, they no longer stay above it
+
+- [#777](https://github.com/reshaped-ui/reshaped/pull/777) [`c217522`](https://github.com/reshaped-ui/reshaped/commit/c21752235964c22f8b4d367dc335e03fee48805e) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Fields focused on iOS are also scrolled into view when they're above the visible area, focused with a tap on their label or with Tab on a hardware keyboard. `Modal` with a responsive `position` keeps its size above the on-screen keyboard, and closed modals no longer render again when the window is resized
+
+- [#773](https://github.com/reshaped-ui/reshaped/pull/773) [`f0342a5`](https://github.com/reshaped-ui/reshaped/commit/f0342a59e330fb653f8bbf4f726aab2a522e22fd) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Fields focused on iOS keep the scroll position when the tapped line is visible above the on-screen keyboard, and are scrolled to the middle of the visible area otherwise. `scroll-padding-bottom` of the scrollable container is treated as covered, so it can be used for the content sticking to its end
+
+- [#772](https://github.com/reshaped-ui/reshaped/pull/772) [`f569778`](https://github.com/reshaped-ui/reshaped/commit/f5697789dc4bc742a8e918cbc9f0321f2be52dd3) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Modal` no longer jumps when the on-screen keyboard opens on iOS. Pages that can't be scrolled, like the ones behind an open modal or with the content scrolling in its own container, now stay in place for every focused input, textarea and rich text editor, and the field is scrolled above the keyboard inside of its container. It also applies to moving between the fields while the keyboard is open. Previously the page was moved by Safari first and scrolled back after
+
+- [#773](https://github.com/reshaped-ui/reshaped/pull/773) [`f0342a5`](https://github.com/reshaped-ui/reshaped/commit/f0342a59e330fb653f8bbf4f726aab2a522e22fd) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Modal` with `bottom` position ends its content area above the on-screen keyboard without adding padding to it, so layouts filling the modal height and content attached to its bottom stay visible. Modal with a `size` keeps this size above the keyboard
+
+- [#773](https://github.com/reshaped-ui/reshaped/pull/773) [`f0342a5`](https://github.com/reshaped-ui/reshaped/commit/f0342a59e330fb653f8bbf4f726aab2a522e22fd) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Modal` with `bottom` position no longer has its top cut off by the iOS Safari toolbars or the status bar when its content is taller than the screen
+
+- [#771](https://github.com/reshaped-ui/reshaped/pull/771) [`d23c09c`](https://github.com/reshaped-ui/reshaped/commit/d23c09c265b7d05bca464a8623ff14226d4ea5b5) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Modal` no longer starts its swipe gesture in the same touch that scrolled its content. Once the content reaches its edge, the finger has to be released first and the next touch can swipe the modal away
+
+- [#773](https://github.com/reshaped-ui/reshaped/pull/773) [`f0342a5`](https://github.com/reshaped-ui/reshaped/commit/f0342a59e330fb653f8bbf4f726aab2a522e22fd) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Stacked `Modal` components with `bottom` position stay right behind the modal in front of them when their height changes, e.g. when the on-screen keyboard opens
+
+- [#774](https://github.com/reshaped-ui/reshaped/pull/774) [`5c88bbc`](https://github.com/reshaped-ui/reshaped/commit/5c88bbced2cf44d8ee9e9cda5a7dbdfecebb753f) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Modal` no longer lets scroll areas inside it scroll while it's swiped, for example when a side modal is swiped diagonally, and iOS Safari no longer moves the page with the same touch when the keyboard is open. Its content can also be scrolled again after a swipe when the modal is kept open by its `onClose` handler
+
+- [#777](https://github.com/reshaped-ui/reshaped/pull/777) [`c217522`](https://github.com/reshaped-ui/reshaped/commit/c21752235964c22f8b4d367dc335e03fee48805e) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `useScrollLock` and `lockScroll` keep the inline `overflow-x` and `overflow-y` of the locked container, and its padding in the browsers without `scrollbar-gutter` support
+
+- [#767](https://github.com/reshaped-ui/reshaped/pull/767) [`f11ebb9`](https://github.com/reshaped-ui/reshaped/commit/f11ebb96d9f1f71b9a748dcd77d598d1b628ad94) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Tooltip` no longer opens from hover events triggered by touch, including the ones browsers emulate when the touch started outside of its trigger. On devices without a mouse or a trackpad it only opens with keyboard focus
+
+- Updated dependencies [[`f0342a5`](https://github.com/reshaped-ui/reshaped/commit/f0342a59e330fb653f8bbf4f726aab2a522e22fd), [`c217522`](https://github.com/reshaped-ui/reshaped/commit/c21752235964c22f8b4d367dc335e03fee48805e), [`f0342a5`](https://github.com/reshaped-ui/reshaped/commit/f0342a59e330fb653f8bbf4f726aab2a522e22fd), [`f569778`](https://github.com/reshaped-ui/reshaped/commit/f5697789dc4bc742a8e918cbc9f0321f2be52dd3), [`5c88bbc`](https://github.com/reshaped-ui/reshaped/commit/5c88bbced2cf44d8ee9e9cda5a7dbdfecebb753f), [`c217522`](https://github.com/reshaped-ui/reshaped/commit/c21752235964c22f8b4d367dc335e03fee48805e)]:
+  - @reshaped/utilities@4.5.0-canary.1
+  - @reshaped/theming@4.5.0-canary.1
+
 ## 4.5.0-canary.0
 
 ### Minor Changes
