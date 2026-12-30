@@ -385,6 +385,10 @@ const useModalDrag = (args: {
 
 			if (state.intent === "scroll") return;
 
+			// With the on-screen keyboard open, iOS Safari pans the page when the locked content has nothing to scroll,
+			// so the swipe is not passed to the browser at all when it can still be canceled
+			if (e.cancelable) e.preventDefault();
+
 			// Positive when moving towards the closing direction
 			const delta = (coordinate - state.previous) * closingSign;
 
@@ -438,7 +442,7 @@ const useModalDrag = (args: {
 			}, KEEP_OPEN_TIMEOUT);
 		};
 
-		document.addEventListener("touchmove", handleTouchMove, { passive: true });
+		document.addEventListener("touchmove", handleTouchMove, { passive: false });
 		document.addEventListener("touchend", handleTouchEnd, { passive: true });
 		document.addEventListener("touchcancel", handleTouchEnd, { passive: true });
 
