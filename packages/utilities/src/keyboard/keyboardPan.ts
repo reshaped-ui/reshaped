@@ -228,18 +228,25 @@ export const preventKeyboardPan = () => {
 		touch = { x: clientX, y: clientY, target: e.target };
 	};
 
-	/** Cancels the vertical drags that have nothing to scroll in their direction and would move the page instead */
+	/**
+	 * Cancels the drags that have nothing to scroll in their direction and would move the page instead.
+	 * It includes the ones starting sideways, since they can turn up later and Safari doesn't let them be canceled by then
+	 */
 	const handleTouchMove = (e: TouchEvent) => {
-		if (!touch || e.touches.length !== 1 || !e.cancelable || !(e.target instanceof Element)) return;
+		const { target } = e;
+		if (!touch || e.touches.length !== 1 || !e.cancelable || !(target instanceof Element)) return;
 
 		const x = e.touches[0].clientX - touch.x;
 		const y = e.touches[0].clientY - touch.y;
-		if (Math.abs(y) < DRAG_THRESHOLD || Math.abs(y) < Math.abs(x) || !getField()) return;
+		if (Math.max(Math.abs(x), Math.abs(y)) < DRAG_THRESHOLD || !getField()) return;
 
-		const scrollable = [e.target, ...getParents(e.target)].some((el) =>
-			canScrollWithDrag(el, { axis: "y", direction: y })
-		);
-		if (!scrollable) e.preventDefault();
+		const canScroll = (axis: "x" | "y", direction: number) =>
+			[target, ...getParents(target)].some((el) => canScrollWithDrag(el, { axis, direction }));
+		// Inputs scroll their text and move the slider thumb on their own
+		const scrollsSideways = target instanceof HTMLInputElement || canScroll("x", x);
+		if (Math.abs(x) > Math.abs(y) && scrollsSideways) return;
+
+		if (!canScroll("y", y)) e.preventDefault();
 	};
 
 	const reset = () => {

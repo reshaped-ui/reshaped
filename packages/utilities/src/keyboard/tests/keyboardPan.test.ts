@@ -584,13 +584,44 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(drag(contentEl, { y: -40 })).toBe(true);
 		});
 
-		test("leaves horizontal drags and short moves alone", () => {
+		test("cancels a drag starting sideways before it can turn up", () => {
+			const { fieldEl, staticEl, contentEl, scrollEl } = render({ bottom: 400 });
+			release = preventKeyboardPan();
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+
+			expect(drag(staticEl, { x: 40 })).toBe(true);
+			expect(drag(staticEl, { x: -40, y: -10 })).toBe(true);
+
+			// Container is scrolled to its end
+			expect(drag(contentEl, { x: 40, y: -10 })).toBe(true);
+
+			scrollEl.scrollTop -= 100;
+
+			expect(drag(contentEl, { x: 40, y: -10 })).toBe(false);
+		});
+
+		test("leaves a drag to the content scrolling sideways and to the inputs", () => {
+			const { fieldEl, staticEl } = render();
+			staticEl.innerHTML = `
+				<div style="overflow-x: auto"><div style="width: 200vw; height: 20px"></div></div>
+				<input type="range" />
+			`;
+			release = preventKeyboardPan();
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+
+			expect(drag(staticEl.querySelector("div")!, { x: -40, y: -10 })).toBe(false);
+			expect(drag(staticEl.querySelector("input")!, { x: 40, y: -10 })).toBe(false);
+		});
+
+		test("leaves short moves alone", () => {
 			const { fieldEl, staticEl } = render();
 			release = preventKeyboardPan();
 			fieldEl.focus({ preventScroll: true });
 			openKeyboard();
 
-			expect(drag(staticEl, { x: 40, y: 10 })).toBe(false);
+			expect(drag(staticEl, { x: 4 })).toBe(false);
 			expect(drag(staticEl, { y: -4 })).toBe(false);
 		});
 
