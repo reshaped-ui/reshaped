@@ -6,13 +6,15 @@ const styleCache = new StyleCache();
 const lockStandardScroll = (args: { container: HTMLElement }) => {
 	const { container } = args;
 	const isOverflowing = container.scrollHeight > container.clientHeight;
-	const styles: Record<string, string> = { overflow: "hidden" };
+	// Longhands keep the original value of each axis when unlocking, e.g. overflow-y: auto on the container
+	const styles: Record<string, string> = { overflowX: "hidden", overflowY: "hidden" };
 
 	if (isOverflowing) {
 		if (CSS.supports("scrollbar-gutter", "stable")) {
 			styles.scrollbarGutter = "stable";
 		} else {
-			styles.paddingRight = `${getScrollbarWidth()}px`;
+			const { paddingRight } = window.getComputedStyle(container);
+			styles.paddingRight = `${parseFloat(paddingRight) + getScrollbarWidth()}px`;
 		}
 	}
 

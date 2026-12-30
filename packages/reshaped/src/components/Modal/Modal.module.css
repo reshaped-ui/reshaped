@@ -18,7 +18,6 @@
 	--rs-modal-env-bottom: var(--rs-safe-area-bottom, env(safe-area-inset-bottom, 0px));
 	--rs-modal-env-start: env(safe-area-inset-left, 0px);
 	--rs-modal-env-end: env(safe-area-inset-right, 0px);
-	--rs-modal-keyboard: var(--rs-keyboard-height, 0px);
 
 	/* Distance between the side modals and the screen edges, increased to the safe area insets when they're larger */
 	--rs-modal-offset: var(--rs-unit-x2);
@@ -49,7 +48,7 @@
 	 */
 	padding-block: var(--rs-modal-padding)
 		calc(
-			var(--rs-modal-padding) + (var(--rs-modal-env-bottom) - var(--rs-modal-keyboard)) *
+			var(--rs-modal-padding) + (var(--rs-modal-env-bottom) - var(--rs-keyboard-height)) *
 				var(--rs-modal-safe)
 		);
 	padding-inline: calc(var(--rs-modal-padding) + var(--rs-modal-env-start) * var(--rs-modal-safe))
@@ -85,7 +84,7 @@
 		--rs-modal-env-bottom: 0px;
 		--rs-modal-env-start: 0px;
 		--rs-modal-env-end: 0px;
-		--rs-modal-keyboard: 0px;
+		--rs-keyboard-height: 0px;
 	}
 }
 
@@ -140,7 +139,7 @@
 		width: 100%;
 
 		/* Resolved to auto when the size is not set, since auto can't be used in calc */
-		height: calc(var(--rs-modal-size) + var(--rs-modal-keyboard));
+		height: calc(var(--rs-modal-size) + var(--rs-keyboard-height));
 		max-width: 100%;
 
 		/* Percentage of the overlay, since 100vh includes the area behind the Safari toolbars */
@@ -159,7 +158,7 @@
 		 * ends above the keyboard, the same way as in a shorter modal, and its background is still rendered under the border
 		 */
 		border-width: 1px 0 0;
-		border-block-end: var(--rs-modal-keyboard) solid transparent;
+		border-block-end: var(--rs-keyboard-height) solid transparent;
 		border-radius: var(--rs-radius-large) var(--rs-radius-large) 0 0;
 		overflow: auto;
 		overscroll-behavior: none;

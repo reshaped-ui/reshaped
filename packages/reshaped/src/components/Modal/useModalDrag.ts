@@ -1,12 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-	canScrollWithDrag,
-	enableScroll,
-	disableScroll,
-	StyleCache,
-} from "@reshaped/utilities/internal";
+import { lockScroll } from "@reshaped/utilities";
+import { canScrollWithDrag, enableScroll, disableScroll } from "@reshaped/utilities/internal";
 
 import type { OverlayInstance } from "@/components/Overlay";
 import useHandlerRef from "@/hooks/useHandlerRef";
@@ -338,7 +334,7 @@ const useModalDrag = (args: {
 	useEffect(() => {
 		if (!dragging) return;
 
-		const scrollLocks = new StyleCache();
+		let scrollLocks: ReturnType<typeof lockScroll>[] = [];
 
 		const handleTouchMove = (e: TouchEvent) => {
 			const state = stateRef.current;
@@ -363,9 +359,7 @@ const useModalDrag = (args: {
 
 				if (state.intent === "swipe") {
 					// Browsers can scroll the content on the other axis or in the opposite direction in the middle of a swipe
-					state.scrollers.forEach((el) => {
-						scrollLocks.set(el, { overflowX: "hidden", overflowY: "hidden" });
-					});
+					scrollLocks = state.scrollers.map((el) => lockScroll({ containerEl: el }));
 					onDraggingChangeRef.current?.(true);
 				}
 			}
@@ -432,7 +426,7 @@ const useModalDrag = (args: {
 		document.addEventListener("touchcancel", handleTouchEnd, { passive: true });
 
 		return () => {
-			scrollLocks.resetAll();
+			scrollLocks.forEach((unlock) => unlock());
 			document.removeEventListener("touchmove", handleTouchMove);
 			document.removeEventListener("touchend", handleTouchEnd);
 			document.removeEventListener("touchcancel", handleTouchEnd);
