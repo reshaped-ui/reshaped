@@ -66,8 +66,8 @@ export const preventKeyboardPan = () => {
 	let tapOffset: number | null = null;
 	/** Page scroll before it was moved for a field its containers can't reveal */
 	let restY: number | null = null;
-	/** Where the page has to stay after the user comes back from another app with the field still focused */
-	let returnY: number | null = null;
+	/** Page scroll and keyboard height the user left for another app with, until the field loses the focus or the keyboard closes */
+	let left: { y: number; height: number } | null = null;
 
 	/**
 	 * Safari moves the page for the focused field, unless its focus call asks to prevent the scroll.
@@ -85,7 +85,7 @@ export const preventKeyboardPan = () => {
 	 * a label, the keyboard arrows or the app
 	 */
 	const handleFocusOut = (e: FocusEvent) => {
-		returnY = null;
+		left = null;
 		focusInPlace(getField(e.relatedTarget));
 	};
 
@@ -108,7 +108,7 @@ export const preventKeyboardPan = () => {
 	};
 
 	const scrollPage = (top: number) => {
-		if (returnY !== null) returnY = top;
+		if (left) left.y = top;
 		window.scrollTo({ top, behavior: "instant" });
 	};
 
@@ -124,15 +124,12 @@ export const preventKeyboardPan = () => {
 	 * so that's the only case where the page is scrolled back after
 	 */
 	const handleVisibilityChange = () => {
-		if (document.hidden) returnY = getField() ? window.scrollY : null;
+		if (!document.hidden) return;
+		left = getField() ? { y: window.scrollY, height: getVirtualKeyboard().height } : null;
 	};
 
 	const handleScroll = () => {
-		if (returnY === null || !getField()) return;
-
-		if (window.scrollY !== returnY) scrollPage(returnY);
-		// Safari updates the positions later than the scroll, so the containers could be measured while they were moved
-		else if (restY === null) trackField();
+		if (left && window.scrollY !== left.y && getField()) scrollPage(left.y);
 	};
 
 	/**
@@ -164,10 +161,13 @@ export const preventKeyboardPan = () => {
 		const field = getField();
 		if (!field || !isKeyboardOpen()) return;
 
+		const keyboard = getVirtualKeyboard();
+		// Field is still where the user left it, and Safari returns wrong positions for a while after it moves the page
+		if (left?.height === keyboard.height) return;
+
 		// Positions are measured where the page rests
 		restorePage();
 
-		const keyboard = getVirtualKeyboard();
 		// Resized page ends above the keyboard, and so do its containers
 		const keyboardTop = keyboard.height ? keyboard.top : Infinity;
 
@@ -278,6 +278,7 @@ export const preventKeyboardPan = () => {
 
 	const unsubscribeKeyboard = subscribeVirtualKeyboard(() => {
 		if (!isKeyboardOpen()) {
+			left = null;
 			reset();
 			return;
 		}

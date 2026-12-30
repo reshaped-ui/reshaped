@@ -591,7 +591,7 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(window.scrollY).toBe(0);
 		});
 
-		test("measures the containers again once they're back in place", async () => {
+		test("keeps the space of the containers while they're moved together with the page", async () => {
 			const { scrollEl, fieldEl } = render();
 			release = preventKeyboardPan();
 
@@ -599,16 +599,31 @@ describe("keyboard/preventKeyboardPan", () => {
 			openKeyboard();
 			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
 
-			// Safari returns the positions of the moved page for a few more frames after it's scrolled back
+			// Safari returns the positions of the moved page for a while after it's scrolled back
 			const { x, y, width, height } = scrollEl.getBoundingClientRect();
 			const rect = vi.spyOn(scrollEl, "getBoundingClientRect");
 			rect.mockReturnValue(new DOMRect(x, y + 40, width, height));
 			switchApps(40);
-			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT + 40}px`);
+			scrollEl.style.height = "210px";
+			await settle();
 
-			rect.mockRestore();
-			window.dispatchEvent(new Event("scroll"));
+			expect(scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
+		});
 
+		test("reveals the field when the keyboard opens for it again later", async () => {
+			const { scrollEl, fieldEl } = render();
+			release = preventKeyboardPan();
+
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
+
+			setHidden(true);
+			setHidden(false);
+			closeKeyboard();
+			await expect.poll(() => scrollEl.style.paddingBottom, { timeout: 2000 }).toBe("");
+
+			openKeyboard();
 			await expect.poll(() => scrollEl.style.paddingBottom).toBe(`${KEYBOARD_HEIGHT}px`);
 		});
 
