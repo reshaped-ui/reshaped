@@ -23,7 +23,7 @@
 	--rs-overlay-offset-y: 0px;
 	--rs-overlay-offset-x: 0px;
 
-	/* Height the overlay is extended by at the bottom, reset for the overlays opened from it */
+	/* Height added at the bottom, reset for the nested overlays */
 	--rs-overlay-bleed: 0px;
 
 	position: fixed;
@@ -62,7 +62,7 @@
 	overflow: clip;
 }
 
-/* Has the size of the viewport without the bleed, so the overlays rendered inside it are aligned with the screen */
+/* Keeps the nested overlays aligned with the screen, without the bleed */
 .scope {
 	position: relative;
 	height: 100%;
@@ -170,11 +170,9 @@
 }
 
 /**
- * iOS 26+: Safari cuts the fixed elements at its floating toolbar and fills the area behind it with their color,
- * while the page is rendered there too. Overlay is positioned on the locked page instead and extended at the bottom,
- * so its content can move behind the toolbar.
- * Safari doesn't report the height of that area: it's up to 98px and changes when the toolbar collapses.
- * Position of the viewport on the page is set in Overlay.tsx
+ * iOS 26+: Safari cuts the fixed elements at its floating toolbar but renders the page behind it,
+ * so the overlay is positioned on the locked page and extended at the bottom.
+ * Height of that area is up to 98px and isn't available in Safari
  */
 @supports (-webkit-touch-callout: none) {
 	.root[data-rs-overlay-behind-toolbar] {

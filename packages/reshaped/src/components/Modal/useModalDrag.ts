@@ -124,7 +124,7 @@ export const getDragAxis = (position: T.Position, rtl: boolean) => {
 
 /**
  * Distance in px the modal travels to its closed position, including its offset from the container edge
- * or the area behind the iOS Safari toolbar it slides through
+ * or the area behind the iOS Safari toolbar
  */
 export const getClosingSize = (
 	el: HTMLElement,
@@ -161,7 +161,7 @@ const useModalDrag = (args: {
 	position: T.Position;
 	rootRef: React.RefObject<HTMLDivElement | null>;
 	overlayRef: React.RefObject<OverlayInstance | null>;
-	/** Strip filling the browser toolbar area behind the bottom modal that stays fixed, moved together with it */
+	/** Strip filling the browser toolbar area, moved together with the modal */
 	edgeRef: React.RefObject<HTMLDivElement | null>;
 	active?: boolean;
 	disabled?: boolean;
@@ -398,7 +398,7 @@ const useModalDrag = (args: {
 			// Positive when moving towards the closing direction
 			const velocity = cancelled ? 0 : getVelocity(state, e.timeStamp) * closingSign;
 			// Modal closes when it would stop past the middle of its size after the release, like the iOS sheets.
-			// Its closed position can be further away than its size, which shouldn't make it harder to close
+			// Closed position can be further away than that size
 			const projectedOffset = state.offset + velocity * PROJECTION_TIME;
 			const rootSize = rootRef.current?.[axis === "y" ? "offsetHeight" : "offsetWidth"] ?? 0;
 

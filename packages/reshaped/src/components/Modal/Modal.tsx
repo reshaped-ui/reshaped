@@ -96,7 +96,7 @@ const Modal: FC<T.Props> = (props) => {
 	const edgeRef = useRef<HTMLDivElement>(null);
 	const shouldBeContained = containerRef && contained !== false;
 	const attachedToBottom = clientPosition === "bottom" && !shouldBeContained;
-	// Slides from behind the iOS Safari toolbar, which requires the overlay to be rendered on a page with a locked scroll
+	// Requires the overlay to be rendered on the page with a locked scroll
 	const behindToolbar =
 		useContext(OverlayPageContext) && attachedToBottom && !transparentOverlay && !containerRef;
 	// Modals attached to the screen edges on touch devices animate like the native sheets

@@ -106,9 +106,8 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 	}, [queue.length]);
 
 	/**
-	 * iOS Safari cuts the fixed elements at its floating toolbar, see Overlay.module.css.
-	 * Region is positioned on the page while its toasts are moving, so they slide from behind the toolbar,
-	 * and is fixed again once they stop or when the page scrolls
+	 * iOS Safari cuts the fixed elements at its floating toolbar, see Overlay.module.css,
+	 * so the region is positioned on the page while its toasts are moving
 	 */
 	useIsomorphicLayoutEffect(() => {
 		const rootEl = rootRef.current;
@@ -129,8 +128,7 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 		const { signal } = controller;
 		window.addEventListener("scroll", reset, { once: true, signal });
 
-		// Safari fills the area behind the toolbar when a fixed toast crosses the screen edge, even if it's not visible,
-		// so the region stays on the page until the entering toasts are shown and the exiting ones are removed
+		// Safari fills the toolbar area when a fixed toast crosses the screen edge, even an invisible one
 		if (queue.every((item) => item.status === "entered")) {
 			const transitions = rootEl
 				.getAnimations({ subtree: true })

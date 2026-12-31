@@ -247,9 +247,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 	 * iOS Safari tints its toolbars with the color of the fixed elements attached to the screen edges,
 	 * so the backdrop is positioned absolutely there and is aligned with the viewport manually.
 	 * It bleeds under the browser toolbars with its shadow, which doesn't change its position.
-	 * Locked page can still move when the screen rotates or when iOS 26 scrolls it for the on-screen keyboard,
-	 * so the position is updated on scroll and resize.
-	 * Root uses the same position when its content moves behind the toolbar, see Overlay.module.css
+	 * Locked page can still move when the screen rotates or when iOS 26 opens the on-screen keyboard
 	 */
 	useIsomorphicLayoutEffect(() => {
 		const rootEl = rootRef.current;
