@@ -9,7 +9,7 @@
 	isolation: isolate;
 	z-index: var(--rs-flyout-z-index);
 
-	/* Make content child grow based on its max height with flex grow */
+	/* Make content child grow based on its max-height with flex grow */
 	display: flex;
 	flex-direction: column;
 
