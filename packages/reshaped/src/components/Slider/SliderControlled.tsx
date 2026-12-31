@@ -33,8 +33,10 @@ const SliderControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 	const onChangeCommitRef = useHandlerRef(onChangeCommit);
 	const vertical = orientation === "vertical";
 	const minValue =
-		range && props.minValue !== undefined ? applyStepToValue(props.minValue, step) : undefined;
-	const maxValue = applyStepToValue(range ? props.maxValue : props.value, step);
+		range && props.minValue !== undefined
+			? applyStepToValue(props.minValue, step, min, max)
+			: undefined;
+	const maxValue = applyStepToValue(range ? props.maxValue : props.value, step, min, max);
 	const minName = props.minName ?? props.name;
 	const maxName = props.maxName ?? props.name;
 	const barRef = React.useRef<HTMLDivElement>(null);
@@ -80,7 +82,7 @@ const SliderControlled: React.FC<T.ControlledProps & T.DefaultProps> = (props) =
 			let value = (max - min) * percentage + min;
 			value = Math.max(min, Math.min(max, value));
 
-			return applyStepToValue(value, step);
+			return applyStepToValue(value, step, min, max);
 		},
 		[max, min, rtl, step, vertical]
 	);

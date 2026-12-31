@@ -53,6 +53,40 @@ describe("Components/Slider", () => {
 		await expect.element(inputs.nth(4)).toHaveAttribute("name", "slider-max");
 	});
 
+	test("counts steps from min", async () => {
+		await render(<Slider name="name" min={1} max={9} step={2} defaultValue={3} />);
+
+		await expect.element(page.getByRole("slider")).toHaveValue("3");
+	});
+
+	test("snaps a pointer to the nearest step counted from min", async () => {
+		const onChange = vi.fn();
+		const screen = await render(
+			<Slider name="name" min={1} max={10} step={4} defaultValue={9} onChange={onChange} />
+		);
+		const root = screen.container.firstElementChild as HTMLElement;
+		// Steps are 1, 5 and 9. The point between them that stands for 2.9 is closest to 1
+		const clientX = getClientX(root, (2.9 - 1) / 9);
+
+		root.firstElementChild!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX }));
+
+		await expect.element(page.getByRole("slider")).toHaveValue("1");
+		expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ value: 1 }));
+		window.dispatchEvent(new MouseEvent("mouseup", { clientX }));
+	});
+
+	test("shows a value past the last step as the last step", async () => {
+		await render(<Slider name="name" min={0} max={10} step={4} defaultValue={10} />);
+
+		await expect.element(page.getByRole("slider")).toHaveValue("8");
+	});
+
+	test("keeps decimal steps exact with a decimal min", async () => {
+		await render(<Slider name="name" min={0.05} max={1} step={0.1} defaultValue={0.35} />);
+
+		await expect.element(page.getByRole("slider")).toHaveValue("0.35");
+	});
+
 	test("min, max", async () => {
 		await render(<Slider name="name" min={50} max={70} defaultValue={60} />);
 		const input = page.getByRole("slider");
