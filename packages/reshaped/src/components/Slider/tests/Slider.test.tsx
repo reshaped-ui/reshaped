@@ -85,6 +85,29 @@ describe("Components/Slider", () => {
 		await render(<Slider name="name" min={0.05} max={1} step={0.1} defaultValue={0.35} />);
 
 		await expect.element(page.getByRole("slider")).toHaveValue("0.35");
+		await expect.element(page.getByText("0.35")).toBeInTheDocument();
+	});
+
+	test.each([
+		{ min: 0, max: 1, step: 0.1, value: 0.3 },
+		{ min: 0, max: 1, step: 0.1, value: 0.35 },
+		{ min: 0, max: 1, step: 0.3, value: 1 },
+		{ min: 0.5, max: 5, step: 1, value: 2.7 },
+		{ min: -0.5, max: 0.5, step: 0.25, value: 0.1 },
+		{ min: 0.1, max: 0.9, step: 0.2, value: 0.7 },
+		{ min: 1.005, max: 2, step: 0.01, value: 1.234 },
+	])("matches the native input for $value with min $min, max $max, step $step", async (args) => {
+		const { min, max, step, value } = args;
+		const native = document.createElement("input");
+		native.type = "range";
+		native.min = String(min);
+		native.max = String(max);
+		native.step = String(step);
+		native.value = String(value);
+
+		await render(<Slider name="name" min={min} max={max} step={step} defaultValue={value} />);
+
+		await expect.element(page.getByRole("slider")).toHaveValue(native.value);
 	});
 
 	test("min, max", async () => {

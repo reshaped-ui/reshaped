@@ -10,7 +10,9 @@ export const applyStepToValue = (value: number, step: number, min: number, max: 
 
 	// Steps are counted from min and never go past max, the same way the native range input does it
 	const clamped = Math.max(min, Math.min(max, value));
-	const result = toPrecision(min + Math.round((clamped - min) / step) * step);
+	// Float division can end up just below a half, for example 0.35 / 0.1
+	const stepCount = Math.round(Number(((clamped - min) / step).toFixed(6)));
+	const result = toPrecision(min + stepCount * step);
 
 	return result > max ? toPrecision(result - step) : result;
 };
