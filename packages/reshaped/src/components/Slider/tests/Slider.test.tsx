@@ -53,6 +53,63 @@ describe("Components/Slider", () => {
 		await expect.element(inputs.nth(4)).toHaveAttribute("name", "slider-max");
 	});
 
+	test("counts steps from min", async () => {
+		await render(<Slider name="name" min={1} max={9} step={2} defaultValue={3} />);
+
+		await expect.element(page.getByRole("slider")).toHaveValue("3");
+	});
+
+	test("snaps a pointer to the nearest step counted from min", async () => {
+		const onChange = vi.fn();
+		const screen = await render(
+			<Slider name="name" min={1} max={10} step={4} defaultValue={9} onChange={onChange} />
+		);
+		const root = screen.container.firstElementChild as HTMLElement;
+		// Steps are 1, 5 and 9. The point between them that stands for 2.9 is closest to 1
+		const clientX = getClientX(root, (2.9 - 1) / 9);
+
+		root.firstElementChild!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX }));
+
+		await expect.element(page.getByRole("slider")).toHaveValue("1");
+		expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ value: 1 }));
+		window.dispatchEvent(new MouseEvent("mouseup", { clientX }));
+	});
+
+	test("shows a value past the last step as the last step", async () => {
+		await render(<Slider name="name" min={0} max={10} step={4} defaultValue={10} />);
+
+		await expect.element(page.getByRole("slider")).toHaveValue("8");
+	});
+
+	test("keeps decimal steps exact with a decimal min", async () => {
+		await render(<Slider name="name" min={0.05} max={1} step={0.1} defaultValue={0.35} />);
+
+		await expect.element(page.getByRole("slider")).toHaveValue("0.35");
+		await expect.element(page.getByText("0.35")).toBeInTheDocument();
+	});
+
+	test.each([
+		{ min: 0, max: 1, step: 0.1, value: 0.3 },
+		{ min: 0, max: 1, step: 0.1, value: 0.35 },
+		{ min: 0, max: 1, step: 0.3, value: 1 },
+		{ min: 0.5, max: 5, step: 1, value: 2.7 },
+		{ min: -0.5, max: 0.5, step: 0.25, value: 0.1 },
+		{ min: 0.1, max: 0.9, step: 0.2, value: 0.7 },
+		{ min: 1.005, max: 2, step: 0.01, value: 1.234 },
+	])("matches the native input for $value with min $min, max $max, step $step", async (args) => {
+		const { min, max, step, value } = args;
+		const native = document.createElement("input");
+		native.type = "range";
+		native.min = String(min);
+		native.max = String(max);
+		native.step = String(step);
+		native.value = String(value);
+
+		await render(<Slider name="name" min={min} max={max} step={step} defaultValue={value} />);
+
+		await expect.element(page.getByRole("slider")).toHaveValue(native.value);
+	});
+
 	test("min, max", async () => {
 		await render(<Slider name="name" min={50} max={70} defaultValue={60} />);
 		const input = page.getByRole("slider");

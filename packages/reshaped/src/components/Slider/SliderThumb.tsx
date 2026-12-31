@@ -28,7 +28,8 @@ const SliderThumb = React.forwardRef<HTMLDivElement, T.ThumbProps>((props, ref) 
 		inputAttributes,
 	} = props;
 	const thumbClassNames = classNames(s.thumb, active && s["thumb--active"]);
-	const precision = getPrecision(step);
+	// Steps are counted from min, so its decimals are a part of the value too
+	const precision = Math.max(getPrecision(step), getPrecision(min));
 	const tooltipValue = renderValue ? renderValue({ value }) : value.toFixed(precision);
 
 	const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -3,17 +3,18 @@ export const getPrecision = (value: number) => {
 	return floatPart?.length || 0;
 };
 
-export const applyStepToValue = (value: number, step: number) => {
-	const isStepFloat = step % 1 !== 0;
-	const result = Math.round(value / step) * step;
-
+export const applyStepToValue = (value: number, step: number, min: number, max: number) => {
 	// Handle javascript floats manually with string conversion
-	if (isStepFloat) {
-		const precision = getPrecision(step);
-		return Number(result.toFixed(precision));
-	}
+	const precision = Math.max(getPrecision(step), getPrecision(min));
+	const toPrecision = (result: number) => Number(result.toFixed(precision));
 
-	return result;
+	// Steps are counted from min and never go past max, the same way the native range input does it
+	const clamped = Math.max(min, Math.min(max, value));
+	// Float division can end up just below a half, for example 0.35 / 0.1
+	const stepCount = Math.round(Number(((clamped - min) / step).toFixed(6)));
+	const result = toPrecision(min + stepCount * step);
+
+	return result > max ? toPrecision(result - step) : result;
 };
 
 export const getDragCoord = ({
