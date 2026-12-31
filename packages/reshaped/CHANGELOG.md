@@ -1,5 +1,27 @@
 # reshaped
 
+## 4.5.0-canary.2
+
+### Minor Changes
+
+- [#781](https://github.com/reshaped-ui/reshaped/pull/781) [`d7f4b12`](https://github.com/reshaped-ui/reshaped/commit/d7f4b12086f0578068af98d046194f5b4a5b3e2e) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Added `useSafeArea` hook returning the `top`, `right`, `bottom` and `left` insets of the visible area of the viewport in px. It combines the device safe areas, the on-screen keyboard and the shift browsers apply to reveal the focused field, so `position: fixed` content inset by these values is never covered. It replaces the `useVirtualKeyboard` hook, which is no longer exported: use `bottom` instead of its `height`
+
+### Patch Changes
+
+- [#780](https://github.com/reshaped-ui/reshaped/pull/780) [`82ea862`](https://github.com/reshaped-ui/reshaped/commit/82ea86285b0c5b4919af8151d6b5eb32a58635f4) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Fixed the content opened over the page, like `Modal`, moving off the screen on iOS when a contenteditable element inside it is focused with `focus()`
+
+- [#780](https://github.com/reshaped-ui/reshaped/pull/780) [`82ea862`](https://github.com/reshaped-ui/reshaped/commit/82ea86285b0c5b4919af8151d6b5eb32a58635f4) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Fixed the first drag being ignored on iOS when the content opened over the page, like `Modal`, only starts to overflow after the keyboard opens
+
+- [#780](https://github.com/reshaped-ui/reshaped/pull/780) [`82ea862`](https://github.com/reshaped-ui/reshaped/commit/82ea86285b0c5b4919af8151d6b5eb32a58635f4) Thanks [@blvdmitry](https://github.com/blvdmitry)! - The page is only kept in place for the on-screen keyboard on iOS while its scroll is locked, by `Modal`, `Overlay`, `useScrollLock` or `lockScroll`. Other pages keep the browser behavior, including the ones scrolling inside their own container
+
+- [#781](https://github.com/reshaped-ui/reshaped/pull/781) [`d7f4b12`](https://github.com/reshaped-ui/reshaped/commit/d7f4b12086f0578068af98d046194f5b4a5b3e2e) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Flyout` and the components based on it, like `DropdownMenu`, `Popover` and `Select`, fit their content above the on-screen keyboard and inside the device safe areas, and follow the keyboard when it opens or closes. `Modal` and `Toast` stay in the visible area when the browser moves it to reveal the focused field, and `Modal` with `center` position is centered between the top and bottom safe areas
+
+- [#778](https://github.com/reshaped-ui/reshaped/pull/778) [`4adc74e`](https://github.com/reshaped-ui/reshaped/commit/4adc74e75717143bbacda99f65d96902668f25bd) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `ScrollArea` with `fade` shows the fade as soon as its content overflows in Safari, for example while an `Accordion` inside it is expanding. The fade no longer depends on CSS scroll-driven animations, so it also works in browsers that do not support them
+
+- Updated dependencies [[`82ea862`](https://github.com/reshaped-ui/reshaped/commit/82ea86285b0c5b4919af8151d6b5eb32a58635f4), [`82ea862`](https://github.com/reshaped-ui/reshaped/commit/82ea86285b0c5b4919af8151d6b5eb32a58635f4), [`82ea862`](https://github.com/reshaped-ui/reshaped/commit/82ea86285b0c5b4919af8151d6b5eb32a58635f4), [`d7f4b12`](https://github.com/reshaped-ui/reshaped/commit/d7f4b12086f0578068af98d046194f5b4a5b3e2e)]:
+  - @reshaped/utilities@4.5.0-canary.2
+  - @reshaped/theming@4.5.0-canary.2
+
 ## 4.5.0-canary.1
 
 ### Patch Changes
