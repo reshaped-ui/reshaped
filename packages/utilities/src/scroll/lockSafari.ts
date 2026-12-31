@@ -1,8 +1,16 @@
 import { StyleCache } from "@/css";
-import { getViewportScroller } from "@/dom";
 import { preventKeyboardPan } from "@/keyboard/keyboardPan";
 
 const styleCache = new StyleCache();
+
+/** Viewport overflow comes from <html> when it has its own overflow value, and from <body> otherwise */
+export const getViewportScroller = () => {
+	const html = document.documentElement;
+	const { overflowX, overflowY } = window.getComputedStyle(html);
+	const htmlHasOverflow = overflowX !== "visible" || overflowY !== "visible";
+
+	return htmlHasOverflow ? html : document.body;
+};
 
 /**
  * Body doesn't get a fixed position, since that makes Safari lose its translucent toolbars and the scroll position.
