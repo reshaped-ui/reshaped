@@ -1,6 +1,15 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, useRef, type FC } from "react";
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useMemo,
+	useState,
+	useRef,
+	type FC,
+} from "react";
 import { classNames } from "@reshaped/utilities";
 
 import { useScopedActive } from "@/components/_private/Portal";
@@ -111,7 +120,7 @@ const Modal: FC<T.Props> = (props) => {
 	});
 	// Modal stacked in front of another modal slides in over the overlay of the modal behind it
 	const blurred = blurredOverlay && !stack.nested;
-	const { dragging, handleTouchStart, handleTransitionEnd } = useModalDrag({
+	const { dragging, touchRef, handleTouchStart, handleTransitionEnd } = useModalDrag({
 		position: clientPosition,
 		rootRef,
 		overlayRef,
@@ -124,6 +133,15 @@ const Modal: FC<T.Props> = (props) => {
 		// Modals stacked behind this modal follow its swipe gesture
 		onDraggingChange: (dragging) => setModalStackDragging(id, dragging),
 	});
+
+	const { ref: stackRef } = stack;
+	const handleRef = useCallback(
+		(el: HTMLDivElement | null) => {
+			stackRef(el);
+			touchRef(el);
+		},
+		[stackRef, touchRef]
+	);
 
 	const value = useMemo(
 		() => ({
@@ -207,7 +225,7 @@ const Modal: FC<T.Props> = (props) => {
 							// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
 							role="dialog"
 							tabIndex={!autoFocus ? -1 : undefined}
-							ref={stack.ref}
+							ref={handleRef}
 							onTransitionEnd={handleTransitionEnd}
 						>
 							<OverlayPageContext.Provider value={behindToolbar}>
