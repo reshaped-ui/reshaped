@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { activateKeyboardMode, deactivateKeyboardMode } from "@/a11y";
-import { lockScroll } from "@/scroll";
 import { preventKeyboardPan } from "../keyboardPan";
 
 const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
@@ -11,7 +10,6 @@ const KEYBOARD_HEIGHT = 150;
 
 let viewport: EventTarget & { height: number; offsetTop: number; scale: number };
 let release: (() => void) | undefined;
-let unlock: (() => void) | undefined;
 
 const resize = (height: number) => {
 	viewport.height = height;
@@ -58,16 +56,9 @@ const getCenter = (el: Element) => {
 /** toBeCloseTo precision allowing the difference of 1px, since the scroll position is rounded */
 const PIXEL = -0.5;
 
-/** Page locked by a modal, with a 200px container and its fields at the bottom of the viewport or above it */
-const render = (args?: {
-	fields?: string;
-	bottom?: number;
-	containerStyle?: string;
-	locked?: boolean;
-	pageOverflow?: string;
-}) => {
-	if (args?.locked !== false) unlock = lockScroll();
-	document.body.style.overflow = args?.pageOverflow ?? "";
+/** Locked page, with a 200px container and its fields at the bottom of the viewport or above it */
+const render = (args?: { fields?: string; bottom?: number; containerStyle?: string }) => {
+	document.body.style.overflow = "hidden";
 	document.body.style.margin = "0";
 	document.body.innerHTML = `
 		<div style="height: ${initial.height - 200 - (args?.bottom ?? 0)}px"></div>
@@ -104,8 +95,6 @@ describe("keyboard/preventKeyboardPan", () => {
 	afterEach(() => {
 		release?.();
 		release = undefined;
-		unlock?.();
-		unlock = undefined;
 		vi.restoreAllMocks();
 		document.body.innerHTML = "";
 		document.body.style.overflow = "";
@@ -273,6 +262,17 @@ describe("keyboard/preventKeyboardPan", () => {
 			}
 		);
 
+		test("asks to keep the page in place for the field focused before it was locked", () => {
+			const { fieldEl } = render();
+			fieldEl.focus();
+			const focus = vi.spyOn(HTMLElement.prototype, "focus");
+
+			release = preventKeyboardPan();
+
+			expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+			expect(focus.mock.contexts[0]).toBe(fieldEl);
+		});
+
 		test("keeps the page focusable until it's released", () => {
 			render();
 			release = preventKeyboardPan();
@@ -298,8 +298,6 @@ describe("keyboard/preventKeyboardPan", () => {
 		});
 
 		test.each([
-			["field on a page without a modal", { locked: false }, 1],
-			["field on a page only its app has locked", { locked: false, pageOverflow: "hidden" }, 1],
 			["field on a zoomed page", {}, 2],
 			["field that doesn't open the keyboard", { fields: "<input readonly />" }, 1],
 		])("leaves the %s alone", async (_, args, scale) => {
@@ -842,6 +840,16 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(drag(staticEl, { y: -40 })).toBe(false);
 		});
 
+		test("cancels a drag when the page was locked with the keyboard open", () => {
+			const { fieldEl, staticEl } = render();
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+
+			release = preventKeyboardPan();
+
+			expect(drag(staticEl, { y: -40 })).toBe(true);
+		});
+
 		test("keeps the drag in the outermost container that can scroll while the keyboard is open", () => {
 			const { fieldEl, scrollEl, contentEl } = render({ bottom: 400 });
 			contentEl.innerHTML = `<div style="height: 50px; overflow: auto"><div style="height: 100px"></div></div>`;
@@ -860,21 +868,6 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(nestedEl.style.overscrollBehavior).toBe("");
 			expect(document.body.style.touchAction).toBe("pan-x pinch-zoom");
 
-			closeKeyboard();
-
-			expect(scrollEl.style.overscrollBehavior).toBe("");
-			expect(document.body.style.touchAction).toBe("");
-		});
-
-		test("restores the styles after the keyboard is closed with nested providers", () => {
-			const { fieldEl, scrollEl } = render({ bottom: 400 });
-			const releases = [preventKeyboardPan(), preventKeyboardPan()];
-			release = () => releases.forEach((fn) => fn());
-
-			fieldEl.focus({ preventScroll: true });
-			openKeyboard();
-			drag(scrollEl, { y: -40 });
-			expect(document.body.style.touchAction).toBe("pan-x pinch-zoom");
 			closeKeyboard();
 
 			expect(scrollEl.style.overscrollBehavior).toBe("");
@@ -942,16 +935,6 @@ describe("keyboard/preventKeyboardPan", () => {
 
 			expect(drag(staticEl, { x: 4 })).toBe(false);
 			expect(drag(staticEl, { y: -4 })).toBe(false);
-		});
-
-		test("leaves the drags of a page only its app has locked alone", () => {
-			const { fieldEl, staticEl } = render({ locked: false, pageOverflow: "hidden" });
-			release = preventKeyboardPan();
-			fieldEl.focus({ preventScroll: true });
-			openKeyboard();
-
-			expect(drag(staticEl, { y: -40 })).toBe(false);
-			expect(document.body.style.touchAction).toBe("");
 		});
 	});
 });

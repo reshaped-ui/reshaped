@@ -3,4 +3,4 @@
 "@reshaped/utilities": patch
 ---
 
-Fixed the first drag being ignored on iOS after the keyboard opens over `Modal` content that fits the screen without it
+Fixed the first drag being ignored on iOS when the content opened over the page, like `Modal`, only starts to overflow after the keyboard opens

@@ -1,8 +1,6 @@
 import { checkKeyboardMode } from "@/a11y";
 import { StyleCache } from "@/css";
 import { canScrollWithDrag } from "@/dom";
-import { isIOS } from "@/platform";
-import { isPageScrollLocked } from "@/scroll/lock";
 import { getViewportScroller } from "@/scroll/lockSafari";
 import {
 	getVirtualKeyboard,
@@ -17,16 +15,9 @@ const REVEAL_GAP = 16;
 /** Distance in px a touch moves before it's a drag, so taps with a small move still click */
 const DRAG_THRESHOLD = 6;
 
-// Shared by the nested providers, so the styles set by one of them aren't restored as the original ones by another
-const spaceStyles = new StyleCache();
-const dragStyles = new StyleCache();
-
-/** Field the page has to stay in place for, while a modal locks it. Zoomed page is left to the browser, since it's moved around the field */
-const getField = (field: EventTarget | null = document.activeElement) => {
-	if (!isKeyboardField(field) || window.visualViewport?.scale !== 1) return null;
-
-	return isPageScrollLocked() ? field : null;
-};
+/** Field the page has to stay in place for. Zoomed page is left to the browser, since it's moved around the field */
+const getField = (field: EventTarget | null = document.activeElement) =>
+	isKeyboardField(field) && window.visualViewport?.scale === 1 ? field : null;
 
 /** Element and its parents up to the page, starting from the closest one */
 const getPath = (el: Element | null, pageEl = getViewportScroller()): HTMLElement[] =>
@@ -41,18 +32,20 @@ const getContainers = (field: Element) => getPath(field.parentElement).filter(is
  * iOS keeps the layout as it is when the keyboard opens and lets the page move behind it.
  * Safari moves the page to the middle of the visible area for every focused field, even when the field is already visible
  * or its container could be scrolled instead, and the user can move it further with a drag.
- * When the page is locked by a modal, the modal leaves the screen together with it,
+ * When the page scroll is locked, the content opened over the page leaves the screen together with it, like modals,
  * and nothing can bring it back while the keyboard is open.
  *
- * Such page is kept in place, so there is nothing to scroll back later:
+ * Locked page is kept in place, so there is nothing to scroll back later:
  * - Safari doesn't move it for the focused field, see hold and handleFocusOut
  * - Drags stay in the containers instead of moving it, see containDrags
  * - Containers of the field scroll it above the keyboard instead, see reveal
  *
  * Focus, taps and caret stay native, so it works the same way for inputs, textareas and editors.
- * Pages without a modal are left to the browser, including the ones scrolling inside their own container.
+ * It only runs while lockScroll locks the page, so other pages are left to the browser, no matter how they scroll.
  */
 export const preventKeyboardPan = () => {
+	const spaceStyles = new StyleCache();
+	const dragStyles = new StyleCache();
 	/** Last press, with the field under it and the distance from the top of the field to the pressed line in px */
 	let press: { x: number; y: number; field?: HTMLElement; line: number } | undefined;
 	/** Page scroll before it was moved for a field its containers can't reveal */
@@ -228,7 +221,7 @@ export const preventKeyboardPan = () => {
 
 	const handleFocusIn = () => {
 		kept = null;
-		// Editors focused by the app follow its call no matter what is called during it, so they're focused after it
+		// For contenteditable focused by the app, Safari ignores the calls made during the app's own one, so it's focused after
 		queueMicrotask(hold);
 		// Keyboard that is already open doesn't report anything for the next field
 		trackField();
@@ -298,6 +291,10 @@ export const preventKeyboardPan = () => {
 		restorePage();
 	};
 
+	// Scrolling waits for a non-passive listener, so it's only added while the keyboard is open
+	const trackDrags = () =>
+		document.addEventListener("touchmove", handleTouchMove, { passive: false });
+
 	const unsubscribeKeyboard = subscribeVirtualKeyboard(() => {
 		if (!isKeyboardOpen()) {
 			reset();
@@ -306,8 +303,7 @@ export const preventKeyboardPan = () => {
 		}
 
 		trackField();
-		// Scrolling waits for a non-passive listener, so it's only added while the keyboard is open
-		document.addEventListener("touchmove", handleTouchMove, { passive: false });
+		trackDrags();
 	});
 
 	// Taps outside of the fields focus the page instead of nothing, so there is a focusout before every field
@@ -327,6 +323,10 @@ export const preventKeyboardPan = () => {
 	document.addEventListener("pointerdown", handlePress, { signal, capture: true });
 	document.addEventListener("mousedown", handlePress, { signal, capture: true });
 
+	// Page can get locked with the keyboard already open or right after a field was focused, e.g. with autoFocus
+	if (isKeyboardOpen()) trackDrags();
+	hold();
+
 	return () => {
 		reset();
 		unsubscribeKeyboard();
@@ -334,6 +334,3 @@ export const preventKeyboardPan = () => {
 		if (!focusablePage) document.body.removeAttribute("tabindex");
 	};
 };
-
-/** Started by the Reshaped provider, only on iOS where the keyboard moves the page */
-export const preventIOSKeyboardPan = () => (isIOS() ? preventKeyboardPan() : () => {});

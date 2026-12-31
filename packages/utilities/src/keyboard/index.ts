@@ -1,5 +1,4 @@
 // Internal
-export { preventIOSKeyboardPan } from "./keyboardPan";
 export {
 	getSafeAreaVariables,
 	getVirtualKeyboard,
