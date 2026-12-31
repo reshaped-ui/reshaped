@@ -12,7 +12,7 @@ const setSafeArea = (insets: Insets) =>
 	cdp().send("Emulation.setSafeAreaInsetsOverride", { insets });
 
 const original = Object.getOwnPropertyDescriptor(window, "visualViewport")!;
-let viewport: EventTarget & { height: number; scale: number; pageTop: number };
+let viewport: EventTarget & { height: number; scale: number };
 let flyout: Flyout | undefined;
 let content: HTMLElement;
 let item: HTMLElement;
@@ -45,7 +45,7 @@ const getBounds = () => {
 describe("flyout/visibleArea", () => {
 	beforeEach(async () => {
 		await page.viewport(400, 800);
-		viewport = Object.assign(new EventTarget(), { height: 800, scale: 1, pageTop: 0 });
+		viewport = Object.assign(new EventTarget(), { height: 800, scale: 1 });
 		Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
 
 		content = document.createElement("div");
@@ -101,20 +101,9 @@ describe("flyout/visibleArea", () => {
 		expect(getBounds()).toMatchObject({ top: 50, bottom: 300 });
 	});
 
-	test("follows the visible area moved behind the keyboard", async () => {
-		activate();
-		setKeyboard(300);
-
-		viewport.pageTop = 100;
-		viewport.dispatchEvent(new Event("scroll"));
-
-		await vi.waitFor(() => expect(getBounds()).toMatchObject({ top: 330, bottom: 592 }));
-	});
-
 	test("ignores the pinch zoom", () => {
 		viewport.scale = 2;
 		viewport.height = 400;
-		viewport.pageTop = 200;
 		activate();
 
 		expect(getBounds()).toMatchObject({ top: 330, bottom: 730 });

@@ -1,6 +1,6 @@
 import { findClosestScrollableContainer } from "@/dom";
 import { rafThrottle } from "@/helpers";
-import { getVirtualKeyboard, subscribeVirtualKeyboard } from "@/keyboard";
+import { subscribeVirtualKeyboard } from "@/keyboard";
 import { POSITION_STYLES } from "./constants";
 import type { ContentMeasurements, Options, Position, SafeArea } from "./types";
 import applyPosition from "./utilities/applyPosition";
@@ -139,24 +139,11 @@ class Flyout {
 		};
 	};
 
-	/** On-screen keyboard covers the page without resizing the window, and the page can move behind it */
+	/** On-screen keyboard covers the page without resizing the window */
 	#addKeyboardHandler = () => {
-		const viewport = window.visualViewport;
-
-		const handleKeyboardChange = () => {
+		this.#handlerCleanupMap.keyboard = subscribeVirtualKeyboard(() => {
 			if (this.#active) this.#update({ keepMeasurements: true });
-		};
-		const handlePan = rafThrottle(() => {
-			if (getVirtualKeyboard().height) handleKeyboardChange();
 		});
-
-		const unsubscribe = subscribeVirtualKeyboard(handleKeyboardChange);
-		viewport?.addEventListener("scroll", handlePan);
-
-		this.#handlerCleanupMap.keyboard = () => {
-			unsubscribe();
-			viewport?.removeEventListener("scroll", handlePan);
-		};
 	};
 
 	/**
