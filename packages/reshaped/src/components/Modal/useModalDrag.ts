@@ -153,6 +153,9 @@ const getVelocity = (state: State, time: number) => {
 	return (last.coordinate - first.coordinate) / (last.time - first.time);
 };
 
+/** Shared function, so the same element never gets the listener twice */
+const keepTouchCancelable = () => {};
+
 /**
  * Swipe gesture closing the modal, moving it with the finger and continuing
  * the release animation from the velocity the gesture ended with
@@ -243,6 +246,15 @@ const useModalDrag = (args: {
 		style?.removeProperty("transition-duration");
 		style?.removeProperty("transition-timing-function");
 	}, [rootRef]);
+
+	/** Listeners added on touchstart are too late for Safari to let the swipe cancel its page scroll */
+	const touchRef = useCallback(
+		(el: HTMLElement | null) => {
+			if (disabled || position === "center") return;
+			el?.addEventListener("touchmove", keepTouchCancelable, { passive: false });
+		},
+		[disabled, position]
+	);
 
 	const handleTouchStart = (e: React.TouchEvent) => {
 		if (disabled || position === "center") return;
@@ -451,7 +463,7 @@ const useModalDrag = (args: {
 		setReleaseTransition,
 	]);
 
-	return { dragging, handleTouchStart, handleTransitionEnd };
+	return { dragging, touchRef, handleTouchStart, handleTransitionEnd };
 };
 
 export default useModalDrag;
