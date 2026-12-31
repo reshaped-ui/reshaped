@@ -79,12 +79,13 @@ describe("safeArea", () => {
 
 	test("ignores the pinch zoom", () => {
 		unsubscribe = subscribeSafeArea(() => {});
+		setKeyboard(300);
 
 		viewport.scale = 2;
-		viewport.height = window.innerHeight / 2;
+		viewport.height /= 2;
 		setOffset(100);
 
-		expect(getSafeArea()).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+		expect(getSafeArea()).toEqual({ top: 0, right: 0, bottom: 300, left: 0 });
 	});
 
 	test("keeps the same object until a side changes", () => {
