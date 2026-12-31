@@ -3,7 +3,6 @@
 	"private": true,
 	"description": "Reshaped monorepo root",
 	"license": "MIT",
-	"packageManager": "pnpm@11.5.2",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/reshaped-ui/reshaped.git"
@@ -29,6 +28,17 @@
 		"lint:js": "oxlint --deny-warnings",
 		"lint:css": "stylelint --max-warnings 0 --allow-empty-input 'packages/**/*.css'",
 		"lint:format": "oxfmt"
+	},
+	"packageManager": "pnpm@11.5.2",
+	"engines": {
+		"node": ">=22"
+	},
+	"devEngines": {
+		"runtime": {
+			"name": "node",
+			"version": ">=22.12.0",
+			"onFail": "ignore"
+		}
 	},
 	"devDependencies": {
 		"@changesets/changelog-github": "0.7.0",
@@ -101,8 +111,5 @@
 			"path": "packages/theming/dist/tests/themingWithDefinition.js",
 			"webpack": true
 		}
-	],
-	"engines": {
-		"node": ">=22"
-	}
+	]
 }

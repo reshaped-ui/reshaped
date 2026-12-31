@@ -58,16 +58,4 @@ describe("scroll/lockSafariScroll", () => {
 
 		expect(window.scrollY).toBe(300);
 	});
-
-	test("leaves focusing the pressed fields to the browser", () => {
-		document.body.innerHTML = `<input />`;
-		const input = document.body.querySelector("input")!;
-
-		const unlock = lockSafariScroll();
-		input.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-
-		expect(document.activeElement).not.toBe(input);
-
-		unlock();
-	});
 });

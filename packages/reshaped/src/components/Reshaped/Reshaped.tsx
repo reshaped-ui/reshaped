@@ -2,7 +2,7 @@
 
 import React from "react";
 import { classNames } from "@reshaped/utilities";
-import { preventIOSKeyboardPan, subscribeVirtualKeyboard } from "@reshaped/utilities/internal";
+import { subscribeVirtualKeyboard } from "@reshaped/utilities/internal";
 
 import { GlobalColorMode, PrivateTheme } from "@/components/Theme";
 import { useGlobalColorMode } from "@/components/Theme/useTheme";
@@ -30,9 +30,6 @@ const Reshaped: React.FC<T.Props> = (props) => {
 	const scopeRef = React.useRef<HTMLDivElement>(null);
 	const parentGlobalColorMode = useGlobalColorMode();
 
-	// iOS moves the page for the keyboard even when the user can't scroll it back,
-	// e.g. behind an open modal or in the apps scrolling inside their own container
-	React.useEffect(() => preventIOSKeyboardPan(), []);
 	// Keyboard is tracked before any overlay is opened, so an overlay opened after a field was blurred
 	// waits for the keyboard that started sliding out or was already reported closed
 	React.useEffect(() => subscribeVirtualKeyboard(() => {}), []);
