@@ -96,9 +96,13 @@ const Modal: FC<T.Props> = (props) => {
 	const edgeRef = useRef<HTMLDivElement>(null);
 	const shouldBeContained = containerRef && contained !== false;
 	const attachedToBottom = clientPosition === "bottom" && !shouldBeContained;
-	// Requires the overlay to be rendered on the page with a locked scroll
+	// Requires the overlay to be rendered on the page with a locked scroll.
+	// Side modals use it for the bottom modals opened from them, Safari keeps their color while a fixed overlay is open
 	const behindToolbar =
-		useContext(OverlayPageContext) && attachedToBottom && !transparentOverlay && !containerRef;
+		useContext(OverlayPageContext) &&
+		clientPosition !== "center" &&
+		!transparentOverlay &&
+		!containerRef;
 	// Modals attached to the screen edges on touch devices animate like the native sheets
 	const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
 	const sheet = touch && STACKABLE_POSITIONS.includes(clientPosition);

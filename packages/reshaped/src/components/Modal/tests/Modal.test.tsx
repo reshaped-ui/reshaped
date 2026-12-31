@@ -400,14 +400,16 @@ describe("Components/Modal", () => {
 					?.hasAttribute("data-rs-overlay-behind-toolbar")
 			);
 
-		test("only applies to the bottom modals rendered on the page with a locked scroll", async () => {
+		test("only applies to the modals attached to the screen edges on the page with a locked scroll", async () => {
 			const Demo = () => {
 				const containerRef = React.useRef<HTMLDivElement>(null);
 
 				return (
 					<div ref={containerRef}>
 						<Modal active position="bottom" ariaLabel="Bottom" />
+						<Modal active position="start" ariaLabel="Start" />
 						<Modal active position="end" ariaLabel="End" />
+						<Modal active position="center" ariaLabel="Center" />
 						<Modal active position="bottom" ariaLabel="Transparent" transparentOverlay />
 						<Modal
 							active
@@ -423,13 +425,17 @@ describe("Components/Modal", () => {
 			await expect.element(page.getByRole("dialog", { name: "Container" })).toBeInTheDocument();
 
 			expect(isBehindToolbar("Bottom")).toBe(true);
-			expect(isBehindToolbar("End")).toBe(false);
+			expect(isBehindToolbar("Start")).toBe(true);
+			expect(isBehindToolbar("End")).toBe(true);
+			expect(isBehindToolbar("Center")).toBe(false);
 			expect(isBehindToolbar("Transparent")).toBe(false);
 			expect(isBehindToolbar("Container")).toBe(false);
 		});
 
 		test.each([
 			{ position: "bottom", expected: true },
+			{ position: "start", expected: true },
+			{ position: "end", expected: true },
 			{ position: "center", expected: false },
 		] as const)(
 			"modal opened from a $position modal follows its position on the page",
