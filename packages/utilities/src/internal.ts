@@ -24,11 +24,5 @@ export { canScrollWithDrag, findParent, getShadowRoot } from "./dom";
 export { rafThrottle } from "./helpers";
 export { disableScroll, enableScroll } from "./scroll";
 export type { Coordinates } from "./types/global";
-export {
-	getSafeAreaVariables,
-	getVirtualKeyboard,
-	isVirtualKeyboardOnScreen,
-	subscribeVirtualKeyboard,
-	type VirtualKeyboard,
-	waitForVirtualKeyboardClose,
-} from "./keyboard";
+export { isVirtualKeyboardOnScreen, waitForVirtualKeyboardClose } from "./keyboard";
+export { getSafeArea, getSafeAreaBounds, type SafeArea, subscribeSafeArea } from "./safeArea";

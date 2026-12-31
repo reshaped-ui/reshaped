@@ -1,5 +1,6 @@
 import { findClosestScrollableContainer } from "@/dom";
 import { rafThrottle } from "@/helpers";
+import { subscribeSafeArea } from "@/safeArea";
 import { POSITION_STYLES } from "./constants";
 import type { ContentMeasurements, Options, Position } from "./types";
 import applyPosition from "./utilities/applyPosition";
@@ -160,6 +161,12 @@ class Flyout {
 		this.#handlerCleanupMap.mutation = () => observer.disconnect();
 	};
 
+	#addSafeAreaHandler = () => {
+		this.#handlerCleanupMap.safeArea = subscribeSafeArea(() => {
+			if (this.#active) this.#update({ keepMeasurements: true });
+		});
+	};
+
 	#removeHandlers = () => {
 		Object.values(this.#handlerCleanupMap).forEach((cleanup) => cleanup());
 		this.#handlerCleanupMap = {};
@@ -175,6 +182,8 @@ class Flyout {
 	};
 
 	activate = (): ReturnType<typeof this.update> => {
+		// Safe area is only measured while there are subscribers, so it has to be added before the first update
+		this.#addSafeAreaHandler();
 		const result = this.#update();
 
 		this.#addParentScrollHandler();

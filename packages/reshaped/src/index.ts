@@ -154,9 +154,9 @@ export { default as useKeyboardArrowNavigation } from "@/hooks/useKeyboardArrowN
 export { default as useKeyboardMode } from "@/hooks/useKeyboardMode";
 export { default as useOnClickOutside } from "@/hooks/useOnClickOutside";
 export { default as useRTL } from "@/hooks/useRTL";
+export { default as useSafeArea } from "@/hooks/useSafeArea";
 export { default as useScrollLock } from "@/hooks/useScrollLock";
 export { default as useToggle } from "@/hooks/useToggle";
-export { default as useVirtualKeyboard } from "@/hooks/useVirtualKeyboard";
 export { default as useIsDismissible } from "@/hooks/useIsDismissible";
 
 /**

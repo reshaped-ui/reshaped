@@ -6,15 +6,11 @@
 	--rs-toast-lift: -1;
 	--rs-toast-collapsed-count: max(0, min(var(--rs-toast-count) - 1, 2));
 
-	/* Edge offset is added to the safe areas, so toasts keep the same gap to the on-screen keyboard and the screen edges */
-	--rs-toast-inset-top: calc(var(--rs-toast-edge-offset) + env(safe-area-inset-top, 0px));
-
-	/* Covers the on-screen keyboard while it's open, set in ToastRegion.tsx */
-	--rs-toast-inset-bottom: calc(
-		var(--rs-toast-edge-offset) + var(--rs-safe-area-bottom, env(safe-area-inset-bottom, 0px))
-	);
-	--rs-toast-inset-left: calc(var(--rs-toast-edge-offset) + env(safe-area-inset-left, 0px));
-	--rs-toast-inset-right: calc(var(--rs-toast-edge-offset) + env(safe-area-inset-right, 0px));
+	/* Edge offset is added to the safe area set in ToastRegion.tsx, so toasts keep the same gap to the on-screen keyboard and the screen edges */
+	--rs-toast-inset-top: calc(var(--rs-toast-edge-offset) + var(--rs-safe-area-top));
+	--rs-toast-inset-bottom: calc(var(--rs-toast-edge-offset) + var(--rs-safe-area-bottom));
+	--rs-toast-inset-left: calc(var(--rs-toast-edge-offset) + var(--rs-safe-area-left));
+	--rs-toast-inset-right: calc(var(--rs-toast-edge-offset) + var(--rs-safe-area-right));
 
 	position: fixed;
 	right: var(--rs-toast-inset-right);

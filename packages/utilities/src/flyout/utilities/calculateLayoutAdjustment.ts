@@ -1,3 +1,4 @@
+import { getSafeAreaBounds } from "@/safeArea";
 import { VIEWPORT_OFFSET } from "../constants";
 import type { Options } from "../types";
 import type { CalculatePositionResult } from "./calculatePosition";
@@ -87,8 +88,10 @@ const calculateLayoutAdjustment = (args: CalculateLayoutAdjustmentArgs) => {
 	}
 
 	if (passedWidth === "100%") {
-		left = VIEWPORT_OFFSET;
-		width = window.innerWidth - VIEWPORT_OFFSET * 2;
+		const bounds = getSafeAreaBounds();
+
+		left = bounds.left + VIEWPORT_OFFSET;
+		width = bounds.width - VIEWPORT_OFFSET * 2;
 	} else if (passedWidth === "trigger") {
 		width = triggerBounds.width;
 	}

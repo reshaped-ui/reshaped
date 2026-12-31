@@ -1,5 +1,6 @@
 import { getShadowRoot } from "@/dom";
 import isRTL from "@/i18n/isRTL";
+import { getSafeArea, getSafeAreaBounds } from "@/safeArea";
 import { POSITION_STYLES, RESET_STYLES, VIEWPORT_OFFSET } from "../constants";
 import type { ContentMeasurements, ContentSize, Options, Position, Width } from "../types";
 import calculateLayoutAdjustment from "./calculateLayoutAdjustment";
@@ -37,6 +38,24 @@ const getContainingBlockRect = (
 	return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
 };
 
+/**
+ * Get the area the content has to fit into, which is the safe area of the viewport.
+ * Containers can continue outside of the viewport, so they're only limited on the sides that are covered
+ */
+const getContainerBounds = (container?: HTMLElement | null) => {
+	const bounds = getSafeAreaBounds();
+	if (!container) return bounds;
+
+	const safeArea = getSafeArea();
+	const rect = container.getBoundingClientRect();
+	const left = safeArea.left ? Math.max(rect.left, bounds.left) : rect.left;
+	const top = safeArea.top ? Math.max(rect.top, bounds.top) : rect.top;
+	const right = safeArea.right ? Math.min(rect.right, bounds.left + bounds.width) : rect.right;
+	const bottom = safeArea.bottom ? Math.min(rect.bottom, bounds.top + bounds.height) : rect.bottom;
+
+	return { left, top, width: right - left, height: bottom - top };
+};
+
 const applyPosition = (
 	args: Options & {
 		lastUsedPosition: Position | null;
@@ -64,12 +83,7 @@ const applyPosition = (
 	} = args;
 	const rtl = isRTL();
 	const triggerBounds = triggerCoordinates || trigger?.getBoundingClientRect();
-	const containerBounds = container?.getBoundingClientRect() ?? {
-		width: window.innerWidth,
-		height: window.innerHeight,
-		left: 0,
-		top: 0,
-	};
+	const containerBounds = getContainerBounds(container);
 
 	if (!triggerBounds) return { position };
 
@@ -119,7 +133,7 @@ const applyPosition = (
 	};
 
 	const getStyleWidth = (passedWidth?: Width) => {
-		if (passedWidth === "100%") return `calc(100% - ${VIEWPORT_OFFSET * 2}px)`;
+		if (passedWidth === "100%") return `${getSafeAreaBounds().width - VIEWPORT_OFFSET * 2}px`;
 		if (passedWidth === "trigger") return `${resolvedTriggerBounds.width}px`;
 		return width ?? "";
 	};

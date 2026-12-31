@@ -429,7 +429,12 @@ describe("Utility components/Overlay", () => {
 		};
 
 		beforeEach(() => {
-			viewport = Object.assign(new EventTarget(), { height: window.innerHeight, scale: 1 });
+			viewport = Object.assign(new EventTarget(), {
+				height: window.innerHeight,
+				scale: 1,
+				offsetTop: 0,
+				pageTop: 0,
+			});
 			Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
 		});
 

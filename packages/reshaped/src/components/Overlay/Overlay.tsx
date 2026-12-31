@@ -4,10 +4,7 @@ import React from "react";
 import { TrapFocus, classNames } from "@reshaped/utilities";
 import {
 	type FocusableElement,
-	getSafeAreaVariables,
-	getVirtualKeyboard,
 	isVirtualKeyboardOnScreen,
-	subscribeVirtualKeyboard,
 	waitForVirtualKeyboardClose,
 } from "@reshaped/utilities/internal";
 
@@ -16,15 +13,14 @@ import useHandlerRef from "@/hooks/useHandlerRef";
 import useHotkeys from "@/hooks/useHotkeys";
 import useIsDismissible from "@/hooks/useIsDismissible";
 import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
+import useSafeArea from "@/hooks/useSafeArea";
 import useScrollLock from "@/hooks/useScrollLock";
 import useToggle from "@/hooks/useToggle";
 import { checkTransitions } from "@/utilities/animation";
+import { safeAreaVariables } from "@/utilities/props";
 import type * as T from "./Overlay.types";
 import { dimPageBackground } from "./Overlay.utilities";
 import s from "./Overlay.module.css";
-
-const getKeyboardHeight = () => getVirtualKeyboard().height;
-const getServerKeyboardHeight = () => 0;
 
 const Overlay: React.FC<T.Props> = (props) => {
 	const {
@@ -62,12 +58,7 @@ const Overlay: React.FC<T.Props> = (props) => {
 	const scopeRef = React.useRef<HTMLDivElement>(null);
 	const contentRef = React.useRef<HTMLDivElement>(null);
 	const { lockScroll, unlockScroll } = useScrollLock({ containerRef });
-	// Only the height is used, so a viewport resize without the keyboard doesn't render the overlay again
-	const keyboardHeight = React.useSyncExternalStore(
-		subscribeVirtualKeyboard,
-		getKeyboardHeight,
-		getServerKeyboardHeight
-	);
+	const safeArea = useSafeArea();
 
 	// Store overflow value in case we override it when rendering inside containerRef
 	const originalOverflowRef = React.useRef<string | null>(null);
@@ -311,10 +302,10 @@ const Overlay: React.FC<T.Props> = (props) => {
 		"--rs-overlay-offset-y": containerRef ? `${offset[1]}px` : undefined,
 	} as React.CSSProperties;
 
-	// Safe area of the viewport, covering the on-screen keyboard, for the content to keep clear of
+	// Safe area of the viewport for the content to keep clear of
 	const rootStyle = {
 		...offsetStyle,
-		...(shouldBeContained ? undefined : getSafeAreaVariables(keyboardHeight)),
+		...(shouldBeContained ? undefined : safeAreaVariables(safeArea)),
 	} as React.CSSProperties;
 
 	return (

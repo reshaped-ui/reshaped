@@ -1,3 +1,5 @@
+import type { SafeArea } from "@reshaped/utilities/internal";
+
 import type * as G from "@/types/global";
 import type { CSSVariable } from "@/types/global";
 
@@ -66,6 +68,14 @@ export const responsiveVariables = <V extends Value = Value>(
 		};
 	}, {});
 };
+
+/** Safe area for the styles of the content positioned against the viewport edges */
+export const safeAreaVariables = (safeArea: SafeArea) => ({
+	"--rs-safe-area-top": `${safeArea.top}px`,
+	"--rs-safe-area-right": `${safeArea.right}px`,
+	"--rs-safe-area-bottom": `${safeArea.bottom}px`,
+	"--rs-safe-area-left": `${safeArea.left}px`,
+});
 
 const isResponsive = (prop: G.Responsive<unknown>): prop is G.ResponsiveOnly<unknown> => {
 	if (prop === null) return false;
