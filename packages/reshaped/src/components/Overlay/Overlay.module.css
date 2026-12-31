@@ -25,6 +25,7 @@
 
 	/* Height added at the bottom, reset for the nested overlays */
 	--rs-overlay-bleed: 0px;
+	--rs-overlay-height: 100%;
 
 	position: fixed;
 
@@ -39,7 +40,7 @@
 	/* Not using logical properties here because offset is calculated with scrollLeft */
 	left: var(--rs-overlay-offset-x);
 	top: var(--rs-overlay-offset-y);
-	height: 100%;
+	height: var(--rs-overlay-height);
 	width: 100%;
 	z-index: var(--rs-z-index-fixed);
 	color: var(--rs-color-white);
@@ -148,7 +149,7 @@
 	left: calc(var(--rs-overlay-offset-x) - 1px);
 	top: calc(var(--rs-overlay-offset-y) - 1px);
 	width: calc(100% + 2px);
-	height: calc(100% + 2px);
+	height: calc(var(--rs-overlay-height) + 2px);
 }
 
 .root.--click-through > .clip > .scope > *:not(.wrapper) {
@@ -172,13 +173,15 @@
 /**
  * iOS 26+: Safari cuts the fixed elements at its floating toolbar but renders the page behind it,
  * so the overlay is positioned on the locked page and extended at the bottom.
- * Height of that area is up to 98px and isn't available in Safari
+ * Height of that area is up to 98px and isn't available in Safari.
+ * Unlike the fixed elements, percentage height on the page doesn't grow when Safari hides its toolbars in landscape
  */
 @supports (-webkit-touch-callout: none) {
 	.root[data-rs-overlay-behind-toolbar] {
 		--rs-overlay-offset-y: var(--rs-overlay-page-top, 0px);
 		--rs-overlay-offset-x: var(--rs-overlay-page-left, 0px);
 		--rs-overlay-bleed: 120px;
+		--rs-overlay-height: 100dvh;
 
 		position: absolute;
 	}
