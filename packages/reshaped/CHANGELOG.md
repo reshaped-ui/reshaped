@@ -1,5 +1,15 @@
 # reshaped
 
+## 4.5.0-canary.4
+
+### Patch Changes
+
+- [`eec6d73`](https://github.com/reshaped-ui/reshaped/commit/eec6d735939aadcc5df5de5c064dc524f08bdbd8) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Canary forced release
+
+- Updated dependencies []:
+  - @reshaped/utilities@4.5.0-canary.4
+  - @reshaped/theming@4.5.0-canary.4
+
 ## 4.5.0-canary.3
 
 ### Patch Changes
