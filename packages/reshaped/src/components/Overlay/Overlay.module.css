@@ -18,12 +18,37 @@
 	inherits: false;
 }
 
+/**
+ * iOS 26+: Safari cuts the fixed elements at its floating toolbar, while the page is also rendered behind it.
+ * Components moving their content behind the toolbar switch the overlay to the absolute position with these properties:
+ * its position, the position of the viewport on the page set in Overlay.tsx and the height it's extended by at the bottom
+ */
+@property --rs-overlay-position {
+	syntax: "*";
+	inherits: false;
+}
+
+@property --rs-overlay-top {
+	syntax: "*";
+	inherits: false;
+}
+
+@property --rs-overlay-left {
+	syntax: "*";
+	inherits: false;
+}
+
+@property --rs-overlay-bleed {
+	syntax: "*";
+	inherits: false;
+}
+
 .root {
 	/* Add an offset in case overlay is rendered inside a scrolled container */
 	--rs-overlay-offset-y: 0px;
 	--rs-overlay-offset-x: 0px;
 
-	position: fixed;
+	position: var(--rs-overlay-position, fixed);
 
 	/**
 	 * Only clips horizontally, vertical overflow is clipped by .clip inside of it.
@@ -34,8 +59,8 @@
 	-webkit-overflow-scrolling: touch;
 
 	/* Not using logical properties here because offset is calculated with scrollLeft */
-	left: var(--rs-overlay-offset-x);
-	top: var(--rs-overlay-offset-y);
+	left: var(--rs-overlay-left, var(--rs-overlay-offset-x));
+	top: var(--rs-overlay-top, var(--rs-overlay-offset-y));
 	height: 100%;
 	width: 100%;
 	z-index: var(--rs-z-index-fixed);
@@ -53,8 +78,12 @@
  * Not applied to the root since it's a fixed element attached to the screen edges, see above
  */
 .clip {
+	--rs-overlay-bleed: inherit;
+
 	position: relative;
+	box-sizing: content-box;
 	height: 100%;
+	padding-bottom: var(--rs-overlay-bleed, 0);
 	overflow: clip;
 }
 
@@ -135,8 +164,8 @@
 	backdrop-filter: blur(3px);
 
 	/* Applying blur causes some browsers (e.g. Chrome) to render a 1px border */
-	left: calc(var(--rs-overlay-offset-x) - 1px);
-	top: calc(var(--rs-overlay-offset-y) - 1px);
+	left: calc(var(--rs-overlay-left, var(--rs-overlay-offset-x)) - 1px);
+	top: calc(var(--rs-overlay-top, var(--rs-overlay-offset-y)) - 1px);
 	width: calc(100% + 2px);
 	height: calc(100% + 2px);
 }

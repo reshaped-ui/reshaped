@@ -2,8 +2,9 @@
 
 import React from "react";
 import { classNames } from "@reshaped/utilities";
-import { focusableSelector } from "@reshaped/utilities/internal";
+import { focusableSelector, isVirtualKeyboardOnScreen } from "@reshaped/utilities/internal";
 
+import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useSafeArea from "@/hooks/useSafeArea";
 import { safeAreaVariables } from "@/utilities/props";
 import { resolveWidth } from "./Toast.constants";
@@ -103,6 +104,48 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 	React.useEffect(() => {
 		if (queue.length === 0) setInspecting(false);
 	}, [queue.length]);
+
+	/**
+	 * iOS 26+: Safari cuts the fixed elements at its floating toolbar, while the page is also rendered behind it.
+	 * Region is positioned on the page while its toasts are moving, so they slide from behind the toolbar,
+	 * and is fixed again once they stop or when the page scrolls
+	 */
+	useIsomorphicLayoutEffect(() => {
+		const rootEl = rootRef.current;
+		if (!rootEl || nested || isVirtualKeyboardOnScreen()) return;
+		if (!CSS.supports("-webkit-touch-callout", "none")) return;
+
+		const { top, left } = rootEl.getBoundingClientRect();
+		rootEl.style.position = "absolute";
+		const rect = rootEl.getBoundingClientRect();
+		rootEl.style.translate = `${left - rect.left}px ${top - rect.top}px`;
+
+		const reset = () => {
+			rootEl.style.position = "";
+			rootEl.style.translate = "";
+		};
+
+		window.addEventListener("scroll", reset, { once: true });
+
+		// Safari fills the area behind the toolbar when a fixed toast crosses the screen edge, even if it's not visible,
+		// so the region stays on the page until the entering toasts are shown and the exiting ones are removed
+		let active = true;
+		if (queue.every((item) => item.status === "entered")) {
+			const transitions = rootEl
+				.getAnimations({ subtree: true })
+				.filter((animation) => animation instanceof CSSTransition);
+
+			Promise.allSettled(transitions.map((transition) => transition.finished)).then(() => {
+				if (active) reset();
+			});
+		}
+
+		return () => {
+			active = false;
+			window.removeEventListener("scroll", reset);
+			reset();
+		};
+	}, [queue, nested]);
 
 	if (!queue.length) return null;
 

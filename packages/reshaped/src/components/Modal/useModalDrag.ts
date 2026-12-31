@@ -124,6 +124,7 @@ export const getDragAxis = (position: T.Position, rtl: boolean) => {
 
 /**
  * Distance in px the modal travels to its closed position, including its offset from the container edge
+ * or the area behind the iOS Safari toolbar it slides through
  */
 export const getClosingSize = (
 	el: HTMLElement,
@@ -132,7 +133,11 @@ export const getClosingSize = (
 ) => {
 	const size = args.axis === "y" ? el.offsetHeight : el.offsetWidth;
 	const edgeOffset =
-		args.axis === "y" ? style.bottom : args.closingSign === -1 ? style.left : style.right;
+		args.axis === "y"
+			? style.getPropertyValue("--rs-modal-bleed")
+			: args.closingSign === -1
+				? style.left
+				: style.right;
 
 	return Math.max(1, size + (parseFloat(edgeOffset) || 0));
 };
@@ -156,7 +161,7 @@ const useModalDrag = (args: {
 	position: T.Position;
 	rootRef: React.RefObject<HTMLDivElement | null>;
 	overlayRef: React.RefObject<OverlayInstance | null>;
-	/** Strip filling the browser toolbar area behind the bottom modal, moved together with it */
+	/** Strip filling the browser toolbar area behind the bottom modal with a transparent overlay, moved together with it */
 	edgeRef: React.RefObject<HTMLDivElement | null>;
 	active?: boolean;
 	disabled?: boolean;
