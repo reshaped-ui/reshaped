@@ -29,6 +29,17 @@ const Values = () => {
 	return <>{`top ${top}, right ${right}, bottom ${bottom}, left ${left}`}</>;
 };
 
+const useLockedPage = (locked?: boolean) => {
+	const { lockScroll, unlockScroll } = useScrollLock();
+
+	React.useEffect(() => {
+		if (!locked) return;
+
+		lockScroll();
+		return () => unlockScroll();
+	}, [locked, lockScroll, unlockScroll]);
+};
+
 const PageContent = () => (
 	<View gap={4}>
 		{Array.from({ length: 12 }, (_, index) => (
@@ -43,14 +54,7 @@ const Fixed = (props: { locked?: boolean }) => {
 	const { locked } = props;
 	const safeArea = useSafeArea();
 	const toggle = useToggle(true);
-	const { lockScroll, unlockScroll } = useScrollLock();
-
-	React.useEffect(() => {
-		if (!locked || !toggle.active) return;
-
-		lockScroll();
-		return () => unlockScroll();
-	}, [locked, toggle.active, lockScroll, unlockScroll]);
+	useLockedPage(locked && toggle.active);
 
 	return (
 		<View padding={4} gap={4}>
@@ -146,6 +150,45 @@ const FieldWithFlyout = (props: { name: string }) => {
 	);
 };
 
+/** Page is as tall as the viewport and its fields scroll in their own container, the outline shows its visible area */
+const ScrollContainer = (props: { locked?: boolean }) => {
+	const { locked } = props;
+	const safeArea = useSafeArea();
+	useLockedPage(locked);
+
+	return (
+		<>
+			<View position="absolute" inset={0} height="100dvh" overflow="auto">
+				<View padding={4} gap={4}>
+					{Array.from({ length: 20 }, (_, index) => (
+						<TextField key={index} name={`${index + 1}`} placeholder={`Field ${index + 1}`} />
+					))}
+				</View>
+			</View>
+			<View
+				position="fixed"
+				align="end"
+				attributes={{
+					style: {
+						top: safeArea.top,
+						right: safeArea.right,
+						bottom: safeArea.bottom,
+						left: safeArea.left,
+						outline: "2px solid var(--rs-color-border-primary)",
+						outlineOffset: -2,
+						pointerEvents: "none",
+						zIndex: "var(--rs-z-index-fixed)",
+					},
+				}}
+			>
+				<View backgroundColor="primary" padding={2}>
+					<Values />
+				</View>
+			</View>
+		</>
+	);
+};
+
 export const modal = {
 	name: "modal, page scroll locked",
 	render: () => <Fixed locked />,
@@ -177,4 +220,14 @@ export const flyoutShortPage = {
 			<FieldWithFlyout name="Bottom" />
 		</View>
 	),
+};
+
+export const scrollContainer = {
+	name: "scroll container, page doesn't scroll",
+	render: () => <ScrollContainer />,
+};
+
+export const scrollContainerLocked = {
+	name: "scroll container, page scroll locked",
+	render: () => <ScrollContainer locked />,
 };
