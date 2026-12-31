@@ -1,7 +1,6 @@
 import { checkKeyboardMode } from "@/a11y";
 import { StyleCache } from "@/css";
-import { canScrollWithDrag } from "@/dom";
-import { getViewportScroller } from "@/scroll/lockSafari";
+import { canScrollWithDrag, getViewportScroller } from "@/dom";
 import {
 	getVirtualKeyboard,
 	isKeyboardField,
