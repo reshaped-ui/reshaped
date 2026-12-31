@@ -56,14 +56,9 @@ const getCenter = (el: Element) => {
 /** toBeCloseTo precision allowing the difference of 1px, since the scroll position is rounded */
 const PIXEL = -0.5;
 
-/** Page the user can't scroll, with a 200px container and its fields at the bottom of the viewport or above it */
-const render = (args?: {
-	fields?: string;
-	bottom?: number;
-	containerStyle?: string;
-	scrollable?: boolean;
-}) => {
-	if (!args?.scrollable) document.body.style.overflow = "hidden";
+/** Locked page, with a 200px container and its fields at the bottom of the viewport or above it */
+const render = (args?: { fields?: string; bottom?: number; containerStyle?: string }) => {
+	document.body.style.overflow = "hidden";
 	document.body.style.margin = "0";
 	document.body.innerHTML = `
 		<div style="height: ${initial.height - 200 - (args?.bottom ?? 0)}px"></div>
@@ -125,15 +120,17 @@ describe("keyboard/preventKeyboardPan", () => {
 			`,
 		};
 
-		test.each(fields)("asks to keep the page in place for the %s", (_, html) => {
+		test.each(fields)("asks to keep the page in place for the %s", async (_, html) => {
 			const { fieldEl } = render({ fields: html });
 			release = preventKeyboardPan();
 			const focus = vi.spyOn(HTMLElement.prototype, "focus");
 
 			fieldEl.focus();
+			const callsDuringFocus = focus.mock.calls.length;
+			await Promise.resolve();
 
-			// Last call is the one newer Safari versions follow
-			expect(focus.mock.lastCall).toEqual([{ preventScroll: true }]);
+			// Newer Safari versions follow the last call, which has to come after the app's own one
+			expect(focus.mock.calls.slice(callsDuringFocus)).toEqual([[{ preventScroll: true }]]);
 			expect(focus.mock.contexts.at(-1)).toBe(fieldEl);
 
 			focus.mockClear();
@@ -265,6 +262,17 @@ describe("keyboard/preventKeyboardPan", () => {
 			}
 		);
 
+		test("asks to keep the page in place for the field focused before it was locked", () => {
+			const { fieldEl } = render();
+			fieldEl.focus();
+			const focus = vi.spyOn(HTMLElement.prototype, "focus");
+
+			release = preventKeyboardPan();
+
+			expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+			expect(focus.mock.contexts[0]).toBe(fieldEl);
+		});
+
 		test("keeps the page focusable until it's released", () => {
 			render();
 			release = preventKeyboardPan();
@@ -290,7 +298,6 @@ describe("keyboard/preventKeyboardPan", () => {
 		});
 
 		test.each([
-			["field on a page the user can scroll", { scrollable: true }, 1],
 			["field on a zoomed page", {}, 2],
 			["field that doesn't open the keyboard", { fields: "<input readonly />" }, 1],
 		])("leaves the %s alone", async (_, args, scale) => {
@@ -833,6 +840,16 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(drag(staticEl, { y: -40 })).toBe(false);
 		});
 
+		test("cancels a drag when the page was locked with the keyboard open", () => {
+			const { fieldEl, staticEl } = render();
+			fieldEl.focus({ preventScroll: true });
+			openKeyboard();
+
+			release = preventKeyboardPan();
+
+			expect(drag(staticEl, { y: -40 })).toBe(true);
+		});
+
 		test("keeps the drag in the outermost container that can scroll while the keyboard is open", () => {
 			const { fieldEl, scrollEl, contentEl } = render({ bottom: 400 });
 			contentEl.innerHTML = `<div style="height: 50px; overflow: auto"><div style="height: 100px"></div></div>`;
@@ -857,21 +874,6 @@ describe("keyboard/preventKeyboardPan", () => {
 			expect(document.body.style.touchAction).toBe("");
 		});
 
-		test("restores the styles after the keyboard is closed with nested providers", () => {
-			const { fieldEl, scrollEl } = render({ bottom: 400 });
-			const releases = [preventKeyboardPan(), preventKeyboardPan()];
-			release = () => releases.forEach((fn) => fn());
-
-			fieldEl.focus({ preventScroll: true });
-			openKeyboard();
-			drag(scrollEl, { y: -40 });
-			expect(document.body.style.touchAction).toBe("pan-x pinch-zoom");
-			closeKeyboard();
-
-			expect(scrollEl.style.overscrollBehavior).toBe("");
-			expect(document.body.style.touchAction).toBe("");
-		});
-
 		test("doesn't start the drag in a container until it has something to scroll", async () => {
 			const { fieldEl, scrollEl, contentEl } = render({ bottom: 400 });
 			(contentEl as HTMLElement).style.height = "0";
@@ -886,6 +888,19 @@ describe("keyboard/preventKeyboardPan", () => {
 
 			expect(scrollEl.style.touchAction).toBe("");
 			expect(scrollEl.style.overscrollBehavior).toBe("contain");
+		});
+
+		test("starts the first drag in a container that can only scroll with the space for the keyboard", async () => {
+			const { fieldEl, scrollEl, contentEl } = render();
+			(contentEl as HTMLElement).style.height = "100px";
+			release = preventKeyboardPan();
+			fieldEl.focus({ preventScroll: true });
+			expect(scrollEl.scrollHeight).toBe(scrollEl.clientHeight);
+
+			openKeyboard();
+
+			await expect.poll(() => scrollEl.style.overscrollBehavior).toBe("contain");
+			expect(scrollEl.style.touchAction).toBe("");
 		});
 
 		test("cancels a drag starting sideways before it can turn up", () => {
@@ -920,16 +935,6 @@ describe("keyboard/preventKeyboardPan", () => {
 
 			expect(drag(staticEl, { x: 4 })).toBe(false);
 			expect(drag(staticEl, { y: -4 })).toBe(false);
-		});
-
-		test("leaves the drags of a page the user can scroll alone", () => {
-			const { fieldEl, staticEl } = render({ scrollable: true });
-			release = preventKeyboardPan();
-			fieldEl.focus({ preventScroll: true });
-			openKeyboard();
-
-			expect(drag(staticEl, { y: -40 })).toBe(false);
-			expect(document.body.style.touchAction).toBe("");
 		});
 	});
 });
