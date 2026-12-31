@@ -2,7 +2,7 @@
 
 import React from "react";
 import { classNames } from "@reshaped/utilities";
-import { subscribeVirtualKeyboard } from "@reshaped/utilities/internal";
+import { subscribeSafeArea } from "@reshaped/utilities/internal";
 
 import { GlobalColorMode, PrivateTheme } from "@/components/Theme";
 import { useGlobalColorMode } from "@/components/Theme/useTheme";
@@ -30,9 +30,9 @@ const Reshaped: React.FC<T.Props> = (props) => {
 	const scopeRef = React.useRef<HTMLDivElement>(null);
 	const parentGlobalColorMode = useGlobalColorMode();
 
-	// Keyboard is tracked before any overlay is opened, so an overlay opened after a field was blurred
+	// Safe area and the keyboard are tracked before any overlay is opened, so an overlay opened after a field was blurred
 	// waits for the keyboard that started sliding out or was already reported closed
-	React.useEffect(() => subscribeVirtualKeyboard(() => {}), []);
+	React.useEffect(() => subscribeSafeArea(() => {}), []);
 
 	return (
 		<SingletonRTLProvider defaultRTL={defaultRTL}>

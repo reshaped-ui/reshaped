@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Flyout } from "@reshaped/utilities";
 import { type Coordinates } from "@reshaped/utilities/internal";
 
@@ -112,6 +112,8 @@ const useFlyout: UseFlyout = (args) => {
 		const flyoutOptions = getFlyoutOptions();
 
 		if (!flyoutOptions) return;
+		// Content can be shown again before it's removed
+		flyoutRef.current?.deactivate();
 		flyoutRef.current = new Flyout(flyoutOptions);
 
 		const result = flyoutRef.current.activate();
@@ -140,6 +142,9 @@ const useFlyout: UseFlyout = (args) => {
 	useIsomorphicLayoutEffect(() => {
 		updatePosition();
 	}, [defaultPosition]);
+
+	// Content can be unmounted while it's still open
+	useEffect(() => () => flyoutRef.current?.deactivate(), []);
 
 	return useMemo(
 		() => ({
