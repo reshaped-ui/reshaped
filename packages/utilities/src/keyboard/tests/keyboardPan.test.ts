@@ -129,7 +129,7 @@ describe("keyboard/preventKeyboardPan", () => {
 			const callsDuringFocus = focus.mock.calls.length;
 			await Promise.resolve();
 
-			// Last call is the one newer Safari versions follow, and for the editors it has to come after the app's own one
+			// Newer Safari versions follow the last call, which has to come after the app's own one
 			expect(focus.mock.calls.slice(callsDuringFocus)).toEqual([[{ preventScroll: true }]]);
 			expect(focus.mock.contexts.at(-1)).toBe(fieldEl);
 
