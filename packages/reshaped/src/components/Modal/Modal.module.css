@@ -37,9 +37,6 @@
 	--rs-modal-far-offset: var(--rs-unit-x6);
 	--rs-modal-floating-shadow: var(--rs-shadow-overlay);
 
-	/* Height of the area behind the floating iOS Safari toolbar that the bottom modals slide through */
-	--rs-modal-bleed: 0px;
-
 	/* Distance between the stacked modals peeking out from behind the modal in front of them */
 	--rs-modal-stack-gap: var(--rs-unit-x3);
 
@@ -84,10 +81,6 @@
 	@supports (-webkit-touch-callout: none) {
 		&:not(.--contained) {
 			--rs-modal-floating-shadow: none;
-		}
-
-		&.--behind-toolbar {
-			--rs-modal-bleed: 120px;
 		}
 	}
 
@@ -149,8 +142,8 @@
 		 */
 		box-shadow:
 			0 40px 0 0 var(--rs-color-background-elevation-overlay),
-			0 calc(var(--rs-modal-bleed) * 2 / 3) 0 0 var(--rs-color-background-elevation-overlay),
-			0 var(--rs-modal-bleed) 0 0 var(--rs-color-background-elevation-overlay),
+			0 calc(var(--rs-overlay-bleed) * 2 / 3) 0 0 var(--rs-color-background-elevation-overlay),
+			0 var(--rs-overlay-bleed) 0 0 var(--rs-color-background-elevation-overlay),
 			var(--rs-shadow-overlay);
 		width: 100%;
 
@@ -164,7 +157,7 @@
 		margin-top: var(--rs-unit-x4);
 		inset: 0;
 		inset-block-start: initial;
-		transform: translate(0, calc(100% + var(--rs-modal-bleed)));
+		transform: translate(0, calc(100% + var(--rs-overlay-bleed)));
 		transform-origin: top center;
 		position: absolute;
 
@@ -325,9 +318,8 @@
 }
 
 /**
- * Strip with the modal background fixed to the bottom edge of the screen behind the bottom modal with a transparent overlay.
- * Page scrolls under it, so the modal stays fixed and iOS Safari doesn't render it under its floating toolbar.
- * Safari fills the toolbar area with the color of the fixed elements attached to the screen edge instead
+ * Strip with the modal background fixed to the bottom edge of the screen behind the bottom modals that stay fixed.
+ * iOS Safari cuts them at its floating toolbar and fills the area behind it with the color of this strip instead
  */
 .edge {
 	position: fixed;
@@ -435,20 +427,6 @@
 .overlay--nested {
 	--rs-overlay-easing-open: step-start;
 	--rs-overlay-easing-close: step-end;
-}
-
-/**
- * iOS 26+: Safari cuts the fixed elements at its floating toolbar and fills the area behind it with their color,
- * while the page is rendered there too. Bottom modal is positioned on the locked page instead,
- * so it slides from behind the toolbar and its background fills that area without adding a padding to the modal
- */
-@supports (-webkit-touch-callout: none) {
-	.overlay--behind-toolbar {
-		--rs-overlay-position: absolute;
-		--rs-overlay-top: var(--rs-overlay-page-top);
-		--rs-overlay-left: var(--rs-overlay-page-left);
-		--rs-overlay-bleed: 120px;
-	}
 }
 
 .backdrop--nested {

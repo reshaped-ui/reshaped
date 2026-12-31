@@ -134,7 +134,7 @@ export const getClosingSize = (
 	const size = args.axis === "y" ? el.offsetHeight : el.offsetWidth;
 	const edgeOffset =
 		args.axis === "y"
-			? style.getPropertyValue("--rs-modal-bleed")
+			? style.getPropertyValue("--rs-overlay-bleed")
 			: args.closingSign === -1
 				? style.left
 				: style.right;
@@ -161,7 +161,7 @@ const useModalDrag = (args: {
 	position: T.Position;
 	rootRef: React.RefObject<HTMLDivElement | null>;
 	overlayRef: React.RefObject<OverlayInstance | null>;
-	/** Strip filling the browser toolbar area behind the bottom modal with a transparent overlay, moved together with it */
+	/** Strip filling the browser toolbar area behind the bottom modal that stays fixed, moved together with it */
 	edgeRef: React.RefObject<HTMLDivElement | null>;
 	active?: boolean;
 	disabled?: boolean;
@@ -397,10 +397,12 @@ const useModalDrag = (args: {
 			const cancelled = e.type === "touchcancel";
 			// Positive when moving towards the closing direction
 			const velocity = cancelled ? 0 : getVelocity(state, e.timeStamp) * closingSign;
-			// Modal closes when it would stop past the middle of its size after the release, like the iOS sheets
+			// Modal closes when it would stop past the middle of its size after the release, like the iOS sheets.
+			// Its closed position can be further away than its size, which shouldn't make it harder to close
 			const projectedOffset = state.offset + velocity * PROJECTION_TIME;
+			const rootSize = rootRef.current?.[axis === "y" ? "offsetHeight" : "offsetWidth"] ?? 0;
 
-			const closing = !cancelled && state.intent === "swipe" && projectedOffset > state.size / 2;
+			const closing = !cancelled && state.intent === "swipe" && projectedOffset > rootSize / 2;
 
 			state.returning = !closing;
 

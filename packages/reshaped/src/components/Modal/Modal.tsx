@@ -5,6 +5,7 @@ import { classNames } from "@reshaped/utilities";
 
 import { useScopedActive } from "@/components/_private/Portal";
 import Overlay, { type OverlayInstance } from "@/components/Overlay";
+import { OverlayPageContext } from "@/components/Overlay/Overlay.context";
 import Text from "@/components/Text";
 import useElementId from "@/hooks/useElementId";
 import useResponsiveClientValue from "@/hooks/useResponsiveClientValue";
@@ -95,9 +96,9 @@ const Modal: FC<T.Props> = (props) => {
 	const edgeRef = useRef<HTMLDivElement>(null);
 	const shouldBeContained = containerRef && contained !== false;
 	const attachedToBottom = clientPosition === "bottom" && !shouldBeContained;
-	// Slides from behind the iOS Safari toolbar. Page isn't locked under a transparent overlay,
-	// so the modal has to stay fixed there to not move with the page
-	const behindToolbar = attachedToBottom && !transparentOverlay;
+	// Slides from behind the iOS Safari toolbar, which requires the overlay to be rendered on a page with a locked scroll
+	const behindToolbar =
+		useContext(OverlayPageContext) && attachedToBottom && !transparentOverlay && !containerRef;
 	// Modals attached to the screen edges on touch devices animate like the native sheets
 	const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
 	const sheet = touch && STACKABLE_POSITIONS.includes(clientPosition);
@@ -154,7 +155,6 @@ const Modal: FC<T.Props> = (props) => {
 				sheet && (blurred ? s["overlay--sheet-fade"] : s["overlay--sheet"]),
 				stack.nested && s["overlay--nested"],
 				clientPosition === "center" && s["overlay--center"],
-				behindToolbar && s["overlay--behind-toolbar"],
 				overlayClassName,
 			]}
 			backdropClassName={[sheet && s["overlay--sheet-fade"], stack.nested && s["backdrop--nested"]]}
@@ -162,6 +162,7 @@ const Modal: FC<T.Props> = (props) => {
 			containerRef={containerRef}
 			attributes={{
 				onTouchStart: handleTouchStart,
+				"data-rs-overlay-behind-toolbar": behindToolbar || undefined,
 			}}
 		>
 			{({ active }) => {
@@ -174,7 +175,6 @@ const Modal: FC<T.Props> = (props) => {
 					stack.stacked && s["--stacked"],
 					overflow && s[`--overflow-${overflow}`],
 					shouldBeContained && s["--contained"],
-					behindToolbar && s["--behind-toolbar"],
 					responsiveClassNames(
 						s,
 						(value) => `--position-${resolvePosition(value as T.Position | "full-screen")}`,
@@ -186,7 +186,7 @@ const Modal: FC<T.Props> = (props) => {
 				return (
 					<Context.Provider value={value}>
 						{/* Rendered before the modal so it stays behind it */}
-						{active && attachedToBottom && transparentOverlay && (
+						{active && attachedToBottom && !behindToolbar && (
 							<div className={s.edge} ref={edgeRef} aria-hidden="true" />
 						)}
 						<div
@@ -210,7 +210,9 @@ const Modal: FC<T.Props> = (props) => {
 							ref={stack.ref}
 							onTransitionEnd={handleTransitionEnd}
 						>
-							{children}
+							<OverlayPageContext.Provider value={behindToolbar}>
+								{children}
+							</OverlayPageContext.Provider>
 						</div>
 					</Context.Provider>
 				);

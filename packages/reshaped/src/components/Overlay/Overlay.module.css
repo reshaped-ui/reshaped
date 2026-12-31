@@ -18,37 +18,15 @@
 	inherits: false;
 }
 
-/**
- * iOS 26+: Safari cuts the fixed elements at its floating toolbar, while the page is also rendered behind it.
- * Components moving their content behind the toolbar switch the overlay to the absolute position with these properties:
- * its position, the position of the viewport on the page set in Overlay.tsx and the height it's extended by at the bottom
- */
-@property --rs-overlay-position {
-	syntax: "*";
-	inherits: false;
-}
-
-@property --rs-overlay-top {
-	syntax: "*";
-	inherits: false;
-}
-
-@property --rs-overlay-left {
-	syntax: "*";
-	inherits: false;
-}
-
-@property --rs-overlay-bleed {
-	syntax: "*";
-	inherits: false;
-}
-
 .root {
 	/* Add an offset in case overlay is rendered inside a scrolled container */
 	--rs-overlay-offset-y: 0px;
 	--rs-overlay-offset-x: 0px;
 
-	position: var(--rs-overlay-position, fixed);
+	/* Height the overlay is extended by at the bottom, reset for the overlays opened from it */
+	--rs-overlay-bleed: 0px;
+
+	position: fixed;
 
 	/**
 	 * Only clips horizontally, vertical overflow is clipped by .clip inside of it.
@@ -59,8 +37,8 @@
 	-webkit-overflow-scrolling: touch;
 
 	/* Not using logical properties here because offset is calculated with scrollLeft */
-	left: var(--rs-overlay-left, var(--rs-overlay-offset-x));
-	top: var(--rs-overlay-top, var(--rs-overlay-offset-y));
+	left: var(--rs-overlay-offset-x);
+	top: var(--rs-overlay-offset-y);
 	height: 100%;
 	width: 100%;
 	z-index: var(--rs-z-index-fixed);
@@ -71,20 +49,23 @@
 }
 
 /**
- * Contains everything rendered in the overlay, including the flyouts and overlays opened from it.
+ * Clips everything rendered in the overlay, including the flyouts and overlays opened from it.
  * Content positioned outside the screen stays clipped without making the overlay a scroll container:
  * flyouts that don't fit the screen and modals moved outside of it while they animate.
  * iOS Safari otherwise let the page or the overlay scroll to that content while the page scroll was locked.
  * Not applied to the root since it's a fixed element attached to the screen edges, see above
  */
 .clip {
-	--rs-overlay-bleed: inherit;
-
-	position: relative;
 	box-sizing: content-box;
 	height: 100%;
-	padding-bottom: var(--rs-overlay-bleed, 0);
+	padding-bottom: var(--rs-overlay-bleed);
 	overflow: clip;
+}
+
+/* Has the size of the viewport without the bleed, so the overlays rendered inside it are aligned with the screen */
+.scope {
+	position: relative;
+	height: 100%;
 }
 
 .wrapper {
@@ -164,13 +145,13 @@
 	backdrop-filter: blur(3px);
 
 	/* Applying blur causes some browsers (e.g. Chrome) to render a 1px border */
-	left: calc(var(--rs-overlay-left, var(--rs-overlay-offset-x)) - 1px);
-	top: calc(var(--rs-overlay-top, var(--rs-overlay-offset-y)) - 1px);
+	left: calc(var(--rs-overlay-offset-x) - 1px);
+	top: calc(var(--rs-overlay-offset-y) - 1px);
 	width: calc(100% + 2px);
 	height: calc(100% + 2px);
 }
 
-.root.--click-through > .clip > *:not(.wrapper) {
+.root.--click-through > .clip > .scope > *:not(.wrapper) {
 	pointer-events: all;
 }
 
@@ -186,6 +167,23 @@
 
 .root.--contained {
 	position: absolute;
+}
+
+/**
+ * iOS 26+: Safari cuts the fixed elements at its floating toolbar and fills the area behind it with their color,
+ * while the page is rendered there too. Overlay is positioned on the locked page instead and extended at the bottom,
+ * so its content can move behind the toolbar.
+ * Safari doesn't report the height of that area: it's up to 98px and changes when the toolbar collapses.
+ * Position of the viewport on the page is set in Overlay.tsx
+ */
+@supports (-webkit-touch-callout: none) {
+	.root[data-rs-overlay-behind-toolbar] {
+		--rs-overlay-offset-y: var(--rs-overlay-page-top, 0px);
+		--rs-overlay-offset-x: var(--rs-overlay-page-left, 0px);
+		--rs-overlay-bleed: 120px;
+
+		position: absolute;
+	}
 }
 
 /* Matches the root size and offset inside the container */

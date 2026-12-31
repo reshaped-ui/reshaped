@@ -390,6 +390,62 @@ describe("Components/Modal", () => {
 		}
 	);
 
+	describe("sliding behind the browser toolbar", () => {
+		const isBehindToolbar = (name: string) =>
+			Boolean(
+				page
+					.getByRole("dialog", { name })
+					.element()
+					.closest("[role=presentation]")
+					?.hasAttribute("data-rs-overlay-behind-toolbar")
+			);
+
+		test("only applies to the bottom modals rendered on the page with a locked scroll", async () => {
+			const Demo = () => {
+				const containerRef = React.useRef<HTMLDivElement>(null);
+
+				return (
+					<div ref={containerRef}>
+						<Modal active position="bottom" ariaLabel="Bottom" />
+						<Modal active position="end" ariaLabel="End" />
+						<Modal active position="bottom" ariaLabel="Transparent" transparentOverlay />
+						<Modal
+							active
+							position="bottom"
+							ariaLabel="Container"
+							containerRef={containerRef}
+							contained={false}
+						/>
+					</div>
+				);
+			};
+			await render(<Demo />);
+			await expect.element(page.getByRole("dialog", { name: "Container" })).toBeInTheDocument();
+
+			expect(isBehindToolbar("Bottom")).toBe(true);
+			expect(isBehindToolbar("End")).toBe(false);
+			expect(isBehindToolbar("Transparent")).toBe(false);
+			expect(isBehindToolbar("Container")).toBe(false);
+		});
+
+		test.each([
+			{ position: "bottom", expected: true },
+			{ position: "center", expected: false },
+		] as const)(
+			"modal opened from a $position modal follows its position on the page",
+			async ({ position, expected }) => {
+				await render(
+					<Modal active position={position} ariaLabel="Parent">
+						<Modal active position="bottom" ariaLabel="Nested" />
+					</Modal>
+				);
+				await expect.element(page.getByRole("dialog", { name: "Nested" })).toBeInTheDocument();
+
+				expect(isBehindToolbar("Nested")).toBe(expected);
+			}
+		);
+	});
+
 	describe("swipe gesture", () => {
 		test("follows the finger and closes the modal released past half of its size", async () => {
 			const handleClose = vi.fn();
@@ -418,6 +474,19 @@ describe("Components/Modal", () => {
 			expect(handleClose).not.toHaveBeenCalled();
 			await expect.poll(() => getDragOffset(el)).toBe(0);
 			await expect.element(dialog).toBeInTheDocument();
+		});
+
+		test("closes the modal released past half of its size when it slides behind the browser toolbar", async () => {
+			const handleClose = vi.fn();
+			const { dialog, el, from } = await openSwipeDemo({ onClose: handleClose });
+			const overlayEl = el.closest<HTMLElement>("[data-rs-overlay-behind-toolbar]")!;
+
+			// Only applied in iOS Safari
+			overlayEl.style.setProperty("--rs-overlay-bleed", "120px");
+			await swipe(el, { from, by: { y: el.getBoundingClientRect().height / 2 + 10 } });
+
+			expect(handleClose).toHaveBeenCalledWith({ reason: "drag" });
+			await expect.element(dialog).not.toBeInTheDocument();
 		});
 
 		test("closes the modal flicked with a high velocity", async () => {

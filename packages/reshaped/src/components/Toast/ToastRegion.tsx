@@ -106,14 +106,14 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 	}, [queue.length]);
 
 	/**
-	 * iOS 26+: Safari cuts the fixed elements at its floating toolbar, while the page is also rendered behind it.
+	 * iOS Safari cuts the fixed elements at its floating toolbar, see Overlay.module.css.
 	 * Region is positioned on the page while its toasts are moving, so they slide from behind the toolbar,
 	 * and is fixed again once they stop or when the page scrolls
 	 */
 	useIsomorphicLayoutEffect(() => {
 		const rootEl = rootRef.current;
-		if (!rootEl || nested || isVirtualKeyboardOnScreen()) return;
-		if (!CSS.supports("-webkit-touch-callout", "none")) return;
+		if (!rootEl || nested || !CSS.supports("-webkit-touch-callout", "none")) return;
+		if (isVirtualKeyboardOnScreen()) return;
 
 		const { top, left } = rootEl.getBoundingClientRect();
 		rootEl.style.position = "absolute";
@@ -125,24 +125,24 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 			rootEl.style.translate = "";
 		};
 
-		window.addEventListener("scroll", reset, { once: true });
+		const controller = new AbortController();
+		const { signal } = controller;
+		window.addEventListener("scroll", reset, { once: true, signal });
 
 		// Safari fills the area behind the toolbar when a fixed toast crosses the screen edge, even if it's not visible,
 		// so the region stays on the page until the entering toasts are shown and the exiting ones are removed
-		let active = true;
 		if (queue.every((item) => item.status === "entered")) {
 			const transitions = rootEl
 				.getAnimations({ subtree: true })
 				.filter((animation) => animation instanceof CSSTransition);
 
 			Promise.allSettled(transitions.map((transition) => transition.finished)).then(() => {
-				if (active) reset();
+				if (!signal.aborted) reset();
 			});
 		}
 
 		return () => {
-			active = false;
-			window.removeEventListener("scroll", reset);
+			controller.abort();
 			reset();
 		};
 	}, [queue, nested]);
