@@ -1,5 +1,15 @@
 # reshaped
 
+## 4.5.0-canary.3
+
+### Patch Changes
+
+- [#783](https://github.com/reshaped-ui/reshaped/pull/783) [`30b4d3b`](https://github.com/reshaped-ui/reshaped/commit/30b4d3b4974f1cdb40d95906013706cdb72dfdc8) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Modal` with `bottom` position and `Toast` slide from behind the floating toolbar in iOS Safari 26+ instead of getting cut at its edge. The modal background fills the area behind the toolbar without adding a padding to the modal
+
+- Updated dependencies []:
+  - @reshaped/utilities@4.5.0-canary.3
+  - @reshaped/theming@4.5.0-canary.3
+
 ## 4.5.0-canary.2
 
 ### Minor Changes

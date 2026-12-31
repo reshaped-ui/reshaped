@@ -2,9 +2,9 @@
   "mode": "exit",
   "tag": "canary",
   "initialVersions": {
-    "reshaped": "4.5.0-canary.1",
-    "@reshaped/theming": "4.5.0-canary.1",
-    "@reshaped/utilities": "4.5.0-canary.1"
+    "reshaped": "4.5.0-canary.2",
+    "@reshaped/theming": "4.5.0-canary.2",
+    "@reshaped/utilities": "4.5.0-canary.2"
   },
   "changesets": [
     "calendar-last-day-of-month",
@@ -24,6 +24,7 @@
     "modal-stack-easing",
     "modal-stack-height",
     "modal-swipe-scroll-lock",
+    "modal-toast-behind-toolbar",
     "safe-area-components",
     "scroll-area-fade-overflow",
     "scroll-lock-container-styles",
