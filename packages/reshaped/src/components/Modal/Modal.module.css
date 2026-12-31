@@ -137,10 +137,13 @@
 		 * Modal dragged past its open position moves away from the screen edge,
 		 * so its background is extended below it with a shadow painted above its regular shadow.
 		 * Drag is damped with a square root, so 40px cover it on any screen.
+		 * The other two fill the area behind the iOS Safari toolbar, even below a short modal.
 		 * Shadow stays the same during the gesture, iOS Safari drops the swipe when it changes under the finger
 		 */
 		box-shadow:
 			0 40px 0 0 var(--rs-color-background-elevation-overlay),
+			0 calc(var(--rs-overlay-bleed) * 2 / 3) 0 0 var(--rs-color-background-elevation-overlay),
+			0 var(--rs-overlay-bleed) 0 0 var(--rs-color-background-elevation-overlay),
 			var(--rs-shadow-overlay);
 		width: 100%;
 
@@ -154,7 +157,7 @@
 		margin-top: var(--rs-unit-x4);
 		inset: 0;
 		inset-block-start: initial;
-		transform: translate(0, 100%);
+		transform: translate(0, calc(100% + var(--rs-overlay-bleed)));
 		transform-origin: top center;
 		position: absolute;
 
@@ -314,11 +317,7 @@
 	}
 }
 
-/**
- * Strip with the modal background fixed to the bottom edge of the screen behind the bottom modal.
- * iOS Safari doesn't render the modal under its floating toolbar
- * and fills the toolbar area with the color of the fixed elements attached to the screen edge instead
- */
+/* iOS Safari fills the area behind its toolbar with the color of this strip when the bottom modal stays fixed */
 .edge {
 	position: fixed;
 	inset-inline: 0;

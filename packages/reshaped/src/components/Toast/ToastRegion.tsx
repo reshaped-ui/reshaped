@@ -2,8 +2,9 @@
 
 import React from "react";
 import { classNames } from "@reshaped/utilities";
-import { focusableSelector } from "@reshaped/utilities/internal";
+import { focusableSelector, isVirtualKeyboardOnScreen } from "@reshaped/utilities/internal";
 
+import useIsomorphicLayoutEffect from "@/hooks/useIsomorphicLayoutEffect";
 import useSafeArea from "@/hooks/useSafeArea";
 import { safeAreaVariables } from "@/utilities/props";
 import { resolveWidth } from "./Toast.constants";
@@ -103,6 +104,46 @@ const ToastRegion: React.FC<T.RegionProps> = (props) => {
 	React.useEffect(() => {
 		if (queue.length === 0) setInspecting(false);
 	}, [queue.length]);
+
+	/**
+	 * iOS Safari cuts the fixed elements at its floating toolbar, see Overlay.module.css,
+	 * so the region is positioned on the page while its toasts are moving
+	 */
+	useIsomorphicLayoutEffect(() => {
+		const rootEl = rootRef.current;
+		if (!rootEl || nested || !CSS.supports("-webkit-touch-callout", "none")) return;
+		if (isVirtualKeyboardOnScreen()) return;
+
+		const { top, left } = rootEl.getBoundingClientRect();
+		rootEl.style.position = "absolute";
+		const rect = rootEl.getBoundingClientRect();
+		rootEl.style.translate = `${left - rect.left}px ${top - rect.top}px`;
+
+		const reset = () => {
+			rootEl.style.position = "";
+			rootEl.style.translate = "";
+		};
+
+		const controller = new AbortController();
+		const { signal } = controller;
+		window.addEventListener("scroll", reset, { once: true, signal });
+
+		// Safari fills the toolbar area when a fixed toast crosses the screen edge, even an invisible one
+		if (queue.every((item) => item.status === "entered")) {
+			const transitions = rootEl
+				.getAnimations({ subtree: true })
+				.filter((animation) => animation instanceof CSSTransition);
+
+			Promise.allSettled(transitions.map((transition) => transition.finished)).then(() => {
+				if (!signal.aborted) reset();
+			});
+		}
+
+		return () => {
+			controller.abort();
+			reset();
+		};
+	}, [queue, nested]);
 
 	if (!queue.length) return null;
 

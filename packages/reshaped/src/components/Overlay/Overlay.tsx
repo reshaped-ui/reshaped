@@ -18,6 +18,7 @@ import useScrollLock from "@/hooks/useScrollLock";
 import useToggle from "@/hooks/useToggle";
 import { checkTransitions } from "@/utilities/animation";
 import { safeAreaVariables } from "@/utilities/props";
+import { OverlayPageContext } from "./Overlay.context";
 import type * as T from "./Overlay.types";
 import { dimPageBackground } from "./Overlay.utilities";
 import s from "./Overlay.module.css";
@@ -246,22 +247,36 @@ const Overlay: React.FC<T.Props> = (props) => {
 	 * iOS Safari tints its toolbars with the color of the fixed elements attached to the screen edges,
 	 * so the backdrop is positioned absolutely there and is aligned with the viewport manually.
 	 * It bleeds under the browser toolbars with its shadow, which doesn't change its position.
-	 * Page scroll is locked with overflow only on iOS, so the scroll position stays the same while it's rendered
+	 * Locked page can still move when the screen rotates or when iOS 26 opens the on-screen keyboard
 	 */
 	useIsomorphicLayoutEffect(() => {
+		const rootEl = rootRef.current;
 		const backdropEl = backdropRef.current;
-		if (!rendered || !backdropEl || shouldBeContained) return;
+		if (!rendered || !rootEl || !backdropEl || transparent || shouldBeContained) return;
 
 		const style = window.getComputedStyle(backdropEl);
 		if (style.position !== "absolute") return;
 
-		backdropEl.style.setProperty("top", "0px");
-		backdropEl.style.setProperty("left", "0px");
+		const align = () => {
+			backdropEl.style.setProperty("top", "0px");
+			backdropEl.style.setProperty("left", "0px");
 
-		const rect = backdropEl.getBoundingClientRect();
-		backdropEl.style.setProperty("top", `${-rect.top}px`);
-		backdropEl.style.setProperty("left", `${-rect.left}px`);
-	}, [rendered, mounted, shouldBeContained]);
+			const rect = backdropEl.getBoundingClientRect();
+			backdropEl.style.setProperty("top", `${-rect.top}px`);
+			backdropEl.style.setProperty("left", `${-rect.left}px`);
+			rootEl.style.setProperty("--rs-overlay-page-top", `${-rect.top}px`);
+			rootEl.style.setProperty("--rs-overlay-page-left", `${-rect.left}px`);
+		};
+
+		align();
+		window.addEventListener("scroll", align);
+		window.addEventListener("resize", align);
+
+		return () => {
+			window.removeEventListener("scroll", align);
+			window.removeEventListener("resize", align);
+		};
+	}, [rendered, mounted, transparent, shouldBeContained]);
 
 	// Only the iOS backdrop is positioned absolutely, see above. Other browsers don't render the page outside of the viewport
 	useIsomorphicLayoutEffect(() => {
@@ -332,12 +347,16 @@ const Overlay: React.FC<T.Props> = (props) => {
 						onMouseUp={handleMouseUp}
 						onTransitionEnd={handleTransitionEnd}
 					>
-						{/* Flyouts opened inside the overlay are rendered here to be clipped together with its content */}
-						<div className={s.clip} ref={ref}>
-							<div className={s.wrapper}>
-								<div className={s.inner}>
-									<div className={s.content} ref={contentRef}>
-										{typeof children === "function" ? children({ active: visible }) : children}
+						<div className={s.clip}>
+							{/* Flyouts opened inside the overlay are rendered here to be clipped together with its content */}
+							<div className={s.scope} ref={ref}>
+								<div className={s.wrapper}>
+									<div className={s.inner}>
+										<div className={s.content} ref={contentRef}>
+											<OverlayPageContext.Provider value={false}>
+												{typeof children === "function" ? children({ active: visible }) : children}
+											</OverlayPageContext.Provider>
+										</div>
 									</div>
 								</div>
 							</div>

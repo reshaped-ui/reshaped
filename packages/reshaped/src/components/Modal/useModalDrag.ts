@@ -124,6 +124,7 @@ export const getDragAxis = (position: T.Position, rtl: boolean) => {
 
 /**
  * Distance in px the modal travels to its closed position, including its offset from the container edge
+ * or the area behind the iOS Safari toolbar
  */
 export const getClosingSize = (
 	el: HTMLElement,
@@ -132,7 +133,11 @@ export const getClosingSize = (
 ) => {
 	const size = args.axis === "y" ? el.offsetHeight : el.offsetWidth;
 	const edgeOffset =
-		args.axis === "y" ? style.bottom : args.closingSign === -1 ? style.left : style.right;
+		args.axis === "y"
+			? style.getPropertyValue("--rs-overlay-bleed")
+			: args.closingSign === -1
+				? style.left
+				: style.right;
 
 	return Math.max(1, size + (parseFloat(edgeOffset) || 0));
 };
@@ -156,7 +161,7 @@ const useModalDrag = (args: {
 	position: T.Position;
 	rootRef: React.RefObject<HTMLDivElement | null>;
 	overlayRef: React.RefObject<OverlayInstance | null>;
-	/** Strip filling the browser toolbar area behind the bottom modal, moved together with it */
+	/** Strip filling the browser toolbar area, moved together with the modal */
 	edgeRef: React.RefObject<HTMLDivElement | null>;
 	active?: boolean;
 	disabled?: boolean;
@@ -392,10 +397,12 @@ const useModalDrag = (args: {
 			const cancelled = e.type === "touchcancel";
 			// Positive when moving towards the closing direction
 			const velocity = cancelled ? 0 : getVelocity(state, e.timeStamp) * closingSign;
-			// Modal closes when it would stop past the middle of its size after the release, like the iOS sheets
+			// Modal closes when it would stop past the middle of its size after the release, like the iOS sheets.
+			// Closed position can be further away than that size
 			const projectedOffset = state.offset + velocity * PROJECTION_TIME;
+			const rootSize = rootRef.current?.[axis === "y" ? "offsetHeight" : "offsetWidth"] ?? 0;
 
-			const closing = !cancelled && state.intent === "swipe" && projectedOffset > state.size / 2;
+			const closing = !cancelled && state.intent === "swipe" && projectedOffset > rootSize / 2;
 
 			state.returning = !closing;
 

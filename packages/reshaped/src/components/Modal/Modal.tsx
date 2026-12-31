@@ -5,6 +5,7 @@ import { classNames } from "@reshaped/utilities";
 
 import { useScopedActive } from "@/components/_private/Portal";
 import Overlay, { type OverlayInstance } from "@/components/Overlay";
+import { OverlayPageContext } from "@/components/Overlay/Overlay.context";
 import Text from "@/components/Text";
 import useElementId from "@/hooks/useElementId";
 import useResponsiveClientValue from "@/hooks/useResponsiveClientValue";
@@ -94,6 +95,10 @@ const Modal: FC<T.Props> = (props) => {
 	const overlayRef = useRef<OverlayInstance>(null);
 	const edgeRef = useRef<HTMLDivElement>(null);
 	const shouldBeContained = containerRef && contained !== false;
+	const attachedToBottom = clientPosition === "bottom" && !shouldBeContained;
+	// Requires the overlay to be rendered on the page with a locked scroll
+	const behindToolbar =
+		useContext(OverlayPageContext) && attachedToBottom && !transparentOverlay && !containerRef;
 	// Modals attached to the screen edges on touch devices animate like the native sheets
 	const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
 	const sheet = touch && STACKABLE_POSITIONS.includes(clientPosition);
@@ -157,6 +162,7 @@ const Modal: FC<T.Props> = (props) => {
 			containerRef={containerRef}
 			attributes={{
 				onTouchStart: handleTouchStart,
+				"data-rs-overlay-behind-toolbar": behindToolbar || undefined,
 			}}
 		>
 			{({ active }) => {
@@ -180,7 +186,7 @@ const Modal: FC<T.Props> = (props) => {
 				return (
 					<Context.Provider value={value}>
 						{/* Rendered before the modal so it stays behind it */}
-						{active && clientPosition === "bottom" && !shouldBeContained && (
+						{active && attachedToBottom && !behindToolbar && (
 							<div className={s.edge} ref={edgeRef} aria-hidden="true" />
 						)}
 						<div
@@ -204,7 +210,9 @@ const Modal: FC<T.Props> = (props) => {
 							ref={stack.ref}
 							onTransitionEnd={handleTransitionEnd}
 						>
-							{children}
+							<OverlayPageContext.Provider value={behindToolbar}>
+								{children}
+							</OverlayPageContext.Provider>
 						</div>
 					</Context.Provider>
 				);

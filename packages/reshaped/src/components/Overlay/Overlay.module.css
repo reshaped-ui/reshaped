@@ -23,6 +23,9 @@
 	--rs-overlay-offset-y: 0px;
 	--rs-overlay-offset-x: 0px;
 
+	/* Height added at the bottom, reset for the nested overlays */
+	--rs-overlay-bleed: 0px;
+
 	position: fixed;
 
 	/**
@@ -46,16 +49,23 @@
 }
 
 /**
- * Contains everything rendered in the overlay, including the flyouts and overlays opened from it.
+ * Clips everything rendered in the overlay, including the flyouts and overlays opened from it.
  * Content positioned outside the screen stays clipped without making the overlay a scroll container:
  * flyouts that don't fit the screen and modals moved outside of it while they animate.
  * iOS Safari otherwise let the page or the overlay scroll to that content while the page scroll was locked.
  * Not applied to the root since it's a fixed element attached to the screen edges, see above
  */
 .clip {
+	box-sizing: content-box;
+	height: 100%;
+	padding-bottom: var(--rs-overlay-bleed);
+	overflow: clip;
+}
+
+/* Keeps the nested overlays aligned with the screen, without the bleed */
+.scope {
 	position: relative;
 	height: 100%;
-	overflow: clip;
 }
 
 .wrapper {
@@ -141,7 +151,7 @@
 	height: calc(100% + 2px);
 }
 
-.root.--click-through > .clip > *:not(.wrapper) {
+.root.--click-through > .clip > .scope > *:not(.wrapper) {
 	pointer-events: all;
 }
 
@@ -157,6 +167,21 @@
 
 .root.--contained {
 	position: absolute;
+}
+
+/**
+ * iOS 26+: Safari cuts the fixed elements at its floating toolbar but renders the page behind it,
+ * so the overlay is positioned on the locked page and extended at the bottom.
+ * Height of that area is up to 98px and isn't available in Safari
+ */
+@supports (-webkit-touch-callout: none) {
+	.root[data-rs-overlay-behind-toolbar] {
+		--rs-overlay-offset-y: var(--rs-overlay-page-top, 0px);
+		--rs-overlay-offset-x: var(--rs-overlay-page-left, 0px);
+		--rs-overlay-bleed: 120px;
+
+		position: absolute;
+	}
 }
 
 /* Matches the root size and offset inside the container */
