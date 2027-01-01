@@ -1,5 +1,21 @@
 # reshaped
 
+## 4.5.0-canary.5
+
+### Patch Changes
+
+- [#787](https://github.com/reshaped-ui/reshaped/pull/787) [`5686785`](https://github.com/reshaped-ui/reshaped/commit/5686785e50c7fde42ff615842a634cca96cbf80f) Thanks [@blvdmitry](https://github.com/blvdmitry)! - `Link` underline is thinner in large text. It still scales with the font size and is never thinner than 1px
+
+- [#784](https://github.com/reshaped-ui/reshaped/pull/784) [`e141c7d`](https://github.com/reshaped-ui/reshaped/commit/e141c7dace0dcb007b446843af46594ef0c75d47) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Area behind the floating toolbar in iOS Safari 26+ stays transparent after closing a bottom `Modal` opened from a `Modal` with `start` or `end` position. Bottom modals use the full height of the screen when Safari hides its toolbars in landscape
+
+- [#785](https://github.com/reshaped-ui/reshaped/pull/785) [`ce094a0`](https://github.com/reshaped-ui/reshaped/commit/ce094a0ac179aeb33f74e065cde0e186b148f108) Thanks [@blvdmitry](https://github.com/blvdmitry)! - Swiping a bottom `Modal` closed works in iOS Safari 26.0 when its toolbar is collapsed, without scrolling the page behind it
+
+- [#786](https://github.com/reshaped-ui/reshaped/pull/786) [`0cba230`](https://github.com/reshaped-ui/reshaped/commit/0cba230260804782f839208824302b45e2401290) Thanks [@9mk8](https://github.com/9mk8)! - Slider: count `step` from `min`, like the native range input. With `min={1} step={2}`, a value of `3` is no longer shown and submitted as `5`, and a pointer now snaps to the nearest step.
+
+- Updated dependencies []:
+  - @reshaped/utilities@4.5.0-canary.5
+  - @reshaped/theming@4.5.0-canary.5
+
 ## 4.5.0-canary.4
 
 ### Patch Changes

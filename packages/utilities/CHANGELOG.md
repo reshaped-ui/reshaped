@@ -1,5 +1,7 @@
 # @reshaped/utilities
 
+## 4.5.0-canary.5
+
 ## 4.5.0-canary.4
 
 ## 4.5.0-canary.3
