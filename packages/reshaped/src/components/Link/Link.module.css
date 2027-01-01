@@ -38,6 +38,7 @@
 
 .root.--variant-underline {
 	text-decoration: underline;
+	text-decoration-thickness: 1px;
 	text-decoration-color: currentcolor;
 	transition: text-decoration-color var(--rs-duration-fast) var(--rs-easing-standard);
 
