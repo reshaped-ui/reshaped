@@ -2,4 +2,4 @@
 "reshaped": patch
 ---
 
-`Link` underline is always 1px thick instead of getting thicker with the font size
+`Link` underline is thinner in large text. It still scales with the font size and is never thinner than 1px
